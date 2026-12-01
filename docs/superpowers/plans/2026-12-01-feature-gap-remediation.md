@@ -49,7 +49,7 @@ The audit found four groups of gaps that still matter after the current merge.
 | --- | --- | --- |
 | Customer refunds | RefundController, RefundService, RefundRepository, SecurityConfig, lib/api.ts, trip-detail.tsx | Customer-scoped refund read and status display |
 | Invoices | InvoiceService, InvoiceRepository, InvoiceController, SecurityConfig, invoice-view.tsx | Ownership-checked invoice lookup and no placeholder render |
-| Catalogue reads | lib/tours.ts, new app/admin/actions.ts, admin tour/departure components | Server-side tag revalidation after mutations |
+| Catalogue reads | lib/tours.ts, new /api/admin/revalidate route handler, admin-tours, tour-departures-dialog, admin-catalog | Same-origin route-handler tag revalidation after browser mutations |
 | Admin workflow | BookingService, CreateBookingRequest, SecurityConfig, admin-bookings.tsx | Admin booking creation for a selected customer |
 | Audit | new V13, new entity/service/controller, app/admin/audit/page.tsx | Sensitive-change log and read-only admin view |
 | Dashboard and reports | AdminStatsService, AdminReportController, RevenueReportService, admin-dashboard.tsx | Panels, filters, Excel and per-tour reports |
@@ -115,16 +115,17 @@ Files: components/tour-ratings.tsx, lib/api.ts, tests.
 
 ### Task 6: Admin edit cache revalidation
 
-Files: lib/tours.ts, new app/admin/actions.ts, admin-tours.tsx, admin-departures.tsx, related-content backend services.
+Files: lib/tours.ts, new same-origin route handler under app/api/admin/revalidate, admin-tours.tsx, components/admin/tour-departures-dialog.tsx, admin-catalog.tsx. No backend service edits: TourCacheInvalidator is already staged in TourService and the five related-content services.
 
 Interfaces:
-- Server actions wrap create, update, delete and then call revalidateTag for tours and the specific tour tag only after backend success.
-- Backend TourCacheInvalidator invalidateAfterCommit is called after image, accommodation, guide, destination, and vehicle mutations.
+- The access_token cookie is scoped to /api, so browser mutations stay in apiRequest and a same-origin /api/admin/revalidate route handler calls revalidateTag after backend success. The handler checks ROLE_ADMIN through /api/auth/me before revalidating.
+- Revalidate tag tours and the specific tour tag only after a successful backend response; never on failure.
+- Cover tour edits, departure edits in tour-departures-dialog, and destination edits in admin-catalog, all of which feed cached tours.ts reads.
 
-- [ ] Step 1: Write tests proving the server action revalidates only after backend success and not on failure.
+- [ ] Step 1: Write tests proving the route handler rejects non-admin callers and revalidates only after backend success, not on failure.
 - [ ] Step 2: Verify failure.
-- [ ] Step 3: Add server actions, switch admin components to them, and add after-commit invalidation to related services.
-- [ ] Step 4: Verify in a browser that an edited tour title appears on /tours without waiting for TTL.
+- [ ] Step 3: Add the /api/admin/revalidate handler and invoke it from the three real editors after successful apiRequest calls.
+- [ ] Step 4: Verify in a browser that an edited tour title, departure, and destination appear on /tours without waiting for TTL.
 
 ### Task 7: Admin creates booking for customer
 
@@ -132,12 +133,12 @@ Files: CreateBookingRequest, BookingService, SecurityConfig, admin-bookings.tsx,
 
 - [ ] Step 1: Test non-admin cannot pass accountId; admin can and the booking belongs to that account.
 - [ ] Step 2: Verify failure.
-- [ ] Step 3: Add optional accountId accepted only for ROLE_ADMIN; build traveler rows from admin input; add admin dialog with customer selector.
+- [ ] Step 3: Add optional accountId accepted only for ROLE_ADMIN; build traveler rows from admin input. Populate the selector from accounts or from customers whose accountId is non-null, and send accountId explicitly, never Customer.customerId.
 - [ ] Step 4: Verify selected tests; do not alter owner-scoped read paths.
 
 ### Task 8: Audit log
 
-Files: new V13 after V12 is applied, new AuditLog entity, repository, service, controller, app/admin/audit/page.tsx, tests.
+Files: new V13__audit_log.sql after V12 is applied and verified, new AuditLog entity, repository, service, controller, app/admin/audit/page.tsx, tests. Reserve V13 exclusively for this task.
 
 - [ ] Step 1: Decide allowlist: tour/departure changes, account role/status changes, payment status changes, refund moderation, invoice VOID.
 - [ ] Step 2: Write repository, service, controller tests for append-only records and admin-only reads.
@@ -182,11 +183,11 @@ Files: admin-tours.tsx, related list APIs, tests.
 
 ### Task 13: Invoice search by booking code
 
-Files: InvoiceController, InvoiceService, InvoiceRepository, admin-invoices.tsx, tests.
+Files: InvoiceController, InvoiceService, InvoiceRepository, AdminInvoiceListItem, admin-invoices.tsx, tests.
 
 - [ ] Step 1: Test that q matches booking code case-insensitively and does not expose customer PII to non-staff.
 - [ ] Step 2: Verify failure.
-- [ ] Step 3: Add booking-code predicate to the admin invoice query and update the search label.
+- [ ] Step 3: Add booking-code predicate to findAdminPage; add bookingCode to AdminInvoiceListItem and render it in the admin table so a match is visible.
 - [ ] Step 4: Verify tests.
 
 ### Task 14: Instant-navigation warning
@@ -200,21 +201,21 @@ Files: admin-gate.tsx, app/admin/layout.tsx, browser evidence.
 
 ### Task 15: Invalidate access tokens after password change/reset
 
-Files: next migration after V12, Account, JwtService, JwtAuthenticationFilter, AuthService, tests.
+Files: new V14__token_version.sql after V13, Account, security/JwtService, JwtAuthenticationFilter, CurrentAccountService, AuthService, GoogleAuthService, AccountService, tests. Reserve V14 exclusively for this task.
 
-- [ ] Step 1: Test old Bearer token fails after password change/reset while the new token works.
+- [ ] Step 1: Test old Bearer token fails after password change/reset while the new token works; test Google sign-in after a password reset and admin password/role change.
 - [ ] Step 2: Verify failure.
-- [ ] Step 3: Add tokenVersion to account and JWT claims, increment on password change/reset, and reject mismatches.
-- [ ] Step 4: Verify migration on disposable DB and selected auth tests.
+- [ ] Step 3: Add tokenVersion to Account and JWT claims; pass it in every JwtService.issue call including GoogleAuthService; increment it on AuthService password change/reset, GoogleAuthService.linkExistingAccount password overwrite, and AccountService update when password or role changes; load it in CurrentAccountService and reject mismatches.
+- [ ] Step 4: Verify V14 on a disposable DB and selected auth/account tests.
 
 ### Task 16: Global email-verification enforcement
 
-Files: JwtAuthenticationFilter, CurrentAccountService, SecurityConfig, tests.
+Files: JwtAuthenticationFilter, CurrentAccountService, SecurityConfig, application.properties, tests.
 
-- [ ] Step 1: Test an unverified account token is rejected on protected non-verification endpoints; allow profile, verification, logout.
+- [ ] Step 1: Test the guard only when app.auth.require-email-verification=true, exempt ROLE_ADMIN, and allow /api/auth/me, /api/profile, /api/auth/logout, /api/auth/verify-email, and /api/auth/resend-verification.
 - [ ] Step 2: Verify failure.
-- [ ] Step 3: Enforce emailVerified from the authenticated principal at the filter or a global advisor.
-- [ ] Step 4: Verify auth and booking tests; keep the BookingService explicit check.
+- [ ] Step 3: Enforce emailVerified from the authenticated principal under that flag and allowlist; do not trap users who reset their email to unverified in ProfileService.
+- [ ] Step 4: Verify auth, profile, and booking tests; keep the BookingService explicit check.
 
 ### Task 17: Shared rate limits
 
@@ -222,7 +223,7 @@ Files: FixedWindowRateLimiter, RateLimitFilter, configuration, tests.
 
 - [ ] Step 1: Record decision: this reverses the earlier single-instance in-memory decision. Get explicit approval before implementation.
 - [ ] Step 2: Test atomic counter increment and independent limits per IP/bucket.
-- [ ] Step 3: Replace the ConcurrentHashMap with a Redis atomic script under an isolated test prefix; preserve acquire signature and fail-open behavior.
+- [ ] Step 3: Keep the Clock-only constructor and fall back to the in-memory window when Redis is absent or fails; if Redis is injected, make it optional and use an atomic script under an isolated test prefix. Preserve acquire signature and fail-open behavior so existing unit tests and SPRING_CACHE_TYPE=none runs still start.
 - [ ] Step 4: Verify selected tests with a disposable Redis namespace.
 
 ### Task 18: Fully disable Swagger when configured off
@@ -236,11 +237,11 @@ Files: application.properties, OpenApiConfig, SecurityConfig, tests.
 
 ### Task 19: Public signed PSP callback
 
-Files: PaymentController, PaymentService, PaymentSignatureService, SecurityConfig, tests.
+Files: PaymentController, new public callback handler or dedicated controller, PaymentService, PaymentSignatureService, SecurityConfig, tests.
 
-- [ ] Step 1: Test valid signature applied, invalid signature rejected, duplicate callback idempotent, amount mismatch rejected.
+- [ ] Step 1: First decide whether a second public webhook is needed alongside VNPay IPN. Test valid signature applied, invalid signature rejected, duplicate callback idempotent, amount mismatch rejected, and unauthenticated principal does not throw.
 - [ ] Step 2: Verify failure.
-- [ ] Step 3: Add public HMAC-signed callback route, remove or tightly restrict the legacy admin-only route, keep VNPay IPN unchanged.
+- [ ] Step 3: If needed, add a public HMAC-signed route with its own handler that verifies the signature and locks the booking without PaymentService.ensureOwned. Do not pass a null AuthPrincipal into handleCallback. Keep the legacy authenticated route where existing callers or tests depend on it, or remove it explicitly with those tests updated. Keep VNPay IPN unchanged.
 - [ ] Step 4: Verify payment and security tests.
 
 ### Task 20: Apply and verify V12
@@ -273,4 +274,5 @@ Files: docs/progress.md and dedicated test reports.
 - [x] Each finding maps to a task.
 - [x] Corrected scope recorded for partly stale findings.
 - [x] Merge conflict resolution recorded; compile was BUILD SUCCESS after resolution.
+- [x] External review findings verified against source and incorporated: route-handler cookie path and real editors, public callback principal bug, tokenVersion callers, email-verification flag/allowlist, Customer versus Account ID, explicit V13/V14 numbers, AdminInvoiceListItem bookingCode, and rate-limiter test fallback.
 - [ ] User approval required before implementation.
