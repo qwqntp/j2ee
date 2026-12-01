@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { verifyEmail } from "@/lib/api";
+import { ApiError, verifyEmail } from "@/lib/api";
 import { ensureSession } from "@/lib/auth";
 import {
   describeVerifyError,
   isConsumedToken,
   MISSING_TOKEN_FAILURE,
+  requestVerificationResend,
   TIMEOUT_FAILURE,
   VERIFY_TIMEOUT_MS,
   type VerifyFailure,
@@ -30,6 +31,12 @@ export function VerifyEmail() {
   // in-flight request instead of starting a second call for a single-use token.
   const requestRef = useRef<Promise<void> | null>(null);
   const succeededRef = useRef(false);
+  const [resendEmail, setResendEmail] = useState("");
+  const [resendState, setResendState] = useState<{
+    pending: boolean;
+    message: string | null;
+    error: boolean;
+  }>({ pending: false, message: null, error: false });
 
   const beginRequest = useCallback(() => {
     if (!token || requestRef.current || succeededRef.current) return;
@@ -86,6 +93,31 @@ export function VerifyEmail() {
     // always reach state, including across Strict Mode's mount/cleanup/mount.
     beginRequest();
   }, [beginRequest]);
+
+  async function resend(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setResendState({ pending: true, message: null, error: false });
+    try {
+      const result = await requestVerificationResend(resendEmail);
+      setResendState({
+        pending: false,
+        error: false,
+        message:
+          result === "missing-email"
+            ? "Enter the email address you signed up with."
+            : "If that address needs verification, a new link is on its way.",
+      });
+    } catch (error) {
+      setResendState({
+        pending: false,
+        error: true,
+        message:
+          error instanceof ApiError
+            ? error.message
+            : "Could not reach the booking service. Try again in a moment.",
+      });
+    }
+  }
 
   // A missing token is a terminal state even if the URL changes after mount.
   const displayState: State = token
@@ -150,9 +182,43 @@ export function VerifyEmail() {
       {displayState.checkProfile ? (
         <p className="mt-3 text-sm leading-6 text-muted">
           Already confirmed this address? Open your profile to check whether it shows as
-          verified; if not, change the email there to receive a fresh link.
+          verified; if not, request a fresh link below.
         </p>
       ) : null}
+      <div className="mt-6 rounded-[3px] border border-line bg-white p-4 text-left">
+        <p className="text-sm font-medium">Need a new verification link?</p>
+        <form onSubmit={resend} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <label htmlFor="resend-email" className="sr-only">
+            Email address
+          </label>
+          <input
+            id="resend-email"
+            type="email"
+            required
+            maxLength={255}
+            autoComplete="email"
+            value={resendEmail}
+            onChange={(event) => setResendEmail(event.target.value)}
+            className="field flex-1"
+            placeholder="you@example.com"
+          />
+          <button type="submit" disabled={resendState.pending} className="btn-secondary">
+            {resendState.pending ? "Sending…" : "Resend link"}
+          </button>
+        </form>
+        {resendState.message ? (
+          <p
+            role={resendState.error ? "alert" : "status"}
+            className={
+              resendState.error
+                ? "mt-2 text-sm text-terracotta"
+                : "mt-2 text-sm text-muted"
+            }
+          >
+            {resendState.message}
+          </p>
+        ) : null}
+      </div>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         {displayState.retryable ? (
           <button type="button" onClick={retry} className="btn-primary">

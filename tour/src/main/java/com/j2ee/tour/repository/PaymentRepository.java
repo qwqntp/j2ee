@@ -46,6 +46,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             + "where payment.booking.bookingId = :bookingId and payment.paymentStatus = 'SUCCESS'")
     java.math.BigDecimal sumSuccessfulPayments(@Param("bookingId") Long bookingId);
 
+    @Query("select coalesce(sum(payment.paymentAmount), 0) from Payment payment "
+            + "where payment.booking.bookingId = :bookingId and payment.paymentStatus = 'SUCCESS' "
+            + "and (:excludePaymentId is null or payment.paymentId <> :excludePaymentId)")
+    BigDecimal sumSuccessfulPayments(@Param("bookingId") Long bookingId,
+                                     @Param("excludePaymentId") Long excludePaymentId);
+
     @Query("select coalesce(sum(p.paymentAmount), 0) from Payment p "
             + "where p.paymentStatus = 'SUCCESS' and p.paymentPaidAt between :from and :to")
     BigDecimal sumSuccessfulPaymentsBetween(@Param("from") LocalDateTime from,

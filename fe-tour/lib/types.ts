@@ -67,13 +67,17 @@ export type TourDetail = {
 export type TourRating = {
   id: number;
   tourId: number;
-  accountId: number;
-  accountUsername: string;
-  bookingId: number;
   rating: number;
   comment: string | null;
   status: string;
   createdAt: string;
+};
+
+/** Admin-only view: owner and booking identifiers are not part of public ratings. */
+export type AdminTourRating = TourRating & {
+  accountId: number;
+  accountUsername: string;
+  bookingId: number;
 };
 
 export type TourRatingPage = PageData<TourRating> & {
@@ -137,8 +141,11 @@ export type Profile = {
 };
 
 export type AuthSession = {
+  /** @deprecated Auth uses HttpOnly cookies; this is always an empty string. */
   accessToken: string;
   account: Account;
+  /** Readable CSRF token echoed in X-XSRF-TOKEN on unsafe requests. */
+  csrfToken: string;
 };
 
 export type BookingTour = {

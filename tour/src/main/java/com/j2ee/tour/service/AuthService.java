@@ -14,7 +14,7 @@ import com.j2ee.tour.model.AuthToken;
 import com.j2ee.tour.repository.AccountRepository;
 import com.j2ee.tour.repository.AccountRoleRepository;
 import com.j2ee.tour.security.JwtService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,7 +25,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 @Service
-@RequiredArgsConstructor
 public class AuthService {
 
     private static final String DEFAULT_ROLE = "ROLE_USER";
@@ -44,6 +43,30 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final Clock clock;
+    private final boolean requireEmailVerification;
+
+    public AuthService(AccountRepository accountRepository,
+                       AccountRoleRepository roleRepository,
+                       RefreshTokenService refreshTokenService,
+                       AuthTokenService authTokenService,
+                       EmailService emailService,
+                       AfterCommitMailDispatcher mailDispatcher,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       Clock clock,
+                       @Value("${app.auth.require-email-verification:true}")
+                       boolean requireEmailVerification) {
+        this.accountRepository = accountRepository;
+        this.roleRepository = roleRepository;
+        this.refreshTokenService = refreshTokenService;
+        this.authTokenService = authTokenService;
+        this.emailService = emailService;
+        this.mailDispatcher = mailDispatcher;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.clock = clock;
+        this.requireEmailVerification = requireEmailVerification;
+    }
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
@@ -79,7 +102,12 @@ public class AuthService {
         String verificationToken = authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION);
         mailDispatcher.dispatch(() ->
                 emailService.sendEmailVerification(account.getAccountEmail(), verificationToken));
-        return issue(account, refreshTokenService.issue(account));
+        if (!requireEmailVerification) {
+            return issue(account, refreshTokenService.issue(account));
+        }
+        // Email verification is required: no usable session is handed out. The account awaits
+        // verification and must recover through the verify-email / login / resend flow.
+        return new AuthResult(null, null, AccountMapper.toResponse(account));
     }
 
     @Transactional
@@ -98,13 +126,23 @@ public class AuthService {
         if (account.getStatus() == null || account.getStatus() != ACTIVE) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Account is disabled");
         }
+        if (requireEmailVerification && !isEmailVerified(account)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Email not verified");
+        }
         return issue(account, refreshTokenService.issue(account));
     }
 
     @Transactional(noRollbackFor = ApiException.class)
     public AuthResult refresh(String rawToken) {
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(rawToken);
-        return issue(rotation.account(), rotation.refreshToken());
+        Account account = rotation.account();
+        if (requireEmailVerification && !isEmailVerified(account)) {
+            // Re-check on every refresh: a session minted before an email change (which resets
+            // emailVerified) or before verification completed must not keep working.
+            refreshTokenService.revokeAllForAccount(account.getAccountId());
+            throw new ApiException(HttpStatus.FORBIDDEN, "Email not verified");
+        }
+        return issue(account, rotation.refreshToken());
     }
 
     public void logout(String rawToken) {
@@ -118,6 +156,22 @@ public class AuthService {
                     String token = authTokenService.issue(account, AuthTokenService.PASSWORD_RESET);
                     mailDispatcher.dispatch(() ->
                             emailService.sendPasswordReset(account.getAccountEmail(), token));
+                });
+    }
+
+    /**
+     * Re-issues an email verification token. Unknown and already-verified addresses
+     * get the same silent result so the endpoint cannot be used to probe accounts.
+     */
+    @Transactional
+    public void resendVerification(String email) {
+        accountRepository.findByAccountEmailIgnoreCase(email.trim())
+                .filter(account -> !isEmailVerified(account))
+                .ifPresent(account -> {
+                    String token = authTokenService.issue(
+                            account, AuthTokenService.EMAIL_VERIFICATION);
+                    mailDispatcher.dispatch(() ->
+                            emailService.sendEmailVerification(account.getAccountEmail(), token));
                 });
     }
 
@@ -171,7 +225,8 @@ public class AuthService {
     }
 
     @Transactional
-    public void verifyEmail(VerifyEmailRequest request) {        AuthToken token = authTokenService.consume(
+    public void verifyEmail(VerifyEmailRequest request) {
+        AuthToken token = authTokenService.consume(
                 request.token(), AuthTokenService.EMAIL_VERIFICATION);
         Account account = token.getAccount();
         account.setEmailVerified(1);
@@ -184,6 +239,10 @@ public class AuthService {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account not found"));
         return AccountMapper.toResponse(account);
+    }
+
+    private boolean isEmailVerified(Account account) {
+        return account.getEmailVerified() != null && account.getEmailVerified() == 1;
     }
 
     private boolean hasUsablePassword(Account account) {

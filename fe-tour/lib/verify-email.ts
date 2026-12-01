@@ -1,4 +1,4 @@
-import { ApiError } from "./api";
+import { ApiError, resendVerification } from "./api";
 
 /**
  * How long the verification screen waits before it gives up on a hung request.
@@ -37,6 +37,20 @@ const INVALID_TOKEN_FAILURE: VerifyFailure = {
   retryable: false,
   checkProfile: true,
 };
+
+export type ResendStatus = "sent" | "missing-email";
+
+/**
+ * Posts an email address to the public resend-verification endpoint. The backend
+ * answers the same way for unknown addresses, so the caller always shows a
+ * neutral confirmation instead of revealing whether an account exists.
+ */
+export async function requestVerificationResend(email: string): Promise<ResendStatus> {
+  const normalized = email.trim();
+  if (normalized === "") return "missing-email";
+  await resendVerification(normalized);
+  return "sent";
+}
 
 /** True when a 400 means the single-use token was already consumed. */
 export function isConsumedToken(error: unknown): boolean {

@@ -29,6 +29,9 @@ import com.j2ee.tour.service.GoogleAuthService;
 import com.j2ee.tour.service.InvoiceService;
 import com.j2ee.tour.service.PaymentService;
 import com.j2ee.tour.service.ProfileService;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -41,14 +44,17 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -71,6 +77,7 @@ class SecurityConfigTest {
 
     private static final AccountResponse ACCOUNT =
             new AccountResponse(1L, "user01", "user01@example.com", 1, "ROLE_USER");
+    private static final String CSRF_TOKEN_PATTERN = "[0-9a-f-]{36}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -109,7 +116,18 @@ class SecurityConfigTest {
     private JwtService jwtService;
 
     @MockitoBean
+    private CurrentAccountService currentAccountService;
+
+    @MockitoBean
     private FixedWindowRateLimiter fixedWindowRateLimiter;
+
+    @BeforeEach
+    void dbBackedPrincipals() {
+        when(currentAccountService.load(1L))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(currentAccountService.load(2L))
+                .thenReturn(new AuthPrincipal(2L, "admin", "ROLE_ADMIN"));
+    }
 
     @Test
     void corsPreflightAllowsFrontendOrigin() throws Exception {
@@ -120,6 +138,17 @@ class SecurityConfigTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test
+    void corsPreflightAllowsCsrfHeader() throws Exception {
+        mockMvc.perform(options("/api/bookings")
+                        .header("Origin", "http://localhost:3000")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "x-xsrf-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Headers",
+                        org.hamcrest.Matchers.containsStringIgnoringCase("X-XSRF-TOKEN")));
     }
 
     @Test
@@ -303,6 +332,9 @@ class SecurityConfigTest {
         when(authCookieService.create("refresh-google")).thenReturn(ResponseCookie
                 .from(AuthCookieService.COOKIE_NAME, "refresh-google")
                 .httpOnly(true).path("/api/auth").build());
+        when(authCookieService.createAccess("access-google")).thenReturn(ResponseCookie
+                .from(AuthCookieService.ACCESS_COOKIE_NAME, "access-google")
+                .httpOnly(true).path("/api").build());
 
         mockMvc.perform(post("/api/auth/google")
                         .contentType("application/json")
@@ -319,6 +351,16 @@ class SecurityConfigTest {
                         .contentType("application/json")
                         .content("{\"email\":\"user01@example.com\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void resendVerificationEndpointIsPublic() throws Exception {
+        mockMvc.perform(post("/api/auth/resend-verification")
+                        .contentType("application/json")
+                        .content("{\"email\":\"user01@example.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message")
+                        .value("If the email exists, a verification link has been sent"));
     }
 
     @Test
@@ -456,7 +498,8 @@ class SecurityConfigTest {
     }
 
     @Test
-    void userCanChangePasswordAndReceivesNewRefreshCookie() throws Exception {
+    void changePasswordRotatesRefreshAndCsrfTokens() throws Exception {
+        String presentedCsrf = "old-csrf-token";
         when(jwtService.parse("user-token"))
                 .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
         when(authService.changePassword(eq(1L), any(ChangePasswordRequest.class)))
@@ -464,16 +507,30 @@ class SecurityConfigTest {
         when(authCookieService.create("refresh-2")).thenReturn(ResponseCookie
                 .from(AuthCookieService.COOKIE_NAME, "refresh-2")
                 .httpOnly(true).path("/api/auth").build());
+        when(authCookieService.createAccess("access-2")).thenReturn(ResponseCookie
+                .from(AuthCookieService.ACCESS_COOKIE_NAME, "access-2")
+                .httpOnly(true).path("/api").build());
 
-        mockMvc.perform(post("/api/auth/change-password")
+        MvcResult result = mockMvc.perform(post("/api/auth/change-password")
                         .header("Authorization", "Bearer user-token")
+                        .cookie(new jakarta.servlet.http.Cookie(
+                                HeaderCsrfTokenRepository.COOKIE_NAME, presentedCsrf))
                         .contentType("application/json")
                         .content("{\"currentPassword\":\"old-password\","
                                 + "\"newPassword\":\"new-password\"}"))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.SET_COOKIE,
-                        org.hamcrest.Matchers.containsString("refresh_token=refresh-2")))
-                .andExpect(jsonPath("$.data.accessToken").value("access-2"));
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        org.hamcrest.Matchers.hasItem(
+                                org.hamcrest.Matchers.containsString("refresh_token=refresh-2"))))
+                .andExpect(jsonPath("$.data.accessToken").value("access-2"))
+                .andReturn();
+
+        String rotatedCsrf = JsonPath.read(result.getResponse().getContentAsString(),
+                "$.data.csrfToken");
+        assertThat(rotatedCsrf).matches(CSRF_TOKEN_PATTERN).isNotEqualTo(presentedCsrf);
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .anyMatch(cookie -> cookie.contains("XSRF-TOKEN=" + rotatedCsrf))
+                .noneMatch(cookie -> cookie.contains("XSRF-TOKEN=" + presentedCsrf));
     }
 
     @Test
@@ -510,6 +567,26 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/bookings/42/payments")
                         .header("Authorization", "Bearer user-token"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void swaggerPathsRequireAuthenticationWhenDisabled() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Nested
+    @TestPropertySource(properties = "app.swagger.enabled=true")
+    class SwaggerOptIn {
+
+        @Test
+        void swaggerPathsAreNotBlockedWhenEnabled() throws Exception {
+            mockMvc.perform(get("/v3/api-docs"))
+                    .andExpect(result -> assertThat(result.getResponse().getStatus())
+                            .isNotEqualTo(401));
+        }
     }
 
     @Test

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface AuthTokenRepository extends JpaRepository<AuthToken, Long> {
@@ -23,4 +24,8 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, Long> {
             + "where token.account.accountId = :accountId and token.tokenType = :tokenType")
     int deleteByAccountIdAndType(@Param("accountId") Long accountId,
                                  @Param("tokenType") String tokenType);
+
+    @Modifying
+    @Query("delete from AuthToken token where token.expiresAt < :now")
+    int deleteExpired(@Param("now") LocalDateTime now);
 }

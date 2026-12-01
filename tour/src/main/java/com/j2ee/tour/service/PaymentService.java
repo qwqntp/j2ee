@@ -98,7 +98,11 @@ public class PaymentService {
 
         Payment payment = new Payment();
         payment.setBooking(booking);
-        payment.setPaymentAmount(expectedAmount);
+        // The signed callback asserts the full booking total, but a non-managed SUCCESS
+        // payment may already be recorded; only the outstanding balance is still collectable.
+        payment.setPaymentAmount(successful
+                ? requireOutstandingBalance(booking, null)
+                : expectedAmount);
         payment.setPaymentMethod(request.method());
         payment.setPaymentProviderTxnId(request.providerTransactionId());
         payment.setPaymentStatus(successful ? "SUCCESS" : "FAILED");
@@ -170,14 +174,17 @@ public class PaymentService {
             }
         }
         String status = request.status() == null ? "PENDING" : request.status();
-        protectManagedAttempts(booking, "SUCCESS".equals(status));
+        boolean successful = "SUCCESS".equals(status);
+        protectManagedAttempts(booking, successful);
         Payment payment = new Payment();
         payment.setBooking(booking);
-        payment.setPaymentAmount(booking.getBookingTotalAmount());
+        payment.setPaymentAmount(successful
+                ? requireOutstandingBalance(booking, null)
+                : booking.getBookingTotalAmount());
         payment.setPaymentMethod(request.paymentMethod());
         payment.setPaymentProviderTxnId(request.providerTxnId());
         payment.setPaymentStatus(status);
-        payment.setPaymentPaidAt("SUCCESS".equals(status) ? LocalDateTime.now(clock) : null);
+        payment.setPaymentPaidAt(successful ? LocalDateTime.now(clock) : null);
         payment.setPaymentCreatedAt(LocalDateTime.now(clock));
         Payment saved = paymentRepository.save(payment);
         recomputeBookingStatus(booking);
@@ -190,8 +197,14 @@ public class PaymentService {
         Booking booking = lockPaymentBooking(id);
         Payment payment = lockPayment(id);
         rejectManagedReference(payment.getPaymentProviderTxnId());
-        protectManagedAttempts(booking, !"SUCCESS".equals(payment.getPaymentStatus())
-                && "SUCCESS".equals(request.status()));
+        boolean becomingSuccessful = !"SUCCESS".equals(payment.getPaymentStatus())
+                && "SUCCESS".equals(request.status());
+        protectManagedAttempts(booking, becomingSuccessful);
+        // Read the cap before dirtying the payment: the JPQL query auto-flushes, and the
+        // schema rejects a SUCCESS payment without paid_at.
+        BigDecimal successfulAmount = becomingSuccessful
+                ? requireOutstandingBalance(booking, id)
+                : null;
 
         if (request.providerTxnId() != null) {
             paymentRepository.findByPaymentProviderTxnId(request.providerTxnId())
@@ -206,6 +219,9 @@ public class PaymentService {
         }
         if (request.status() != null) {
             payment.setPaymentStatus(request.status());
+        }
+        if (successfulAmount != null) {
+            payment.setPaymentAmount(successfulAmount);
         }
         payment.setPaymentPaidAt(resolvePaidAt(payment.getPaymentStatus(), payment.getPaymentPaidAt()));
         Payment saved = paymentRepository.save(payment);
@@ -224,6 +240,22 @@ public class PaymentService {
         }
         paymentRepository.delete(payment);
         recomputeBookingStatus(booking);
+    }
+
+    /**
+     * Successful payments are capped at what the booking still owes; the read happens
+     * while the booking row is locked by the caller, so concurrent writers serialize.
+     */
+    private BigDecimal requireOutstandingBalance(Booking booking, Long excludePaymentId) {
+        BigDecimal paid = paymentRepository.sumSuccessfulPayments(booking.getBookingId(), excludePaymentId);
+        if (paid == null) {
+            paid = BigDecimal.ZERO;
+        }
+        BigDecimal remaining = booking.getBookingTotalAmount().subtract(paid);
+        if (remaining.signum() <= 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "Booking has no outstanding amount to pay");
+        }
+        return remaining;
     }
 
     private LocalDateTime resolvePaidAt(String status, LocalDateTime currentPaidAt) {

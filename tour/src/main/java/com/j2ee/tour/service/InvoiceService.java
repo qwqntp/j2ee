@@ -33,7 +33,7 @@ import java.util.Set;
 
 @Service
 public class InvoiceService {
-    private static final Set<String> STATUSES = Set.of("PAID", "UNPAID");
+    private static final Set<String> STATUSES = Set.of("PAID", "UNPAID", "VOID");
     private static final Map<String, String> SORTABLE = Map.of(
             "createdAt", "invoiceCreatedAt",
             "totalAmount", "totalAmount",
@@ -132,6 +132,19 @@ public class InvoiceService {
                     }
                     return InvoiceResponse.from(invoiceRepository.save(invoice));
                 });
+    }
+
+    /**
+     * Marks the invoice of a cancelled paid booking as VOID. A booking has at
+     * most one invoice, so no invoice is a legitimate no-op (for example when
+     * a PENDING booking is cancelled before payment).
+     */
+    @Transactional
+    public void voidForBooking(Long bookingId) {
+        invoiceRepository.findByBookingBookingId(bookingId).ifPresent(invoice -> {
+            invoice.setStatus("VOID");
+            invoiceRepository.save(invoice);
+        });
     }
 
     @Transactional(readOnly = true)

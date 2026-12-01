@@ -35,7 +35,7 @@ const account: Account = {
   updatedAt: null,
 };
 
-const session: AuthSession = { accessToken: "access-token", account };
+const session: AuthSession = { accessToken: "", csrfToken: "csrf-token", account };
 
 function installBrowser() {
   const data = new Map<string, string>();
@@ -55,7 +55,7 @@ function installBrowser() {
 }
 
 function seedSession(data: Map<string, string>, value: AuthSession): void {
-  data.set("tour_access_token", value.accessToken);
+  data.set("tour_csrf_token", value.csrfToken);
   data.set("tour_account", JSON.stringify(value.account));
 }
 
@@ -79,14 +79,28 @@ describe("auth session", () => {
     expect(auth.getStoredSession()).toEqual(session);
   });
 
+  it("never stores the backend access token from an auth response", async () => {
+    const data = installBrowser();
+    api.login.mockResolvedValue({ ...session, accessToken: "raw-jwt", csrfToken: "rotated-csrf" });
+    const auth = await import("./auth");
+
+    const signedIn = await auth.signIn({ username: "lan", password: "secret" });
+
+    expect(data.has("tour_access_token")).toBe(false);
+    expect(data.get("tour_csrf_token")).toBe("rotated-csrf");
+    expect(signedIn.accessToken).toBe("");
+    expect(auth.getStoredSession()).toEqual({ ...session, csrfToken: "rotated-csrf" });
+  });
+
   it("stores the session returned by a Google sign-in", async () => {
-    installBrowser();
+    const data = installBrowser();
     api.googleSignIn.mockResolvedValue(session);
     const auth = await import("./auth");
 
     await auth.signInWithGoogle("google-credential");
 
     expect(api.googleSignIn).toHaveBeenCalledWith("google-credential");
+    expect(data.get("tour_csrf_token")).toBe(session.csrfToken);
     expect(auth.getStoredSession()).toEqual(session);
   });
 
@@ -97,10 +111,11 @@ describe("auth session", () => {
     const auth = await import("./auth");
 
     await expect(auth.signOut()).rejects.toThrow("offline");
+    expect(api.logout).toHaveBeenCalledWith();
     expect(auth.getStoredSession()).toBeNull();
   });
 
-  it("refreshes the stored account when the access token is valid", async () => {
+  it("refreshes the stored account without sending a token to /api/auth/me", async () => {
     const data = installBrowser();
     seedSession(data, session);
     api.getMe.mockResolvedValue({ ...account, username: "lan-renamed" });
@@ -108,36 +123,55 @@ describe("auth session", () => {
 
     const current = await auth.ensureSession();
 
+    expect(api.getMe).toHaveBeenCalledWith();
     expect(current?.account.username).toBe("lan-renamed");
     expect(auth.getStoredSession()?.account.username).toBe("lan-renamed");
+    expect(auth.getStoredSession()?.csrfToken).toBe(session.csrfToken);
   });
 
-  it("falls back to the refresh cookie when the access token expired", async () => {
+  it("still refreshes once on a 401 from /api/auth/me and stores the rotated CSRF token", async () => {
     const data = installBrowser();
-    seedSession(data, { accessToken: "expired", account });
+    seedSession(data, { ...session, csrfToken: "old-csrf" });
     const { ApiError } = await import("./api");
     api.getMe.mockRejectedValue(new ApiError(401, "expired"));
-    api.refresh.mockResolvedValue({ accessToken: "fresh", account });
+    api.refresh.mockResolvedValue({ ...session, csrfToken: "rotated-csrf" });
     const auth = await import("./auth");
 
     const current = await auth.ensureSession();
 
-    expect(current?.accessToken).toBe("fresh");
-    expect(auth.getStoredSession()?.accessToken).toBe("fresh");
+    expect(api.refresh).toHaveBeenCalledTimes(1);
+    expect(current?.csrfToken).toBe("rotated-csrf");
+    expect(current?.accessToken).toBe("");
+    expect(data.get("tour_csrf_token")).toBe("rotated-csrf");
+  });
+
+  it("clears the session when refresh is rejected by CSRF (403)", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    const { ApiError } = await import("./api");
+    api.getMe.mockRejectedValue(new ApiError(401, "expired"));
+    api.refresh.mockRejectedValue(new ApiError(403, "CSRF token mismatch"));
+    const auth = await import("./auth");
+
+    const current = await auth.ensureSession();
+
+    expect(current).toBeNull();
+    expect(auth.getStoredSession()).toBeNull();
+    expect(data.has("tour_csrf_token")).toBe(false);
   });
 
   it("rotates an expired session cookie only once across simultaneous session checks", async () => {
     const data = installBrowser();
-    seedSession(data, { accessToken: "expired", account });
+    seedSession(data, { ...session, csrfToken: "old-csrf" });
     const { ApiError } = await import("./api");
     api.getMe.mockRejectedValue(new ApiError(401, "expired"));
-    api.refresh.mockResolvedValueOnce({ accessToken: "fresh", account })
+    api.refresh.mockResolvedValueOnce({ ...session, csrfToken: "rotated-csrf" })
       .mockRejectedValueOnce(new ApiError(401, "refresh reuse detected"));
     const auth = await import("./auth");
 
     const [header, paymentReturn] = await Promise.all([auth.ensureSession(), auth.ensureSession()]);
-    expect(header?.accessToken).toBe("fresh");
-    expect(paymentReturn?.accessToken).toBe("fresh");
+    expect(header?.csrfToken).toBe("rotated-csrf");
+    expect(paymentReturn?.csrfToken).toBe("rotated-csrf");
     expect(api.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -154,7 +188,7 @@ describe("auth session", () => {
     expect(api.refresh).not.toHaveBeenCalled();
   });
 
-  it("clears the session when both tokens are rejected", async () => {
+  it("clears the session when both the access cookie and refresh cookie are rejected", async () => {
     const data = installBrowser();
     seedSession(data, session);
     const { ApiError } = await import("./api");
@@ -166,6 +200,7 @@ describe("auth session", () => {
 
     expect(current).toBeNull();
     expect(auth.getStoredSession()).toBeNull();
+    expect(data.has("tour_csrf_token")).toBe(false);
   });
 
   it("does not restore the previous account when an old session check finishes late", async () => {
@@ -178,13 +213,13 @@ describe("auth session", () => {
     const pending = auth.ensureSession();
     const otherAccount: Account = { ...account, id: 2, username: "bao" };
     auth.clearSession();
-    auth.saveSession({ accessToken: "other-token", account: otherAccount });
+    auth.saveSession({ accessToken: "", csrfToken: "other-csrf", account: otherAccount });
 
     resolveMe(account);
     const current = await pending;
 
     expect(current?.account.id).toBe(2);
-    expect(auth.getStoredSession()).toEqual({ accessToken: "other-token", account: otherAccount });
+    expect(auth.getStoredSession()).toEqual({ accessToken: "", csrfToken: "other-csrf", account: otherAccount });
   });
 
   it("starts a fresh check for the new account after a switch", async () => {
@@ -199,13 +234,24 @@ describe("auth session", () => {
     const first = auth.ensureSession();
     const otherAccount: Account = { ...account, id: 2, username: "bao" };
     auth.clearSession();
-    auth.saveSession({ accessToken: "other-token", account: otherAccount });
+    auth.saveSession({ accessToken: "", csrfToken: "other-csrf", account: otherAccount });
 
     const second = await auth.ensureSession();
     resolveFirst(account);
     await first;
 
     expect(second?.account.id).toBe(2);
-    expect(api.getMe).toHaveBeenLastCalledWith("other-token");
+    expect(api.getMe).toHaveBeenCalledWith();
+  });
+
+  it("ignores a legacy localStorage session that has no CSRF token", async () => {
+    const data = installBrowser();
+    data.set("tour_access_token", "legacy-bearer");
+    data.set("tour_account", JSON.stringify(account));
+    const auth = await import("./auth");
+
+    expect(auth.getStoredSession()).toBeNull();
+    expect(data.get("tour_access_token")).toBe("legacy-bearer");
   });
 });
+

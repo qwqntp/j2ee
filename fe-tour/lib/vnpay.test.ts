@@ -133,6 +133,13 @@ describe("VNPay browser return", () => {
     expect(checked).toEqual(["stale", "fresh"]);
   });
 
+  it("treats an empty cookie-auth token as a present session", async () => {
+    const check = vi.fn().mockResolvedValue(REFERENCE);
+
+    await expect(withVnpaySession(async () => "", () => {}, check)).resolves.toBe(REFERENCE);
+    expect(check).toHaveBeenCalledExactlyOnceWith("");
+  });
+
   it("returns a sign-in signal rather than retrying repeatedly after 401", async () => {
     const check = vi.fn().mockRejectedValue(new ApiError(401, "Expired"));
     await expect(withVnpaySession(async () => "stale", () => {}, check)).resolves.toBeNull();

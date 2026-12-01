@@ -11,6 +11,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function installCsrf(token: string | null) {
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (key: string) => (key === "tour_csrf_token" && token !== null ? token : null),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    },
+  });
+}
+
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(JSON.stringify({
+    success: true, message: "Success", data, timestamp: "2026-11-24T00:00:00",
+  }), { status, headers: { "Content-Type": "application/json" } });
+}
+
 describe("apiRequest", () => {
   it("reads fresh booking status and aborts the fetch when polling stops", async () => {
     const controller = new AbortController();
@@ -50,10 +66,52 @@ describe("apiRequest", () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await assertion;
   });
+
+  it("sends X-XSRF-TOKEN and no Authorization on POST, even when a legacy token is passed", async () => {
+    installCsrf("csrf-token");
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7, status: "CANCELLED" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await cancelBooking("legacy-bearer", 7);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({ Accept: "application/json", "X-XSRF-TOKEN": "csrf-token" });
+    expect(init.credentials).toBe("include");
+  });
+
+  it("sends the CSRF header on PUT, PATCH and DELETE but never on GET", async () => {
+    installCsrf("csrf-token");
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse({ id: 3 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiRequest("/api/probe", { method: "PUT", allowEmpty: true });
+    await apiRequest("/api/probe", { method: "PATCH", allowEmpty: true });
+    await apiRequest("/api/probe", { method: "DELETE", allowEmpty: true });
+    await apiRequest("/api/probe");
+
+    const headers = fetchMock.mock.calls.map(([, init]) => (init as RequestInit).headers);
+    for (const unsafe of headers.slice(0, 3)) {
+      expect(unsafe).toMatchObject({ "X-XSRF-TOKEN": "csrf-token" });
+      expect(unsafe).not.toHaveProperty("Authorization");
+    }
+    expect(headers[3]).toEqual({ Accept: "application/json" });
+  });
+
+  it("omits the CSRF header when no token is stored", async () => {
+    installCsrf(null);
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7, status: "CANCELLED" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await cancelBooking("legacy-bearer", 7);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toEqual({ Accept: "application/json" });
+  });
 });
 
 describe("uploadImage", () => {
-  it("posts multipart file without overriding the browser Content-Type", async () => {
+  it("posts multipart file without overriding the browser Content-Type or sending a token", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -73,17 +131,14 @@ describe("uploadImage", () => {
     expect(result.publicId).toBe("tour-images/tour");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/admin/uploads")).toBe(true);
-    expect(init.headers).toEqual({
-      Accept: "application/json",
-      Authorization: "Bearer access-token",
-    });
+    expect(init.headers).toEqual({ Accept: "application/json" });
     expect(init.body).toBeInstanceOf(FormData);
     expect((init.body as FormData).get("file")).toBe(file);
   });
 });
 
 describe("getRevenueCsv", () => {
-  it("returns CSV text with the date window and access token", async () => {
+  it("returns CSV text with the date window and no Authorization header", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response("\uFEFFdate,amount\n2026-11-15,50.00\n", {
         status: 200,
@@ -97,23 +152,13 @@ describe("getRevenueCsv", () => {
     expect(csv).toContain("2026-11-15,50.00");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/admin/reports/revenue.csv?from=2026-11-01&to=2026-11-30")).toBe(true);
-    expect(init.headers).toMatchObject({ Authorization: "Bearer access-token" });
+    expect(init.headers).toEqual({ Accept: "application/json, text/csv" });
   });
 });
 
 describe("refund requests", () => {
-  it("posts a customer refund request with the access token", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          success: true,
-          message: "Success",
-          data: { id: 7, status: "CANCELLED" },
-          timestamp: "2026-11-24T00:00:00",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+  it("posts a customer refund request without an Authorization header", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7, status: "CANCELLED" }));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await requestBookingRefund("access-token", 7);
@@ -122,21 +167,11 @@ describe("refund requests", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/bookings/7/refund-request")).toBe(true);
     expect(init.method).toBe("POST");
-    expect(init.headers).toMatchObject({ Authorization: "Bearer access-token" });
+    expect(init.headers).toEqual({ Accept: "application/json" });
   });
 
-  it("puts a refund status update with the access token", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          success: true,
-          message: "Success",
-          data: { id: 3, status: "DONE" },
-          timestamp: "2026-11-24T00:00:00",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+  it("puts a refund status update without an Authorization header", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 3, status: "DONE" }));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await updateAdminRefund("access-token", 3, { status: "DONE" });
@@ -145,22 +180,13 @@ describe("refund requests", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/refunds/3")).toBe(true);
     expect(init.method).toBe("PUT");
+    expect(init.headers).not.toHaveProperty("Authorization");
   });
 });
 
 describe("cancelBooking", () => {
-  it("posts to the cancellation endpoint with the access token", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          success: true,
-          message: "Success",
-          data: { id: 7, status: "CANCELLED" },
-          timestamp: "2026-11-08T00:00:00",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+  it("posts to the cancellation endpoint using cookies, not a bearer token", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7, status: "CANCELLED" }));
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await cancelBooking("access-token", 7);
@@ -170,10 +196,8 @@ describe("cancelBooking", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/bookings/7/cancel")).toBe(true);
     expect(init.method).toBe("POST");
-    expect(init.headers).toMatchObject({
-      Accept: "application/json",
-      Authorization: "Bearer access-token",
-    });
+    expect(init.headers).toEqual({ Accept: "application/json" });
+    expect(init.credentials).toBe("include");
   });
 });
 
@@ -186,8 +210,9 @@ describe("admin account mutations", () => {
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/api\/accounts$/), expect.objectContaining({
       method: "POST",
       body: JSON.stringify(input),
-      headers: expect.objectContaining({ Authorization: "Bearer fixture-admin" }),
     }));
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty("Authorization");
   });
 
   it("accepts a successful deletion with no response data", async () => {
@@ -199,40 +224,34 @@ describe("admin account mutations", () => {
 });
 
 describe("google sign-in API", () => {
-  it("posts only the Google credential and returns the session", async () => {
+  it("posts only the Google credential and returns the session with its CSRF token", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          success: true,
-          message: "Success",
-          data: {
-            accessToken: "access-google",
-            account: {
-              id: 9,
-              username: "google-user",
-              email: "google@example.com",
-              emailVerified: 1,
-              status: 1,
-              roleId: 2,
-              roleName: "ROLE_USER",
-              createdAt: null,
-              updatedAt: null,
-            },
-          },
-          timestamp: "2026-11-21T00:00:00",
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+      jsonResponse({
+        accessToken: "access-google",
+        csrfToken: "csrf-google",
+        account: {
+          id: 9,
+          username: "google-user",
+          email: "google@example.com",
+          emailVerified: 1,
+          status: 1,
+          roleId: 2,
+          roleName: "ROLE_USER",
+          createdAt: null,
+          updatedAt: null,
+        },
+      }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
     const session = await googleSignIn("google-credential");
 
-    expect(session.accessToken).toBe("access-google");
+    expect(session.csrfToken).toBe("csrf-google");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/auth\/google$/);
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
+    expect(init.headers).toEqual({ Accept: "application/json", "Content-Type": "application/json" });
     expect(JSON.parse(String(init.body))).toEqual({ idToken: "google-credential" });
   });
 });
@@ -248,6 +267,7 @@ describe("password recovery API", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/auth\/forgot-password$/);
     expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({ Accept: "application/json", "Content-Type": "application/json" });
     expect(JSON.parse(String(init.body))).toEqual({ email: "a@example.com" });
   });
 
@@ -288,7 +308,7 @@ describe("password recovery API", () => {
 describe("VNPay API", () => {
   const reference = `VNP${"A".repeat(32)}`;
 
-  it("starts payment with only the owned booking ID and bearer", async () => {
+  it("starts payment with only the owned booking ID and no bearer token", async () => {
     const data = { reference, paymentUrl: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
       expiresAt: "2026-11-21T02:15:00Z" };
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ success: true, data }));
@@ -297,7 +317,8 @@ describe("VNPay API", () => {
     await expect(startVnpay("synthetic-session", 42)).resolves.toEqual(data);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/bookings\/42\/payments\/vnpay$/);
-    expect(init).toMatchObject({ method: "POST", headers: { Authorization: "Bearer synthetic-session" } });
+    expect(init).toMatchObject({ method: "POST", headers: { Accept: "application/json" } });
+    expect(init.headers).not.toHaveProperty("Authorization");
     expect(init.body).toBeUndefined();
   });
 
@@ -315,10 +336,10 @@ describe("VNPay API", () => {
     ];
     expect(verifyUrl).toMatch(/\/api\/payments\/vnpay\/return$/);
     expect(verifyInit.method).toBe("POST");
-    expect(verifyInit.headers).toMatchObject({ Authorization: "Bearer synthetic-session" });
+    expect(verifyInit.headers).not.toHaveProperty("Authorization");
     expect(JSON.parse(String(verifyInit.body))).toEqual({ query });
     expect(lookupUrl).toMatch(new RegExp(`/api/payments/vnpay/status/${reference}$`));
-    expect(lookupInit).toMatchObject({ method: "GET", headers: { Authorization: "Bearer synthetic-session" } });
+    expect(lookupInit).toMatchObject({ method: "GET", headers: { Accept: "application/json" } });
     expect(lookupInit.body).toBeUndefined();
   });
 
@@ -331,7 +352,7 @@ describe("VNPay API", () => {
     await expect(reconcileVnpayBooking("synthetic-session", 42)).resolves.toEqual(data);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/bookings\/42\/payments\/vnpay\/reconcile$/);
-    expect(init).toMatchObject({ method: "POST", headers: { Authorization: "Bearer synthetic-session" } });
+    expect(init).toMatchObject({ method: "POST", headers: { Accept: "application/json" } });
     expect(init.body).toBeUndefined();
   });
 });
@@ -358,7 +379,7 @@ describe("admin list API", () => {
       /\/api\/admin\/bookings\?page=2&size=20&status=PAID&from=2026-11-01&to=2026-11-30&q=Ha\+Long&sort=totalAmount%2Casc$/,
     );
     expect(init).toMatchObject({
-      method: "GET", cache: "no-store", headers: { Authorization: "Bearer synthetic-session" },
+      method: "GET", cache: "no-store", headers: { Accept: "application/json" },
     });
   });
 
@@ -409,3 +430,4 @@ describe("admin list API", () => {
     await detailAborted;
   });
 });
+

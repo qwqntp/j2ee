@@ -34,7 +34,7 @@ public class Invoice {
     private LocalDateTime invoiceCreatedAt;
 
     @NotNull
-    @Pattern(regexp = "PAID|UNPAID")
+    @Pattern(regexp = "PAID|UNPAID|VOID")
     @Column(nullable = false, length = 20)
     private String status;
 

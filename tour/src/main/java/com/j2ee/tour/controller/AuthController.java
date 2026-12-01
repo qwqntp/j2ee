@@ -18,12 +18,16 @@ import com.j2ee.tour.service.GoogleAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,21 +44,30 @@ public class AuthController {
     private final AuthService authService;
     private final GoogleAuthService googleAuthService;
     private final AuthCookieService cookieService;
+    private final CsrfTokenRepository csrfTokenRepository;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new account",
-            description = "Creates an account, returns a 15-minute access token and sets the HttpOnly refresh_token cookie. Rate limit: 10 requests per minute per IP, shared with login.")
+            description = "Creates an account and sends an email verification link. While email "
+                    + "verification is required no session is issued (no tokens or cookies are set); "
+                    + "the client should land on the verification flow. Rate limit: 10 requests per minute per IP, shared with login.")
     public ResponseEntity<ApiResponse<AuthResponse>> register(
-            @Valid @RequestBody RegisterRequest request) {
-        return withCookie(authService.register(request), HttpStatus.CREATED);
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+        return withCookie(authService.register(request), HttpStatus.CREATED,
+                servletRequest, servletResponse);
     }
 
     @PostMapping("/login")
     @Operation(summary = "Log in and receive an access token",
-            description = "Returns a 15-minute access token and sets the HttpOnly refresh_token cookie. Rate limit: 10 requests per minute per IP, shared with register.")
+            description = "Returns a 15-minute access token and sets the HttpOnly refresh_token cookie. "
+                    + "Unverified accounts are rejected with 403 when email verification is required. "
+                    + "Rate limit: 10 requests per minute per IP, shared with register.")
     public ResponseEntity<ApiResponse<AuthResponse>> login(
-            @Valid @RequestBody LoginRequest request) {
-        return withCookie(authService.login(request), HttpStatus.OK);
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+        return withCookie(authService.login(request), HttpStatus.OK,
+                servletRequest, servletResponse);
     }
 
     @PostMapping("/google")
@@ -64,26 +77,33 @@ public class AuthController {
                     + "Creates an account or links Google to an existing email account. "
                     + "Rate limit: 10 requests per minute per IP.")
     public ResponseEntity<ApiResponse<AuthResponse>> google(
-            @Valid @RequestBody GoogleLoginRequest request) {
-        return withCookie(googleAuthService.signIn(request.idToken()), HttpStatus.OK);
+            @Valid @RequestBody GoogleLoginRequest request,
+            HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+        return withCookie(googleAuthService.signIn(request.idToken()), HttpStatus.OK,
+                servletRequest, servletResponse);
     }
 
     @PostMapping("/refresh")
     @Operation(summary = "Rotate the refresh token and issue a new access token",
             description = "Reads the refresh_token cookie, revokes it and sets a new one. Reusing a revoked token revokes every token for the account. Rate limit: 30 requests per minute per IP.")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
-            @CookieValue(name = AuthCookieService.COOKIE_NAME, required = false) String refreshToken) {
-        return withCookie(authService.refresh(refreshToken), HttpStatus.OK);
+            @CookieValue(name = AuthCookieService.COOKIE_NAME, required = false) String refreshToken,
+            HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+        return withCookie(authService.refresh(refreshToken), HttpStatus.OK,
+                servletRequest, servletResponse);
     }
 
     @PostMapping("/logout")
     @Operation(summary = "Revoke the presented refresh token",
             description = "Idempotent. Revokes the cookie token when present and always clears the cookie.")
     public ResponseEntity<ApiResponse<Void>> logout(
-            @CookieValue(name = AuthCookieService.COOKIE_NAME, required = false) String refreshToken) {
+            @CookieValue(name = AuthCookieService.COOKIE_NAME, required = false) String refreshToken,
+            HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
         authService.logout(refreshToken);
+        csrfTokenRepository.saveToken(null, servletRequest, servletResponse);
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookieService.clear().toString());
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookieService.clearAccess().toString());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookieService.clear().toString())
                 .body(ApiResponse.<Void>success("Logged out", null));
     }
 
@@ -113,8 +133,10 @@ public class AuthController {
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     public ResponseEntity<ApiResponse<AuthResponse>> changePassword(
             @AuthenticationPrincipal AuthPrincipal principal,
-            @Valid @RequestBody ChangePasswordRequest request) {
-        return withCookie(authService.changePassword(principal.id(), request), HttpStatus.OK);
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+        return withCookie(authService.changePassword(principal.id(), request), HttpStatus.OK,
+                servletRequest, servletResponse);
     }
 
     @PostMapping("/verify-email")
@@ -123,6 +145,16 @@ public class AuthController {
     public ApiResponse<Void> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
         authService.verifyEmail(request);
         return ApiResponse.success("Email verified", null);
+    }
+
+    @PostMapping("/resend-verification")
+    @Operation(summary = "Resend an email verification link",
+            description = "Always returns the same message so account existence is not revealed. "
+                    + "Only unverified accounts receive a fresh link. Rate limit: 5 requests per minute per IP.")
+    public ApiResponse<Void> resendVerification(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.resendVerification(request.email());
+        return ApiResponse.success(
+                "If the email exists, a verification link has been sent", null);
     }
 
     @GetMapping("/me")
@@ -134,10 +166,23 @@ public class AuthController {
     }
 
     private ResponseEntity<ApiResponse<AuthResponse>> withCookie(
-            AuthService.AuthResult result, HttpStatus status) {
-        AuthResponse body = new AuthResponse(result.accessToken(), result.account());
-        return ResponseEntity.status(status)
-                .header(HttpHeaders.SET_COOKIE, cookieService.create(result.refreshToken()).toString())
-                .body(ApiResponse.success(body));
+            AuthService.AuthResult result, HttpStatus status,
+            HttpServletRequest request, HttpServletResponse response) {
+        CsrfToken csrfToken = csrfTokenRepository.generateToken(request);
+        AuthResponse body = new AuthResponse(
+                result.accessToken(), result.account(), csrfToken.getToken());
+        // Registration while email verification is required issues no session: no cookies and
+        // no tokens are handed back, the client lands on the verification flow instead.
+        if (result.accessToken() == null || result.refreshToken() == null) {
+            return ResponseEntity.status(status)
+                    .body(ApiResponse.success("Email verification sent", body));
+        }
+        // Auth cookies first so existing clients that read the first Set-Cookie keep working.
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                cookieService.create(result.refreshToken()).toString());
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                cookieService.createAccess(result.accessToken()).toString());
+        csrfTokenRepository.saveToken(csrfToken, request, response);
+        return ResponseEntity.status(status).body(ApiResponse.success(body));
     }
 }

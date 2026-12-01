@@ -108,6 +108,31 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void resendVerificationHasFivePerMinuteLimitInItsOwnBucket() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
+        AtomicInteger allowed = new AtomicInteger();
+        for (int i = 0; i < 5; i++) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(authRequest("resend-verification"), response,
+                    (request, servletResponse) -> allowed.incrementAndGet());
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+        MockHttpServletResponse blocked = new MockHttpServletResponse();
+        filter.doFilter(authRequest("resend-verification"), blocked,
+                (request, servletResponse) -> allowed.incrementAndGet());
+        assertThat(allowed).hasValue(5);
+        assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(blocked.getHeader("Retry-After")).isEqualTo("30");
+
+        // The password-recovery bucket is untouched by the verification resends.
+        MockHttpServletResponse forgot = new MockHttpServletResponse();
+        filter.doFilter(authRequest("forgot-password"), forgot,
+                (request, servletResponse) -> { });
+        assertThat(forgot.getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void resetPasswordHasTenPerMinuteLimitAndRetryAfter() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(
                 new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
@@ -230,6 +255,83 @@ class RateLimitFilterTest {
                 (request, servletResponse) -> {
                 });
         assertThat(otherClient.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void newBookingAndPaymentPathsAreLimitedToTenPerMinute() throws Exception {
+        for (String path : new String[] {"/api/bookings", "/api/payments",
+                "/api/bookings/1/payments/vnpay", "/api/bookings/1/payments/mock",
+                "/api/bookings/1/payments/vnpay/reconcile"}) {
+            RateLimitFilter filter = new RateLimitFilter(
+                    new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
+            AtomicInteger allowed = new AtomicInteger();
+            for (int i = 0; i < 10; i++) {
+                MockHttpServletResponse response = new MockHttpServletResponse();
+                filter.doFilter(postRequest(path), response,
+                        (request, servletResponse) -> allowed.incrementAndGet());
+                assertThat(response.getStatus()).as(path).isEqualTo(200);
+            }
+
+            MockHttpServletResponse blocked = new MockHttpServletResponse();
+            filter.doFilter(postRequest(path), blocked,
+                    (request, servletResponse) -> allowed.incrementAndGet());
+            assertThat(allowed).as(path).hasValue(10);
+            assertThat(blocked.getStatus()).as(path).isEqualTo(429);
+            assertThat(blocked.getHeader("Retry-After")).as(path).isNotBlank();
+        }
+    }
+
+    @Test
+    void vnpayReturnAllowsThirtyRequestsPerMinute() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
+        AtomicInteger allowed = new AtomicInteger();
+        for (int i = 0; i < 30; i++) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(postRequest("/api/payments/vnpay/return"), response,
+                    (request, servletResponse) -> allowed.incrementAndGet());
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+
+        MockHttpServletResponse blocked = new MockHttpServletResponse();
+        filter.doFilter(postRequest("/api/payments/vnpay/return"), blocked,
+                (request, servletResponse) -> allowed.incrementAndGet());
+        assertThat(allowed).hasValue(30);
+        assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(blocked.getHeader("Retry-After")).isNotBlank();
+    }
+
+    @Test
+    void newBucketsAreIndependentOfEachOtherAndExistingAuthBuckets() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
+        for (int i = 0; i < 10; i++) {
+            filter.doFilter(postRequest("/api/bookings"), new MockHttpServletResponse(),
+                    (request, response) -> { });
+        }
+        MockHttpServletResponse payments = new MockHttpServletResponse();
+        filter.doFilter(postRequest("/api/payments"), payments, (request, response) -> { });
+        assertThat(payments.getStatus()).isEqualTo(200);
+
+        MockHttpServletResponse login = new MockHttpServletResponse();
+        filter.doFilter(loginRequest("1.2.3.4"), login, (request, response) -> { });
+        assertThat(login.getStatus()).isEqualTo(200);
+
+        MockHttpServletResponse bookingPayment = new MockHttpServletResponse();
+        filter.doFilter(postRequest("/api/bookings/1/payments/vnpay"), bookingPayment,
+                (request, response) -> { });
+        assertThat(bookingPayment.getStatus()).isEqualTo(200);
+
+        MockHttpServletResponse vnpayReturn = new MockHttpServletResponse();
+        filter.doFilter(postRequest("/api/payments/vnpay/return"), vnpayReturn,
+                (request, response) -> { });
+        assertThat(vnpayReturn.getStatus()).isEqualTo(200);
+    }
+
+    private MockHttpServletRequest postRequest(String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+        request.setRemoteAddr("1.2.3.4");
+        return request;
     }
 
     private MockHttpServletRequest loginRequest(String remoteAddress) {

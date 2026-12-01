@@ -31,6 +31,7 @@ public class TourDepartureService {
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
     private final RefundService refundService;
+    private final InvoiceService invoiceService;
     private final EmailService emailService;
     private final AfterCommitMailDispatcher mailDispatcher;
     private final GuideOverlapValidator overlapValidator;
@@ -42,7 +43,8 @@ public class TourDepartureService {
                                 RefundService refundService,
                                 EmailService emailService,
                                 AfterCommitMailDispatcher mailDispatcher,
-                                GuideOverlapValidator overlapValidator) {
+                                GuideOverlapValidator overlapValidator,
+                                InvoiceService invoiceService) {
         this.departureRepository = departureRepository;
         this.tourRepository = tourRepository;
         this.bookingRepository = bookingRepository;
@@ -51,6 +53,7 @@ public class TourDepartureService {
         this.emailService = emailService;
         this.mailDispatcher = mailDispatcher;
         this.overlapValidator = overlapValidator;
+        this.invoiceService = invoiceService;
     }
 
     @Transactional(readOnly = true)
@@ -100,6 +103,10 @@ public class TourDepartureService {
             }
             booking.setBookingStatus("CANCELLED");
             bookingRepository.save(booking);
+            // Same transaction as the cancellation/refunds: a paid invoice must
+            // not keep showing PAID after the booking was cancelled. No-op when
+            // the booking never had an invoice.
+            invoiceService.voidForBooking(booking.getBookingId());
             for (Payment payment : paymentRepository
                     .findByBookingBookingId(booking.getBookingId())) {
                 if ("SUCCESS".equals(payment.getPaymentStatus())) {

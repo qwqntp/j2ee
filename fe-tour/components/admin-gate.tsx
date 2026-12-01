@@ -27,7 +27,7 @@ export function useAdminAccess() {
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null | undefined>(undefined);
   const stored = useSession();
-  const storedToken = stored?.accessToken;
+  const storedAccountId = stored?.account.id;
   const validation = useRef<{ session: AuthSession | null; recheckAt: number } | null>(null);
 
   const validate = useCallback(async () => {
@@ -53,7 +53,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void validate();
-  }, [storedToken, validate]);
+    // Account switches must revalidate; a same-account CSRF rotation must not.
+  }, [storedAccountId, validate]);
 
   const getSession = useCallback(async () => {
     const current = await validate();

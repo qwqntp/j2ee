@@ -73,7 +73,11 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(
+        authService = newAuthService(true);
+    }
+
+    private AuthService newAuthService(boolean requireEmailVerification) {
+        return new AuthService(
                 accountRepository,
                 roleRepository,
                 refreshTokenService,
@@ -82,7 +86,8 @@ class AuthServiceTest {
                 mailDispatcher,
                 passwordEncoder,
                 jwtService,
-                CLOCK);
+                CLOCK,
+                requireEmailVerification);
     }
 
     @Test
@@ -141,12 +146,14 @@ class AuthServiceTest {
         when(passwordEncoder.encode("password123")).thenReturn("hash");
         when(authTokenService.issue(any(Account.class), eq(AuthTokenService.EMAIL_VERIFICATION)))
                 .thenReturn("verify-token");
-        when(refreshTokenService.issue(any(Account.class))).thenReturn("refresh-1");
-        when(jwtService.issue(any(), eq("new-user"), eq("ROLE_USER"))).thenReturn("access-1");
 
-        authService.register(new RegisterRequest("new-user", "password123", "new@example.com"));
+        var result = authService.register(new RegisterRequest("new-user", "password123", "new@example.com"));
 
+        assertThat(result.accessToken()).isNull();
+        assertThat(result.refreshToken()).isNull();
         verify(emailService).sendEmailVerification("new@example.com", "verify-token");
+        verify(refreshTokenService, never()).issue(any(Account.class));
+        verify(jwtService, never()).issue(any(), any(), any());
     }
 
     @Test
@@ -212,8 +219,6 @@ class AuthServiceTest {
         when(passwordEncoder.encode("password123")).thenReturn("hash");
         when(authTokenService.issue(any(Account.class), eq(AuthTokenService.EMAIL_VERIFICATION)))
                 .thenReturn("verify-token");
-        when(refreshTokenService.issue(any(Account.class))).thenReturn("refresh-1");
-        when(jwtService.issue(any(), eq("new-user"), eq("ROLE_USER"))).thenReturn("access-1");
     }
 
     @Test
@@ -319,6 +324,92 @@ class AuthServiceTest {
     }
 
     @Test
+    void loginRejectsUnverifiedAccountWhenVerificationIsRequired() {
+        Account account = account();
+        account.setEmailVerified(0);
+        when(accountRepository.findByUsername("user01")).thenReturn(Optional.of(account));
+        when(passwordEncoder.matches("password123", account.getPassword())).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("user01", "password123")))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Email not verified")
+                .satisfies(exception -> assertThat(((ApiException) exception).getStatus())
+                        .isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(refreshTokenService, never()).issue(account);
+    }
+
+    @Test
+    void loginAllowsUnverifiedAccountWhenVerificationIsDisabled() {
+        AuthService lenient = newAuthService(false);
+        Account account = account();
+        account.setEmailVerified(0);
+        when(accountRepository.findByUsername("user01")).thenReturn(Optional.of(account));
+        when(passwordEncoder.matches("password123", account.getPassword())).thenReturn(true);
+        when(refreshTokenService.issue(account)).thenReturn("refresh-1");
+        when(jwtService.issue(1L, "user01", "ROLE_USER")).thenReturn("access-1");
+
+        assertThat(lenient.login(new LoginRequest("user01", "password123")).accessToken())
+                .isEqualTo("access-1");
+    }
+
+    @Test
+    void resendVerificationIssuesTokenAndSendsVerificationEmail() {
+        Account account = account();
+        account.setEmailVerified(0);
+        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+                .thenReturn(Optional.of(account));
+        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
+                .thenReturn("verify-token");
+
+        authService.resendVerification(" user01@example.com ");
+
+        verify(emailService).sendEmailVerification("user01@example.com", "verify-token");
+    }
+
+    @Test
+    void resendVerificationDefersTheEmailUntilCommit() {
+        Account account = account();
+        account.setEmailVerified(0);
+        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+                .thenReturn(Optional.of(account));
+        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
+                .thenReturn("verify-token");
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            authService.resendVerification("user01@example.com");
+
+            verifyNoInteractions(emailService);
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+            verify(emailService).sendEmailVerification("user01@example.com", "verify-token");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void resendVerificationDoesNotRevealAnUnknownEmail() {
+        when(accountRepository.findByAccountEmailIgnoreCase("missing@example.com"))
+                .thenReturn(Optional.empty());
+
+        authService.resendVerification("missing@example.com");
+
+        verifyNoInteractions(authTokenService, emailService);
+    }
+
+    @Test
+    void resendVerificationSendsNothingForAnAlreadyVerifiedAccount() {
+        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+                .thenReturn(Optional.of(account()));
+
+        authService.resendVerification("user01@example.com");
+
+        verifyNoInteractions(authTokenService, emailService);
+    }
+
+    @Test
     void loginRejectsDisabledAccount() {
         Account account = account();
         account.setStatus(0);
@@ -352,6 +443,23 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.refresh("revoked"))
                 .isInstanceOf(ApiException.class)
                 .hasMessage("Refresh token reuse detected");
+    }
+
+    @Test
+    void refreshRejectsUnverifiedAccountAndRevokesTokens() {
+        Account account = account();
+        account.setEmailVerified(0);
+        when(refreshTokenService.rotate("old-refresh"))
+                .thenReturn(new RefreshTokenService.Rotation(account, "new-refresh"));
+
+        assertThatThrownBy(() -> authService.refresh("old-refresh"))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Email not verified")
+                .satisfies(exception -> assertThat(((ApiException) exception).getStatus())
+                        .isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(refreshTokenService).revokeAllForAccount(1L);
+        verify(jwtService, never()).issue(any(), any(), any());
     }
 
     @Test
@@ -401,8 +509,6 @@ class AuthServiceTest {
         when(passwordEncoder.encode("password123")).thenReturn("hash");
         when(authTokenService.issue(any(Account.class), eq(AuthTokenService.EMAIL_VERIFICATION)))
                 .thenReturn("verify-token");
-        when(refreshTokenService.issue(any(Account.class))).thenReturn("refresh-1");
-        when(jwtService.issue(any(), eq("new-user"), eq("ROLE_USER"))).thenReturn("access-1");
 
         authService.register(new RegisterRequest("new-user", "password123", "new@example.com"));
 
@@ -411,6 +517,46 @@ class AuthServiceTest {
         verify(accountRepository).save(captor.capture());
         assertThat(captor.getValue().getPasswordSet()).isTrue();
         assertThat(captor.getValue().getGoogleSub()).isNull();
+    }
+
+    @Test
+    void registerDoesNotIssueASessionWhileEmailVerificationIsRequired() {
+        AccountRole role = account().getRole();
+        when(accountRepository.existsByUsername("new-user")).thenReturn(false);
+        when(accountRepository.existsByAccountEmailIgnoreCase("new@example.com")).thenReturn(false);
+        when(roleRepository.findByRoleName("ROLE_USER")).thenReturn(Optional.of(role));
+        when(passwordEncoder.encode("password123")).thenReturn("hash");
+        when(authTokenService.issue(any(Account.class), eq(AuthTokenService.EMAIL_VERIFICATION)))
+                .thenReturn("verify-token");
+
+        AuthService.AuthResult result = authService.register(
+                new RegisterRequest("new-user", "password123", "new@example.com"));
+
+        assertThat(result.accessToken()).isNull();
+        assertThat(result.refreshToken()).isNull();
+        assertThat(result.account().username()).isEqualTo("new-user");
+        verify(refreshTokenService, never()).issue(any(Account.class));
+        verify(jwtService, never()).issue(any(), any(), any());
+    }
+
+    @Test
+    void registerIssuesASessionWhenEmailVerificationIsDisabled() {
+        AuthService lenient = newAuthService(false);
+        AccountRole role = account().getRole();
+        when(accountRepository.existsByUsername("new-user")).thenReturn(false);
+        when(accountRepository.existsByAccountEmailIgnoreCase("new@example.com")).thenReturn(false);
+        when(roleRepository.findByRoleName("ROLE_USER")).thenReturn(Optional.of(role));
+        when(passwordEncoder.encode("password123")).thenReturn("hash");
+        when(authTokenService.issue(any(Account.class), eq(AuthTokenService.EMAIL_VERIFICATION)))
+                .thenReturn("verify-token");
+        when(refreshTokenService.issue(any(Account.class))).thenReturn("refresh-1");
+        when(jwtService.issue(any(), eq("new-user"), eq("ROLE_USER"))).thenReturn("access-1");
+
+        AuthService.AuthResult result = lenient.register(
+                new RegisterRequest("new-user", "password123", "new@example.com"));
+
+        assertThat(result.accessToken()).isEqualTo("access-1");
+        assertThat(result.refreshToken()).isEqualTo("refresh-1");
     }
 
     @Test
@@ -532,7 +678,7 @@ class AuthServiceTest {
         account.setUsername("user01");
         account.setPassword("$2a$10$hash");
         account.setAccountEmail("user01@example.com");
-        account.setEmailVerified(0);
+        account.setEmailVerified(1);
         account.setStatus(1);
         account.setAccountCreatedAt(LocalDateTime.of(2026, 1, 1, 0, 0));
         account.setAccountUpdatedAt(LocalDateTime.of(2026, 1, 1, 0, 0));

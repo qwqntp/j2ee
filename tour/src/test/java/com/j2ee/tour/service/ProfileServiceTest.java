@@ -53,6 +53,9 @@ class ProfileServiceTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private RefreshTokenService refreshTokenService;
+
     private final AfterCommitMailDispatcher mailDispatcher = new AfterCommitMailDispatcher();
 
     private ProfileService profileService;
@@ -60,7 +63,7 @@ class ProfileServiceTest {
     @BeforeEach
     void setUp() {
         profileService = new ProfileService(accountRepository, customerRepository,
-                authTokenService, emailService, mailDispatcher, CLOCK);
+                authTokenService, emailService, mailDispatcher, refreshTokenService, CLOCK);
     }
 
     @Test
@@ -165,6 +168,25 @@ class ProfileServiceTest {
         verify(accountRepository).save(account);
         verify(authTokenService).issue(account, AuthTokenService.EMAIL_VERIFICATION);
         verify(emailService).sendEmailVerification("New@Example.com", "verify-token");
+    }
+
+    @Test
+    void changingEmailRevokesRefreshTokensSoTheSessionDoesNotSurviveReVerification() {
+        Account account = account();
+        account.setEmailVerified(1);
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
+        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
+        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
+                "New@Example.com", 1L)).thenReturn(false);
+        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
+                .thenReturn("verify-token");
+
+        ProfileResponse response = profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", " New@Example.com ", null, null, null));
+
+        assertThat(account.getEmailVerified()).isZero();
+        assertThat(response.email()).isEqualTo("New@Example.com");
+        verify(refreshTokenService).revokeAllForAccount(1L);
     }
 
     @Test

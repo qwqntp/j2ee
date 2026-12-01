@@ -37,12 +37,19 @@ export function AuthForm({ mode }: Props) {
             password: String(data.get("password") ?? ""),
           });
 
-      publishFlash(
-        isRegister
-          ? `Account created — welcome, ${session.account.username}!`
-          : `Welcome back, ${session.account.username}!`,
-      );
-      router.push(loginDestination(session.account.roleName, next));
+      if (session) {
+        publishFlash(
+          isRegister
+            ? `Account created — welcome, ${session.account.username}!`
+            : `Welcome back, ${session.account.username}!`,
+        );
+        router.push(loginDestination(session.account.roleName, next));
+      } else if (isRegister) {
+        // No session was issued because email verification is required; land on the
+        // verification flow instead of a session that cannot be used yet.
+        publishFlash("Account created — check your email for the verification link.");
+        router.push("/verify-email");
+      }
       router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reach the booking service.");
@@ -119,7 +126,10 @@ export function AuthForm({ mode }: Props) {
             </div>
 
           {!isRegister ? (
-            <div className="text-right">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link href="/verify-email" className="text-sm font-medium text-forest hover:underline">
+                Resend verification email
+              </Link>
               <Link href="/forgot-password" className="text-sm font-medium text-forest hover:underline">
                 Forgot password?
               </Link>

@@ -25,7 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class StaffRouteSecurityTest {
     @Autowired MockMvc mvc;
     @MockitoBean JwtService jwt;
+    @MockitoBean CurrentAccountService currentAccountService;
     @MockitoBean FixedWindowRateLimiter limiter;
+    @MockitoBean AuthCookieService authCookieService;
 
     record Route(String method, String path, boolean staff, boolean customer) {}
     record Case(Route route, String role) {}
@@ -96,6 +98,7 @@ class StaffRouteSecurityTest {
             expected = 401;
         } else {
             when(jwt.parse(test.role())).thenReturn(new AuthPrincipal(7L, "demo", test.role()));
+            when(currentAccountService.load(7L)).thenReturn(new AuthPrincipal(7L, "demo", test.role()));
             req.header("Authorization", "Bearer " + test.role());
             expected = "ROLE_ADMIN".equals(test.role())
                     || ("ROLE_STAFF".equals(test.role()) ? route.staff() : route.customer()) ? 200 : 403;

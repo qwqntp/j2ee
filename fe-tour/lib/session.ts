@@ -1,11 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { CSRF_TOKEN_KEY } from "./csrf-token";
 import { clearPerUserClientState } from "./user-state";
 import type { Account, AuthSession } from "./types";
 
-const TOKEN_KEY = "tour_access_token";
+export { getCsrfToken } from "./csrf-token";
+
 const ACCOUNT_KEY = "tour_account";
+// Bearer-token era key. It is never read again; it is only removed on write/clear.
+const LEGACY_TOKEN_KEY = "tour_access_token";
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -53,11 +57,16 @@ export function createSessionStore(
   let cached: AuthSession | null | undefined;
 
   function read(): AuthSession | null {
-    const accessToken = storage.getItem(TOKEN_KEY);
     const rawAccount = storage.getItem(ACCOUNT_KEY);
-    if (!accessToken || !rawAccount) return null;
+    const csrfToken = storage.getItem(CSRF_TOKEN_KEY);
+    // A session without a CSRF token predates cookie auth: force a fresh sign-in.
+    if (!rawAccount || !csrfToken) return null;
     try {
-      const session = { accessToken, account: JSON.parse(rawAccount) as Account };
+      const session: AuthSession = {
+        accessToken: "",
+        csrfToken,
+        account: JSON.parse(rawAccount) as Account,
+      };
       accountSeen = true;
       return session;
     } catch {
@@ -88,9 +97,10 @@ export function createSessionStore(
     },
     set(session) {
       const previous = current();
-      storage.setItem(TOKEN_KEY, session.accessToken);
+      storage.setItem(CSRF_TOKEN_KEY, session.csrfToken);
       storage.setItem(ACCOUNT_KEY, JSON.stringify(session.account));
-      cached = session;
+      storage.removeItem(LEGACY_TOKEN_KEY);
+      cached = { accessToken: "", csrfToken: session.csrfToken, account: session.account };
       accountSeen = true;
       if (previous !== null && previous.account.id !== session.account.id) {
         onUserStateReset();
@@ -99,8 +109,9 @@ export function createSessionStore(
     },
     clear() {
       const previous = current();
-      storage.removeItem(TOKEN_KEY);
+      storage.removeItem(CSRF_TOKEN_KEY);
       storage.removeItem(ACCOUNT_KEY);
+      storage.removeItem(LEGACY_TOKEN_KEY);
       cached = null;
       if (previous !== null) onUserStateReset();
       notify();
@@ -122,7 +133,7 @@ function getBrowserStore(): SessionStore {
   if (!browserStore) {
     browserStore = createSessionStore(window.localStorage, clearPerUserClientState);
     window.addEventListener("storage", (event) => {
-      if (event.key === null || event.key === TOKEN_KEY || event.key === ACCOUNT_KEY) {
+      if (event.key === null || event.key === CSRF_TOKEN_KEY || event.key === ACCOUNT_KEY) {
         browserStore?.invalidate();
       }
     });

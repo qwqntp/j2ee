@@ -7,7 +7,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -16,6 +19,9 @@ import java.nio.charset.StandardCharsets;
 
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
+
+    private static final RequestMatcher BOOKING_PAYMENT_POST =
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/bookings/*/payments/**");
 
     private final FixedWindowRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
@@ -33,11 +39,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        String bucket = "POST".equals(request.getMethod())
-                ? bucketFor(request.getRequestURI())
-                : null;
+        String bucket = "POST".equals(request.getMethod()) ? bucketFor(request) : null;
         if (bucket != null) {
-            int limit = "refresh".equals(bucket) ? 30 : "forgot-password".equals(bucket) ? 5 : 10;
+            int limit = switch (bucket) {
+                case "refresh" -> 30;
+                case "forgot-password", "resend-verification" -> 5;
+                case "vnpay-return" -> 30;
+                default -> 10;
+            };
             long retryAfter = rateLimiter.acquire(clientIp(request) + "|" + bucket, limit);
             if (retryAfter > 0) {
                 response.setStatus(429);
@@ -52,15 +61,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private String bucketFor(String path) {
-        return switch (path) {
+    private String bucketFor(HttpServletRequest request) {
+        return switch (request.getRequestURI()) {
             case "/api/auth/login", "/api/auth/register" -> "credentials";
             case "/api/auth/google" -> "google";
             case "/api/auth/refresh" -> "refresh";
             case "/api/auth/change-password" -> "change-password";
             case "/api/auth/forgot-password" -> "forgot-password";
             case "/api/auth/reset-password" -> "reset-password";
-            default -> null;
+            case "/api/auth/resend-verification" -> "resend-verification";
+            case "/api/bookings" -> "bookings";
+            case "/api/payments" -> "payments";
+            case "/api/payments/vnpay/return" -> "vnpay-return";
+            // Mock, signed callback, VNPay create and reconcile share one payment-attempt bucket.
+            default -> BOOKING_PAYMENT_POST.matches(request) ? "vnpay" : null;
         };
     }
 

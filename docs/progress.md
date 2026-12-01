@@ -1,5 +1,35 @@
 # Progress — Tour Booking System
 
+## Security hardening — Task 10: small correctness fixes (2026-12-01)
+
+- Paid-booking cancellation (`BookingService.requestRefund`) now calls
+  `InvoiceService.voidForBooking`, which sets the booking's single invoice to
+  `VOID` and is a no-op when no invoice exists. The `Invoice` status constraint
+  and the admin invoice status filter accept `VOID` (schema support came from
+  V12; no migration was edited).
+- `BookingService.create` now rejects bookings whose departure starts within
+  `app.booking.cutoff-hours` (default 24) and guest counts above
+  `app.booking.max-guests` (default 20); `CreateBookingRequest` also caps
+  `guestCount` at 20 at the DTO boundary.
+- Public `TourRatingResponse` no longer exposes `accountId`, `accountUsername`
+  or `bookingId`. Admin rating list/moderate use the new
+  `AdminTourRatingResponse`, which keeps those identifiers for moderation.
+- No commits. Verified: targeted tests (57), DB-free backend suite (687),
+  frontend lint/typecheck/Vitest (256) and production build all pass.
+
+Still needs real-environment verification:
+- PostgreSQL/Flyway run with V12 applied: confirm a `VOID` invoice persists
+  (entity validation and the widened CHECK both allow it) after a paid
+  booking is refunded/cancelled.
+- Integration suite (`./mvnw test`) with a reachable database; no PostgreSQL
+  was available in this environment.
+- Confirm the public rating pages and the admin ratings screen after the DTO
+  split, including that no owner identifiers appear in public JSON.
+- Confirm departure-cancellation cascade behaviour for invoices (it cancels
+  paid bookings directly, outside `BookingService.requestRefund`).
+- Optional: the DTO `@Max(20)` is a static ceiling; raising
+  `BOOKING_MAX_GUESTS` above 20 also requires relaxing that annotation.
+
 ## Real customer / staff / admin authorization (2026-11-25)
 
 - Added V10 idempotent role seeding, explicit staff method/path allow-list with admin-only

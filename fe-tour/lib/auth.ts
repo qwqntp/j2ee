@@ -34,35 +34,41 @@ export function clearSession(): void {
   clearStoredSession();
 }
 
+/** Auth responses carry a legacy accessToken for API compatibility; never keep it. */
+function acceptSession(response: AuthSession): AuthSession {
+  const session = { accessToken: "", account: response.account, csrfToken: response.csrfToken };
+  saveSession(session);
+  return session;
+}
+
 export async function signIn(input: {
   username: string;
   password: string;
 }): Promise<AuthSession> {
-  const session = await apiLogin(input);
-  saveSession(session);
-  return session;
+  return acceptSession(await apiLogin(input));
 }
 
 export async function signUp(input: {
   username: string;
   password: string;
   email: string;
-}): Promise<AuthSession> {
-  const session = await apiRegister(input);
-  saveSession(session);
-  return session;
+}): Promise<AuthSession | null> {
+  const response = await apiRegister(input);
+  // While email verification is required the backend issues no session, so sign-up lands on the
+  // verification flow instead of a session that could never be used yet.
+  if (!response.accessToken) {
+    return null;
+  }
+  return acceptSession(response);
 }
 
 export async function signInWithGoogle(idToken: string): Promise<AuthSession> {
-  const session = await apiGoogleSignIn(idToken);
-  saveSession(session);
-  return session;
+  return acceptSession(await apiGoogleSignIn(idToken));
 }
 
 export async function signOut(): Promise<void> {
-  const session = getStoredSession();
   try {
-    await apiLogout(session?.accessToken);
+    await apiLogout();
   } finally {
     clearSession();
   }
@@ -83,11 +89,9 @@ async function resolveSession(epoch: number): Promise<AuthSession | null> {
   const stored = getStoredSession();
   if (stored) {
     try {
-      const account = await getMe(stored.accessToken);
+      const account = await getMe();
       if (epoch !== sessionEpoch) return getStoredSession();
-      const session = { accessToken: stored.accessToken, account };
-      saveSession(session);
-      return session;
+      return acceptSession({ ...stored, account });
     } catch (error) {
       if (epoch !== sessionEpoch) return getStoredSession();
       if (!isUnauthorized(error)) {
@@ -100,11 +104,12 @@ async function resolveSession(epoch: number): Promise<AuthSession | null> {
   try {
     const session = await apiRefresh();
     if (epoch !== sessionEpoch) return getStoredSession();
-    saveSession(session);
-    return session;
+    return acceptSession(session);
   } catch (error) {
     if (epoch !== sessionEpoch) return getStoredSession();
-    if (isUnauthorized(error)) {
+    // 401: the refresh cookie is gone. 403: CSRF rejected the refresh, so the
+    // stored header token no longer matches the cookie. Both force a sign-in.
+    if (isUnauthorized(error) || isForbidden(error)) {
       clearSession();
       return null;
     }
@@ -116,11 +121,15 @@ function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
+function isForbidden(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403;
+}
+
 export async function currentAccount(): Promise<Account | null> {
   const session = await ensureSession();
   if (!session) return null;
   try {
-    return await getMe(session.accessToken);
+    return await getMe();
   } catch {
     clearSession();
     return null;

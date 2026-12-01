@@ -4,10 +4,13 @@ import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.common.GlobalExceptionHandler;
 import com.j2ee.tour.dto.response.AccountResponse;
 import com.j2ee.tour.security.AuthCookieService;
+import com.j2ee.tour.security.CurrentAccountService;
 import com.j2ee.tour.security.FixedWindowRateLimiter;
+import com.j2ee.tour.security.HeaderCsrfTokenRepository;
 import com.j2ee.tour.security.JwtService;
 import com.j2ee.tour.service.AuthService;
 import com.j2ee.tour.service.GoogleAuthService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -16,12 +19,23 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.jayway.jsonpath.JsonPath;
 
 import java.time.Duration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -36,6 +50,7 @@ class AuthControllerTest {
 
     private static final AccountResponse ACCOUNT =
             new AccountResponse(1L, "user01", "user01@example.com", 1, "ROLE_USER");
+    private static final String CSRF_TOKEN_PATTERN = "[0-9a-f-]{36}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -53,15 +68,39 @@ class AuthControllerTest {
     private JwtService jwtService;
 
     @MockitoBean
+    private CurrentAccountService currentAccountService;
+
+    @MockitoBean
     private FixedWindowRateLimiter fixedWindowRateLimiter;
+
+    @MockitoBean
+    private CsrfTokenRepository csrfTokenRepository;
+
+    // Delegate to the real repository so each call mints a fresh UUID and writes the
+    // XSRF-TOKEN cookie, while still allowing verification of generateToken invocations.
+    private final HeaderCsrfTokenRepository realCsrfRepository =
+            new HeaderCsrfTokenRepository(false, "Lax");
+
+    @BeforeEach
+    void csrfTokenIsAvailable() {
+        when(csrfTokenRepository.generateToken(any()))
+                .thenAnswer(invocation -> realCsrfRepository.generateToken(
+                        invocation.getArgument(0)));
+        doAnswer(invocation -> {
+            realCsrfRepository.saveToken(invocation.getArgument(0),
+                    invocation.getArgument(1), invocation.getArgument(2));
+            return null;
+        }).when(csrfTokenRepository).saveToken(any(), any(), any());
+    }
 
     @Test
     void loginReturnsAccessTokenAndSetsRefreshCookie() throws Exception {
         when(authService.login(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new AuthService.AuthResult("access-1", "refresh-1", ACCOUNT));
         when(cookieService.create("refresh-1")).thenReturn(cookie("refresh-1", Duration.ofDays(7)));
+        when(cookieService.createAccess("access-1")).thenReturn(cookie("access_token", "access-1", Duration.ofMinutes(15)));
 
-        mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType("application/json")
                         .content("{\"username\":\"user01\",\"password\":\"password123\"}"))
                 .andExpect(status().isOk())
@@ -70,7 +109,18 @@ class AuthControllerTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE,
                         org.hamcrest.Matchers.containsString("HttpOnly")))
                 .andExpect(jsonPath("$.data.accessToken").value("access-1"))
-                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        hasItem(containsString("refresh_token=refresh-1"))))
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        hasItem(containsString("access_token=access-1"))))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist())
+                .andReturn();
+
+        String csrfToken = JsonPath.read(result.getResponse().getContentAsString(),
+                "$.data.csrfToken");
+        assertThat(csrfToken).matches(CSRF_TOKEN_PATTERN);
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .anyMatch(cookie -> cookie.contains("XSRF-TOKEN=" + csrfToken));
     }
 
     @Test
@@ -79,6 +129,8 @@ class AuthControllerTest {
                 .thenReturn(new AuthService.AuthResult("access-google", "refresh-google", ACCOUNT));
         when(cookieService.create("refresh-google"))
                 .thenReturn(cookie("refresh-google", Duration.ofDays(7)));
+        when(cookieService.createAccess("access-google"))
+                .thenReturn(cookie("access_token", "access-google", Duration.ofMinutes(15)));
 
         mockMvc.perform(post("/api/auth/google")
                         .contentType("application/json")
@@ -103,6 +155,7 @@ class AuthControllerTest {
         when(authService.register(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new AuthService.AuthResult("access-1", "refresh-1", ACCOUNT));
         when(cookieService.create("refresh-1")).thenReturn(cookie("refresh-1", Duration.ofDays(7)));
+        when(cookieService.createAccess("access-1")).thenReturn(cookie("access_token", "access-1", Duration.ofMinutes(15)));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType("application/json")
@@ -110,6 +163,29 @@ class AuthControllerTest {
                                 + "\"email\":\"user01@example.com\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.account.username").value("user01"));
+    }
+
+    @Test
+    void registerWithoutSessionReturnsVerificationMessageAndNoAuthCookie() throws Exception {
+        // Email verification is required: registration must not hand out a usable session.
+        when(authService.register(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new AuthService.AuthResult(null, null, ACCOUNT));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType("application/json")
+                        .content("{\"username\":\"user01\",\"password\":\"password123\","
+                                + "\"email\":\"user01@example.com\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Email verification sent"))
+                .andExpect(jsonPath("$.data.account.username").value("user01"))
+                .andReturn();
+
+        Object accessToken = JsonPath.read(result.getResponse().getContentAsString(), "$.data.accessToken");
+        assertThat(accessToken).isNull();
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE)).isEmpty();
+        verify(cookieService, never()).create(org.mockito.ArgumentMatchers.any());
+        verify(cookieService, never()).createAccess(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -124,17 +200,35 @@ class AuthControllerTest {
     }
 
     @Test
-    void refreshWithCookieRotatesIt() throws Exception {
+    void refreshRotatesRefreshAndCsrfTokens() throws Exception {
+        String presentedCsrf = "old-csrf-token";
         when(authService.refresh("old-refresh"))
                 .thenReturn(new AuthService.AuthResult("access-2", "refresh-2", ACCOUNT));
         when(cookieService.create("refresh-2")).thenReturn(cookie("refresh-2", Duration.ofDays(7)));
+        when(cookieService.createAccess("access-2")).thenReturn(cookie("access_token", "access-2", Duration.ofMinutes(15)));
 
-        mockMvc.perform(post("/api/auth/refresh").cookie(new jakarta.servlet.http.Cookie(
-                        AuthCookieService.COOKIE_NAME, "old-refresh")))
+        MvcResult result = mockMvc.perform(post("/api/auth/refresh")
+                        .cookie(new jakarta.servlet.http.Cookie(
+                                AuthCookieService.COOKIE_NAME, "old-refresh"))
+                        .cookie(new jakarta.servlet.http.Cookie(
+                                HeaderCsrfTokenRepository.COOKIE_NAME, presentedCsrf)))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE,
                         org.hamcrest.Matchers.containsString("refresh_token=refresh-2")))
-                .andExpect(jsonPath("$.data.accessToken").value("access-2"));
+                .andExpect(jsonPath("$.data.accessToken").value("access-2"))
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        hasItem(containsString("refresh_token=refresh-2"))))
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        hasItem(containsString("access_token=access-2"))))
+                .andReturn();
+
+        String rotatedCsrf = JsonPath.read(result.getResponse().getContentAsString(),
+                "$.data.csrfToken");
+        assertThat(rotatedCsrf).matches(CSRF_TOKEN_PATTERN).isNotEqualTo(presentedCsrf);
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .anyMatch(cookie -> cookie.contains("XSRF-TOKEN=" + rotatedCsrf))
+                .noneMatch(cookie -> cookie.contains("XSRF-TOKEN=" + presentedCsrf));
+        verify(csrfTokenRepository).generateToken(any());
     }
 
     @Test
@@ -168,6 +262,7 @@ class AuthControllerTest {
     @Test
     void logoutClearsCookie() throws Exception {
         when(cookieService.clear()).thenReturn(cookie("", Duration.ZERO));
+        when(cookieService.clearAccess()).thenReturn(cookie("access_token", "", Duration.ZERO));
 
         mockMvc.perform(post("/api/auth/logout").cookie(new jakarta.servlet.http.Cookie(
                         AuthCookieService.COOKIE_NAME, "refresh-1")))
@@ -177,7 +272,11 @@ class AuthControllerTest {
     }
 
     private ResponseCookie cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(AuthCookieService.COOKIE_NAME, value)
+        return cookie(AuthCookieService.COOKIE_NAME, value, maxAge);
+    }
+
+    private ResponseCookie cookie(String name, String value, Duration maxAge) {
+        return ResponseCookie.from(name, value)
                 .httpOnly(true)
                 .secure(false)
                 .sameSite("Lax")

@@ -3,6 +3,7 @@ package com.j2ee.tour.service;
 import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.dto.request.TourRatingRequest;
+import com.j2ee.tour.dto.response.AdminTourRatingResponse;
 import com.j2ee.tour.dto.response.TourRatingPageResponse;
 import com.j2ee.tour.dto.response.TourRatingResponse;
 import com.j2ee.tour.model.Booking;
@@ -112,12 +113,12 @@ public class TourRatingService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<TourRatingResponse> listAll(Pageable pageable) {
-        return PageResponse.from(ratingRepository.findAll(pageable), TourRatingResponse::from);
+    public PageResponse<AdminTourRatingResponse> listAll(Pageable pageable) {
+        return PageResponse.from(ratingRepository.findAll(pageable), AdminTourRatingResponse::from);
     }
 
     @Transactional
-    public TourRatingResponse moderate(Long id, String status) {
+    public AdminTourRatingResponse moderate(Long id, String status) {
         if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Status must be APPROVED or REJECTED");
@@ -125,7 +126,7 @@ public class TourRatingService {
         TourRating rating = ratingRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Rating not found"));
         rating.setRatingStatus(status);
-        return TourRatingResponse.from(ratingRepository.save(rating));
+        return AdminTourRatingResponse.from(ratingRepository.save(rating));
     }
 
     @Transactional

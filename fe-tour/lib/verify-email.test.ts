@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import {
   describeVerifyError,
   isConsumedToken,
   MISSING_TOKEN_FAILURE,
+  requestVerificationResend,
   TIMEOUT_FAILURE,
 } from "./verify-email";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("isConsumedToken", () => {
   it("treats a 400 as an already-used token", () => {
@@ -15,6 +20,36 @@ describe("isConsumedToken", () => {
   it("does not treat other failures as an already-used token", () => {
     expect(isConsumedToken(new ApiError(500, "Server error"))).toBe(false);
     expect(isConsumedToken(new TypeError("fetch failed"))).toBe(false);
+  });
+});
+
+describe("requestVerificationResend", () => {
+  it("posts the trimmed email to the resend-verification endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({
+      success: true,
+      message: "If the email exists, a verification link has been sent",
+      data: null,
+      timestamp: "2026-11-30T00:00:00",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(requestVerificationResend(" a@example.com ")).resolves.toBe("sent");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/api\/auth\/resend-verification$/);
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
+    expect(init.headers).not.toHaveProperty("Authorization");
+    expect(JSON.parse(String(init.body))).toEqual({ email: "a@example.com" });
+  });
+
+  it("does not call the API without an email address", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(requestVerificationResend("   ")).resolves.toBe("missing-email");
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

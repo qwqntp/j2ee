@@ -82,7 +82,7 @@ export function TourRatings({ tourId, bookingId }: Props) {
           {ratings.map((ratingItem) => (
             <li key={ratingItem.id} className="py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{ratingItem.accountUsername}</span>
+                <span className="font-medium">Traveller</span>
                 <span aria-label={`${ratingItem.rating} out of 5 stars`} className="text-terracotta">
                   {"★".repeat(ratingItem.rating)}{"☆".repeat(5 - ratingItem.rating)}
                 </span>

@@ -10,11 +10,11 @@ import {
   AdminTableRegion,
 } from "@/components/admin/admin-ui";
 import { ApiError, deleteRating, listAdminRatings, moderateRating } from "@/lib/api";
-import type { TourRating } from "@/lib/types";
+import type { AdminTourRating } from "@/lib/types";
 
 export function AdminRatings() {
   const { getSession } = useAdminAccess();
-  const [ratings, setRatings] = useState<TourRating[]>([]);
+  const [ratings, setRatings] = useState<AdminTourRating[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);

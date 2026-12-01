@@ -10,6 +10,7 @@ import type {
   AdminInvoiceListItem,
   AdminStats,
   AdminTour,
+  AdminTourRating,
   AuthSession,
   Booking,
   DepartureInput,
@@ -41,6 +42,7 @@ import type {
   VnpayStart,
   VnpayStatus,
 } from "./types";
+import { getCsrfToken } from "./csrf-token";
 import { buildBookingListQuery, type BookingListFilters } from "./booking-list";
 import { buildInvoiceListQuery, type InvoiceListFilters } from "./admin-invoices";
 import { buildTourApiQuery, type TourFilters } from "./tour-filters";
@@ -73,6 +75,7 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   form?: FormData;
+  /** @deprecated Ignored: cookie auth sends no Authorization header. */
   token?: string;
   allowEmpty?: boolean;
   signal?: AbortSignal;
@@ -86,14 +89,16 @@ const TIMEOUT_MS = 30_000;
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const method = options.method ?? "GET";
+  const csrfToken = ["POST", "PUT", "PATCH", "DELETE"].includes(method) ? getCsrfToken() : null;
 
   try {
     const response = await fetch(`${BASE_URL}${path}`, {
-      method: options.method ?? "GET",
+      method,
       headers: {
         Accept: options.rawText ? "application/json, text/csv" : "application/json",
         ...(options.form || options.body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...(csrfToken !== null ? { "X-XSRF-TOKEN": csrfToken } : {}),
       },
       body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       credentials: "include",
@@ -215,16 +220,16 @@ export function listAdminRatings(
   token: string,
   page = 0,
   size = 20,
-): Promise<PageData<TourRating>> {
-  return apiRequest<PageData<TourRating>>(`/api/admin/ratings?page=${page}&size=${size}`, { token });
+): Promise<PageData<AdminTourRating>> {
+  return apiRequest<PageData<AdminTourRating>>(`/api/admin/ratings?page=${page}&size=${size}`, { token });
 }
 
 export function moderateRating(
   token: string,
   id: number,
   input: RatingModerationInput,
-): Promise<TourRating> {
-  return apiRequest<TourRating>(`/api/admin/ratings/${id}`, {
+): Promise<AdminTourRating> {
+  return apiRequest<AdminTourRating>(`/api/admin/ratings/${id}`, {
     method: "PUT",
     token,
     body: input,
@@ -265,16 +270,15 @@ export function refresh(): Promise<AuthSession> {
   return apiRequest<AuthSession>("/api/auth/refresh", { method: "POST" });
 }
 
-export function logout(token?: string): Promise<void> {
+export function logout(): Promise<void> {
   return apiRequest<void>("/api/auth/logout", {
     method: "POST",
-    token,
     allowEmpty: true,
   });
 }
 
-export function getMe(token: string): Promise<Account> {
-  return apiRequest<Account>("/api/auth/me", { token, cache: "no-store" });
+export function getMe(): Promise<Account> {
+  return apiRequest<Account>("/api/auth/me", { cache: "no-store" });
 }
 
 export function listAdminAccounts(
@@ -502,6 +506,14 @@ export function verifyEmail(token: string): Promise<void> {
   return apiRequest<void>("/api/auth/verify-email", {
     method: "POST",
     body: { token },
+    allowEmpty: true,
+  });
+}
+
+export async function resendVerification(email: string): Promise<void> {
+  await apiRequest<void>("/api/auth/resend-verification", {
+    method: "POST",
+    body: { email },
     allowEmpty: true,
   });
 }

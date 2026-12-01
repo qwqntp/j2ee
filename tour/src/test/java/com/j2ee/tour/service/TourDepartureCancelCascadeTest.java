@@ -35,6 +35,7 @@ class TourDepartureCancelCascadeTest {
     private BookingRepository bookingRepository;
     private PaymentRepository paymentRepository;
     private RefundService refundService;
+    private InvoiceService invoiceService;
     private EmailService emailService;
     private AfterCommitMailDispatcher mailDispatcher;
     private TourDepartureService departureService;
@@ -49,12 +50,14 @@ class TourDepartureCancelCascadeTest {
         bookingRepository = mock(BookingRepository.class);
         paymentRepository = mock(PaymentRepository.class);
         refundService = mock(RefundService.class);
+        invoiceService = mock(InvoiceService.class);
         emailService = mock(EmailService.class);
         mailDispatcher = new AfterCommitMailDispatcher();
         departureService = new TourDepartureService(departureRepository, tourRepository,
                 bookingRepository, paymentRepository, refundService, emailService,
                 mailDispatcher,
-                new GuideOverlapValidator(departureRepository, mock(TourGuideRepository.class)));
+                new GuideOverlapValidator(departureRepository, mock(TourGuideRepository.class)),
+                invoiceService);
 
         tour = new Tour();
         tour.setTourId(1L);
@@ -110,6 +113,32 @@ class TourDepartureCancelCascadeTest {
         verify(refundService).requestRemaining(11L, "Departure cancelled");
         verify(emailService).sendBookingCancellation("buyer@example.com", "BK-1");
         verify(paymentRepository, never()).findByBookingBookingId(2L);
+    }
+
+    @Test
+    void cascadeVoidsInvoicesOfCancelledBookingsOnly() {
+        Booking paid = new Booking();
+        paid.setBookingId(1L);
+        paid.setBookingStatus("PAID");
+
+        Booking confirmed = new Booking();
+        confirmed.setBookingId(2L);
+        confirmed.setBookingStatus("CONFIRMED");
+
+        Booking completed = new Booking();
+        completed.setBookingId(3L);
+        completed.setBookingStatus("COMPLETED");
+
+        when(bookingRepository.findBookingIdsByDepartureId(5L)).thenReturn(List.of(1L, 2L, 3L));
+        when(bookingRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(paid));
+        when(bookingRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(confirmed));
+        when(bookingRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(completed));
+
+        departureService.update(5L, cancelledRequest());
+
+        verify(invoiceService).voidForBooking(1L);
+        verify(invoiceService).voidForBooking(2L);
+        verify(invoiceService, never()).voidForBooking(3L);
     }
 
     @Test

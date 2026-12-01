@@ -12,12 +12,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 
 @Service
 public class RefundService {
     private static final Set<String> RESERVED_STATUSES = Set.of("REQUESTED", "APPROVED", "DONE");
+
+    // DONE is absent: it is terminal. Rejections can be re-requested (subject to the
+    // reserved-amount cap), but no other status changes are legal.
+    private static final Map<String, Set<String>> ALLOWED_TRANSITIONS = Map.of(
+            "REQUESTED", Set.of("APPROVED", "REJECTED"),
+            "APPROVED", Set.of("DONE", "REJECTED"),
+            "REJECTED", Set.of("REQUESTED")
+    );
 
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
@@ -89,12 +98,14 @@ public class RefundService {
     @Transactional
     public RefundResponse update(Long id, RefundUpdateRequest request) {
         Refund refund = find(id);
-        if (request.reason() != null) {
-            refund.setRefundReason(request.reason());
-        }
-        if (request.status() != null && !request.status().equals(refund.getRefundStatus())) {
-            String previousStatus = refund.getRefundStatus();
-            if ("REJECTED".equals(previousStatus) && RESERVED_STATUSES.contains(request.status())) {
+        String previousStatus = refund.getRefundStatus();
+        String newStatus = request.status();
+        boolean statusChanged = newStatus != null && !newStatus.equals(previousStatus);
+
+        // Validate before mutating: an illegal transition must not leave a dirty refund behind.
+        if (statusChanged) {
+            assertTransition(previousStatus, newStatus);
+            if ("REJECTED".equals(previousStatus) && RESERVED_STATUSES.contains(newStatus)) {
                 var payment = paymentRepository.findByIdForUpdate(refund.getPayment().getPaymentId())
                         .orElseThrow(() -> new NoSuchElementException("Payment not found"));
                 if (refundRepository.sumReservedRefunds(payment.getPaymentId()).add(refund.getRefundAmount())
@@ -102,11 +113,17 @@ public class RefundService {
                     throw new IllegalStateException("Refund amount exceeds payment amount");
                 }
             }
-            refund.setRefundStatus(request.status());
-            if (RESERVED_STATUSES.contains(request.status()) && !"REQUESTED".equals(request.status())) {
+        }
+
+        if (request.reason() != null) {
+            refund.setRefundReason(request.reason());
+        }
+        if (statusChanged) {
+            refund.setRefundStatus(newStatus);
+            if (RESERVED_STATUSES.contains(newStatus) && !"REQUESTED".equals(newStatus)) {
                 refund.setRefundProcessedAt(LocalDateTime.now());
-            } else if ("REJECTED".equals(request.status()) || "REQUESTED".equals(request.status())) {
-                refund.setRefundProcessedAt("REJECTED".equals(request.status()) ? LocalDateTime.now() : null);
+            } else if ("REJECTED".equals(newStatus) || "REQUESTED".equals(newStatus)) {
+                refund.setRefundProcessedAt("REJECTED".equals(newStatus) ? LocalDateTime.now() : null);
             }
         }
         return RefundResponse.from(refundRepository.save(refund));
@@ -115,6 +132,13 @@ public class RefundService {
     @Transactional
     public void delete(Long id) {
         refundRepository.delete(find(id));
+    }
+
+    private static void assertTransition(String from, String to) {
+        Set<String> targets = ALLOWED_TRANSITIONS.get(from);
+        if (targets == null || !targets.contains(to)) {
+            throw new IllegalStateException("Invalid refund status transition: " + from + " -> " + to);
+        }
     }
 
     private Refund find(Long id) {

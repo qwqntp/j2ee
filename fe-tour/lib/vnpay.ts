@@ -134,7 +134,8 @@ export async function withVnpaySession<T>(
 ): Promise<T | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await getToken();
-    if (!token) return null;
+    // Cookie auth leaves accessToken empty; only a null result means "no session".
+    if (token === null) return null;
     try {
       return await request(token);
     } catch (error) {

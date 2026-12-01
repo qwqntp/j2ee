@@ -22,6 +22,7 @@ import com.j2ee.tour.repository.PromotionRepository;
 import com.j2ee.tour.repository.TourDepartureRepository;
 import com.j2ee.tour.repository.TravelerRepository;
 import com.j2ee.tour.security.AuthPrincipal;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -60,6 +61,9 @@ public class BookingService {
     private final EmailService emailService;
     private final AfterCommitMailDispatcher mailDispatcher;
     private final Clock clock;
+    private final boolean requireEmailVerification;
+    private final int maxGuests;
+    private final int cutoffHours;
 
     public BookingService(BookingRepository bookingRepository,
                           TourDepartureRepository departureRepository,
@@ -72,7 +76,13 @@ public class BookingService {
                           TravelerRepository travelerRepository,
                           EmailService emailService,
                           AfterCommitMailDispatcher mailDispatcher,
-                          Clock clock) {
+                          Clock clock,
+                          @Value("${app.auth.require-email-verification:true}")
+                          boolean requireEmailVerification,
+                          @Value("${app.booking.max-guests:20}")
+                          int maxGuests,
+                          @Value("${app.booking.cutoff-hours:24}")
+                          int cutoffHours) {
         this.bookingRepository = bookingRepository;
         this.departureRepository = departureRepository;
         this.accountRepository = accountRepository;
@@ -85,6 +95,9 @@ public class BookingService {
         this.emailService = emailService;
         this.mailDispatcher = mailDispatcher;
         this.clock = clock;
+        this.requireEmailVerification = requireEmailVerification;
+        this.maxGuests = maxGuests;
+        this.cutoffHours = cutoffHours;
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +154,14 @@ public class BookingService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Traveler list size must match guestCount");
         }
+        if (request.guestCount() > maxGuests) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Guest count cannot exceed " + maxGuests);
+        }
+
+        if (!isAdmin(principal) && requireEmailVerification && !isEmailVerified(principal)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Email not verified");
+        }
 
         Account account = isAdmin(principal) ? null : accountRepository.findById(principal.id())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account not found"));
@@ -151,8 +172,13 @@ public class BookingService {
         if (!"OPEN".equals(departure.getDepartureStatus())) {
             throw new IllegalStateException("Departure is not open for booking");
         }
-        if (!departure.getDepartureStartDate().isAfter(LocalDateTime.now(clock))) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!departure.getDepartureStartDate().isAfter(now)) {
             throw new IllegalStateException("Departure has already started");
+        }
+        if (!departure.getDepartureStartDate().isAfter(now.plusHours(cutoffHours))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Bookings must be made at least " + cutoffHours + " hours before departure");
         }
         reserveSeats(departure, request.guestCount());
 
@@ -210,6 +236,14 @@ public class BookingService {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     "Only administrators can change the booking owner or status");
         }
+        int oldGuestCount = booking.getBookingGuestCount();
+        String oldStatus = booking.getBookingStatus();
+        if (request.guestCount() != null && request.guestCount() != oldGuestCount) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Guest count cannot be changed; cancel and rebook instead");
+        }
+        BookingStateMachine.assertTransition(oldStatus,
+                request.status() == null ? oldStatus : request.status());
         if (request.accountId() != null || request.status() != null || request.guestCount() != null) {
             VnpayPaymentService.requireNoUnresolvedAttempt(paymentRepository, id);
         }
@@ -219,10 +253,19 @@ public class BookingService {
                 .orElseThrow(() -> new NoSuchElementException("Departure not found"))
                 : booking.getDeparture();
 
-        int oldGuestCount = booking.getBookingGuestCount();
-        String oldStatus = booking.getBookingStatus();
         int newGuestCount = request.guestCount() == null ? oldGuestCount : request.guestCount();
         String newStatus = request.status() == null ? oldStatus : request.status();
+
+        // A booking that already collected successful payments (even a PENDING one) must be
+        // cancelled through the refund-request endpoint, which reserves refunds; a generic status
+        // PUT must never release seats or mutate the booking for such a cancellation.
+        if ("CANCELLED".equals(newStatus) && !"CANCELLED".equals(oldStatus)) {
+            BigDecimal paid = paymentRepository.sumSuccessfulPayments(id);
+            if (paid != null && paid.compareTo(BigDecimal.ZERO) > 0) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Partially paid bookings must be cancelled through the refund-request endpoint");
+            }
+        }
 
         BigDecimal newSubtotal = null;
         BigDecimal newDiscount = null;
@@ -382,6 +425,7 @@ public class BookingService {
         releasePromotionUsage(booking);
         booking.setBookingStatus("CANCELLED");
         Booking saved = bookingRepository.save(booking);
+        invoiceService.voidForBooking(id);
         sendBookingCancellation(saved);
         return BookingResponse.from(saved);
     }
@@ -555,5 +599,9 @@ public class BookingService {
 
     private boolean isAdmin(AuthPrincipal principal) {
         return ADMIN_ROLE.equals(principal.role());
+    }
+
+    private boolean isEmailVerified(AuthPrincipal principal) {
+        return principal.emailVerified() != null && principal.emailVerified() == 1;
     }
 }

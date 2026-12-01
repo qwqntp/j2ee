@@ -8,6 +8,8 @@ import com.j2ee.tour.dto.response.TourDepartureResponse;
 import com.j2ee.tour.dto.response.TourResponse;
 import com.j2ee.tour.dto.response.TourSummaryResponse;
 import com.j2ee.tour.service.TourService;
+import com.j2ee.tour.security.AuthCookieService;
+import com.j2ee.tour.security.CurrentAccountService;
 import com.j2ee.tour.security.FixedWindowRateLimiter;
 import com.j2ee.tour.security.JwtService;
 import org.junit.jupiter.api.Test;
@@ -47,7 +49,13 @@ class TourControllerTest {
     private JwtService jwtService;
 
     @MockitoBean
+    private CurrentAccountService currentAccountService;
+
+    @MockitoBean
     private FixedWindowRateLimiter fixedWindowRateLimiter;
+
+    @MockitoBean
+    private AuthCookieService authCookieService;
 
     @Test
     void listReturnsPage() throws Exception {

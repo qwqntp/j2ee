@@ -5,7 +5,9 @@ import com.j2ee.tour.dto.response.VnpayReconcileResponse;
 import com.j2ee.tour.dto.response.VnpayStartResponse;
 import com.j2ee.tour.dto.response.VnpayStatusResponse;
 import com.j2ee.tour.integration.VnpayGateway;
+import com.j2ee.tour.security.AuthCookieService;
 import com.j2ee.tour.security.AuthPrincipal;
+import com.j2ee.tour.security.CurrentAccountService;
 import com.j2ee.tour.security.FixedWindowRateLimiter;
 import com.j2ee.tour.security.JwtService;
 import com.j2ee.tour.security.SecurityConfig;
@@ -57,11 +59,14 @@ class VnpayPaymentControllerTest {
     @Autowired private ObjectMapper json;
     @MockitoBean private VnpayPaymentService vnpay;
     @MockitoBean private JwtService jwt;
+    @MockitoBean private CurrentAccountService currentAccountService;
     @MockitoBean private FixedWindowRateLimiter rateLimiter;
+    @MockitoBean private AuthCookieService authCookieService;
 
     @BeforeEach
     void ownerToken() {
         when(jwt.parse("synthetic-owner")).thenReturn(OWNER);
+        when(currentAccountService.load(1L)).thenReturn(OWNER);
     }
 
     @Test

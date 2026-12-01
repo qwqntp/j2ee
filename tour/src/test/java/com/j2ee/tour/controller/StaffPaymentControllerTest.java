@@ -1,7 +1,9 @@
 package com.j2ee.tour.controller;
 
 import com.j2ee.tour.common.GlobalExceptionHandler;
+import com.j2ee.tour.security.AuthCookieService;
 import com.j2ee.tour.security.AuthPrincipal;
+import com.j2ee.tour.security.CurrentAccountService;
 import com.j2ee.tour.security.FixedWindowRateLimiter;
 import com.j2ee.tour.security.JwtService;
 import com.j2ee.tour.security.SecurityConfig;
@@ -29,7 +31,9 @@ class StaffPaymentControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean PaymentService payments;
     @MockitoBean JwtService jwt;
+    @MockitoBean CurrentAccountService currentAccountService;
     @MockitoBean FixedWindowRateLimiter limiter;
+    @MockitoBean AuthCookieService authCookieService;
 
     @ParameterizedTest
     @CsvSource({"ROLE_STAFF,CASH,SUCCESS,201", "ROLE_STAFF,CARD,SUCCESS,403",
@@ -38,6 +42,7 @@ class StaffPaymentControllerTest {
             "ROLE_ADMIN,CARD,SUCCESS,201", "ROLE_USER,CASH,SUCCESS,403"})
     void staffCanOnlyRecordSuccessfulCash(String role, String method, String state, int expected) throws Exception {
         when(jwt.parse("token")).thenReturn(new AuthPrincipal(7L, "demo", role));
+        when(currentAccountService.load(7L)).thenReturn(new AuthPrincipal(7L, "demo", role));
         mvc.perform(post("/api/payments").header("Authorization", "Bearer token")
                         .contentType("application/json").content("""
                                 {"bookingId":1,"paymentMethod":"%s","status":"%s"}

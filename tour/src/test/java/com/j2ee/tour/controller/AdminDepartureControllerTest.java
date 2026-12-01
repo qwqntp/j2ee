@@ -29,11 +29,14 @@ class AdminDepartureControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean AdminDepartureQueryService service;
     @MockitoBean JwtService jwt;
+    @MockitoBean CurrentAccountService currentAccountService;
     @MockitoBean FixedWindowRateLimiter limiter;
+    @MockitoBean AuthCookieService authCookieService;
 
     @Test
     void forwardsFiltersAndRejectsMalformedParameters() throws Exception {
         when(jwt.parse("staff")).thenReturn(new AuthPrincipal(2L, "staff", "ROLE_STAFF"));
+        when(currentAccountService.load(2L)).thenReturn(new AuthPrincipal(2L, "staff", "ROLE_STAFF"));
         when(service.list(2, 20, false, "FULL", "Bay"))
                 .thenReturn(new PageResponse<>(List.of(), 2, 20, 0, 0, true));
         mvc.perform(get("/api/admin/departures?page=2&size=20&upcomingOnly=false&status=FULL&q=Bay")
@@ -52,6 +55,7 @@ class AdminDepartureControllerTest {
         var req = get("/api/admin/departures");
         if (!"anonymous".equals(role)) {
             when(jwt.parse(role)).thenReturn(new AuthPrincipal(1L, "demo", role));
+            when(currentAccountService.load(1L)).thenReturn(new AuthPrincipal(1L, "demo", role));
             req.header("Authorization", "Bearer " + role);
         }
         when(service.list(0, 10, true, null, null)).thenReturn(new PageResponse<>(

@@ -7,6 +7,7 @@ import com.j2ee.tour.dto.request.BookingUpdateRequest;
 import com.j2ee.tour.dto.request.CreateBookingRequest;
 import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.Booking;
+import com.j2ee.tour.model.Payment;
 import com.j2ee.tour.model.Promotion;
 import com.j2ee.tour.model.Tour;
 import com.j2ee.tour.model.TourDeparture;
@@ -58,6 +59,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class BookingServiceTest {
@@ -94,14 +96,13 @@ class BookingServiceTest {
         emailService = mock(EmailService.class);
         mailDispatcher = new AfterCommitMailDispatcher();
         clock = Clock.fixed(Instant.parse("2026-11-05T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
-        bookingService = new BookingService(bookingRepository, departureRepository, accountRepository,
-                promotionRepository, paymentRepository, refundService, invoiceRepository, invoiceService,
-                travelerRepository, emailService, mailDispatcher, clock);
+        bookingService = newBookingService(true);
 
         account = new Account();
         account.setAccountId(10L);
         account.setUsername("user");
         account.setAccountEmail("user@example.com");
+        account.setEmailVerified(1);
 
         departure = new TourDeparture();
         departure.setDepartureId(20L);
@@ -135,8 +136,24 @@ class BookingServiceTest {
         when(promotionRepository.save(any(Promotion.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
+    private BookingService newBookingService(boolean requireEmailVerification) {
+        return newBookingService(requireEmailVerification, 20, 24);
+    }
+
+    private BookingService newBookingService(boolean requireEmailVerification,
+                                             int maxGuests, int cutoffHours) {
+        return new BookingService(bookingRepository, departureRepository, accountRepository,
+                promotionRepository, paymentRepository, refundService, invoiceRepository, invoiceService,
+                travelerRepository, emailService, mailDispatcher, clock, requireEmailVerification,
+                maxGuests, cutoffHours);
+    }
+
     private AuthPrincipal principal(long id, String role) {
         return new AuthPrincipal(id, "user" + id, role);
+    }
+
+    private AuthPrincipal unverifiedPrincipal() {
+        return new AuthPrincipal(10L, "user", "ROLE_USER", 1, 0);
     }
 
     @Test
@@ -201,6 +218,19 @@ class BookingServiceTest {
     }
 
     @Test
+    void normalUserCannotChangeStatusEvenWhenTransitionIsLegal() {
+        booking.setBookingStatus("PAID");
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.update(30L,
+                        new BookingUpdateRequest(null, null, null, "CONFIRMED"),
+                        principal(10L, "ROLE_USER")));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatus());
+        assertEquals("PAID", booking.getBookingStatus());
+    }
+
+    @Test
     void normalUserCannotChangeBookingOwner() {
         ApiException exception = assertThrows(ApiException.class, () ->
                 bookingService.update(30L,
@@ -223,6 +253,28 @@ class BookingServiceTest {
     }
 
     @Test
+    void createRejectsAnUnverifiedAccountWhenVerificationIsRequired() {
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.create(new CreateBookingRequest(20L, 1, "note"), unverifiedPrincipal()));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatus());
+        assertEquals("Email not verified", exception.getMessage());
+        verify(bookingRepository, never()).save(any());
+        verify(departureRepository, never()).findByIdForUpdate(anyLong());
+    }
+
+    @Test
+    void createAllowsAnUnverifiedAccountWhenVerificationIsDisabled() {
+        BookingService lenient = newBookingService(false);
+
+        var response = lenient.create(new CreateBookingRequest(20L, 1, "note"),
+                unverifiedPrincipal());
+
+        assertNotNull(response);
+        verify(bookingRepository).save(any(Booking.class));
+    }
+
+    @Test
     void createRejectsDepartureThatAlreadyStarted() {
         departure.setDepartureStartDate(LocalDateTime.now(clock).minusDays(1));
         departure.setDepartureEndDate(LocalDateTime.now(clock).plusDays(1));
@@ -233,12 +285,131 @@ class BookingServiceTest {
     }
 
     @Test
+    void createAcceptsDepartureBeyondTheBookingCutoff() {
+        departure.setDepartureStartDate(LocalDateTime.now(clock).plusHours(25));
+        departure.setDepartureEndDate(LocalDateTime.now(clock).plusHours(27));
+
+        var response = bookingService.create(new CreateBookingRequest(20L, 1, "note"),
+                principal(10L, "ROLE_USER"));
+
+        assertNotNull(response);
+        verify(bookingRepository).save(any(Booking.class));
+    }
+
+    @Test
+    void createRejectsDepartureWithinTheBookingCutoff() {
+        departure.setDepartureStartDate(LocalDateTime.now(clock).plusHours(23));
+        departure.setDepartureEndDate(LocalDateTime.now(clock).plusHours(25));
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.create(new CreateBookingRequest(20L, 1, "note"),
+                        principal(10L, "ROLE_USER")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsGuestCountAboveTheConfiguredMaximum() {
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.create(new CreateBookingRequest(20L, 21, "note"),
+                        principal(10L, "ROLE_USER")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void createAllowsGuestCountAboveDefaultWhenConfiguredMaximumIsRaised() {
+        departure.setDepartureCapacity(30);
+        BookingService raised = newBookingService(true, 30, 24);
+
+        var response = raised.create(new CreateBookingRequest(20L, 21, "note"),
+                principal(10L, "ROLE_USER"));
+
+        assertNotNull(response);
+        verify(bookingRepository).save(any(Booking.class));
+    }
+
+    @Test
+    void requestRefundVoidsThePaidBookingsInvoice() {
+        booking.setBookingStatus("PAID");
+        Payment payment = new Payment();
+        payment.setPaymentId(41L);
+        payment.setBooking(booking);
+        payment.setPaymentStatus("SUCCESS");
+        when(paymentRepository.findByBookingBookingId(30L)).thenReturn(List.of(payment));
+
+        var response = bookingService.requestRefund(30L, principal(10L, "ROLE_USER"));
+
+        assertEquals("CANCELLED", response.status());
+        verify(invoiceService).voidForBooking(30L);
+    }
+
+    @Test
     void adminCanStillChangeBookingStatus() {
         var response = bookingService.update(30L,
                 new BookingUpdateRequest(null, null, null, "CANCELLED"),
                 principal(99L, "ROLE_ADMIN"));
 
         assertEquals("CANCELLED", response.status());
+    }
+
+    @Test
+    void adminCannotSkipStateMachineOnGenericUpdate() {
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.update(30L,
+                        new BookingUpdateRequest(null, null, null, "COMPLETED"),
+                        principal(99L, "ROLE_ADMIN")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertEquals("PENDING", booking.getBookingStatus());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void adminCannotCancelPaidBookingViaGenericUpdateWithoutRefund() {
+        booking.setBookingStatus("PAID");
+        when(paymentRepository.sumSuccessfulPayments(30L))
+                .thenReturn(new BigDecimal("1000.00"));
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.update(30L,
+                        new BookingUpdateRequest(null, null, null, "CANCELLED"),
+                        principal(99L, "ROLE_ADMIN")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertEquals("PAID", booking.getBookingStatus());
+        assertEquals(new BigDecimal("1000.00"), paymentRepository.sumSuccessfulPayments(30L));
+        verify(bookingRepository, never()).save(any());
+        verify(departureRepository, never()).findByIdForUpdate(20L);
+        verifyNoInteractions(refundService);
+        assertEquals(0, departure.getDepartureBookedSlots());
+    }
+
+    @Test
+    void updateRejectsCancellingPartiallyPaidPendingBookingViaGenericUpdate() {
+        booking.setBookingStatus("PENDING");
+        departure.setDepartureBookedSlots(2);
+        Promotion promotion = promotion("SUMMER", "10", 5, 1, null);
+        booking.setPromotion(promotion);
+
+        when(paymentRepository.sumSuccessfulPayments(30L))
+                .thenReturn(new BigDecimal("100.00"));
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.update(30L,
+                        new BookingUpdateRequest(null, null, null, "CANCELLED"),
+                        principal(99L, "ROLE_ADMIN")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertEquals("Partially paid bookings must be cancelled through the refund-request endpoint",
+                exception.getMessage());
+        assertEquals("PENDING", booking.getBookingStatus());
+        verify(bookingRepository, never()).save(any());
+        verifyNoInteractions(refundService);
+        assertEquals(2, departure.getDepartureBookedSlots());
+        assertEquals(1, promotion.getPromotionUsedCount());
     }
 
     @Test
@@ -299,59 +470,20 @@ class BookingServiceTest {
     }
 
     @Test
-    void updateGuestCountRecalculatesSeatsAndTotal() {
-        departure.setDepartureBookedSlots(2);
-
-        var response = bookingService.update(30L,
-                new BookingUpdateRequest(null, 3, null, null),
-                principal(10L, "ROLE_USER"));
-
-        assertEquals(3, departure.getDepartureBookedSlots());
-        assertEquals(new BigDecimal("1500.00"), booking.getBookingSubtotal());
-        assertEquals(new BigDecimal("1500.00"), booking.getBookingTotalAmount());
-        assertEquals(3, response.guestCount());
-        assertEquals(new BigDecimal("1500.00"), response.totalAmount());
-    }
-
-    @Test
-    void reducingGuestCountRecomputesPromotionDiscount() {
-        Promotion promotion = promotion("SUMMER", "10", 5, 1, "500.00");
-        booking.setPromotion(promotion);
-        booking.setBookingDiscountAmount(new BigDecimal("100.00"));
-        booking.setBookingTotalAmount(new BigDecimal("900.00"));
-        departure.setDepartureBookedSlots(2);
-
-        var response = bookingService.update(30L,
-                new BookingUpdateRequest(null, 1, null, null),
-                principal(10L, "ROLE_USER"));
-
-        assertEquals(1, departure.getDepartureBookedSlots());
-        assertEquals(new BigDecimal("500.00"), response.subtotal());
-        assertEquals(new BigDecimal("50.00"), response.discountAmount());
-        assertEquals(new BigDecimal("450.00"), response.totalAmount());
-        assertEquals(new BigDecimal("50.00"), booking.getBookingDiscountAmount());
-        assertEquals(new BigDecimal("450.00"), booking.getBookingTotalAmount());
-    }
-
-    @Test
-    void reducingGuestCountBelowPromotionMinimumReturnsBadRequest() {
-        Promotion promotion = promotion("SUMMER", "10", 5, 1, "600.00");
-        booking.setPromotion(promotion);
-        booking.setBookingDiscountAmount(new BigDecimal("100.00"));
-        booking.setBookingTotalAmount(new BigDecimal("900.00"));
+    void updateRejectsGuestCountChange() {
         departure.setDepartureBookedSlots(2);
 
         ApiException exception = assertThrows(ApiException.class, () ->
                 bookingService.update(30L,
-                        new BookingUpdateRequest(null, 1, null, null),
+                        new BookingUpdateRequest(null, 3, null, null),
                         principal(10L, "ROLE_USER")));
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
-        assertEquals("Order does not meet promotion minimum amount", exception.getMessage());
-        assertEquals(2, departure.getDepartureBookedSlots());
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertEquals("Guest count cannot be changed; cancel and rebook instead", exception.getMessage());
         assertEquals(2, booking.getBookingGuestCount());
-        assertEquals(new BigDecimal("1000.00"), booking.getBookingSubtotal());
-        assertEquals(new BigDecimal("100.00"), booking.getBookingDiscountAmount());
+        assertEquals(new BigDecimal("1000.00"), booking.getBookingTotalAmount());
+        assertEquals(2, departure.getDepartureBookedSlots());
+        verify(bookingRepository, never()).save(any());
     }
 
     @Test

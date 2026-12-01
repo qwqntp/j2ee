@@ -25,6 +25,7 @@ public class ProfileService {
     private final AuthTokenService authTokenService;
     private final EmailService emailService;
     private final AfterCommitMailDispatcher mailDispatcher;
+    private final RefreshTokenService refreshTokenService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -37,7 +38,7 @@ public class ProfileService {
     /**
      * Upserts the customer row and mirrors the authoritative account email into it. Changing the
      * email resets verification and reuses the Batch 3 token + email flow; refresh tokens are
-     * intentionally untouched (the password did not change).
+     * revoked on a change so the existing session does not survive the re-verification requirement.
      */
     @Transactional
     public ProfileResponse updateProfile(Long accountId, ProfileRequest request) {
@@ -64,6 +65,9 @@ public class ProfileService {
             account.setEmailVerified(0);
             account.setAccountUpdatedAt(LocalDateTime.now(clock));
             accountRepository.save(account);
+            // The email change resets verification, so any existing session must not survive it:
+            // revoke refresh tokens and force the owner through the re-verification flow.
+            refreshTokenService.revokeAllForAccount(accountId);
         }
 
         customer.setCustomerName(name);

@@ -2,6 +2,8 @@ package com.j2ee.tour.controller;
 
 import com.j2ee.tour.common.GlobalExceptionHandler;
 import com.j2ee.tour.dto.response.PaymentResponse;
+import com.j2ee.tour.security.AuthCookieService;
+import com.j2ee.tour.security.CurrentAccountService;
 import com.j2ee.tour.security.FixedWindowRateLimiter;
 import com.j2ee.tour.security.JwtService;
 import com.j2ee.tour.service.PaymentService;
@@ -40,7 +42,13 @@ class PaymentControllerTest {
     private JwtService jwtService;
 
     @MockitoBean
+    private CurrentAccountService currentAccountService;
+
+    @MockitoBean
     private FixedWindowRateLimiter fixedWindowRateLimiter;
+
+    @MockitoBean
+    private AuthCookieService authCookieService;
 
     @Test
     void paymentsReturnsBookingHistory() throws Exception {

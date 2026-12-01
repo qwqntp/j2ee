@@ -1,6 +1,8 @@
 package com.j2ee.tour.security;
 
 import com.j2ee.tour.common.ApiResponse;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +19,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -30,22 +36,53 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    /**
+     * Public, rate-limited auth endpoints that never use an existing session for authorization.
+     * They are exempt from CSRF so a stale refresh cookie cannot block the force-relogin cutover.
+     * Refresh, logout and change-password are deliberately NOT in this list.
+     */
+    private static final List<RequestMatcher> CSRF_EXEMPT_AUTH_POSTS = List.of(
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/register"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/google"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/forgot-password"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/reset-password"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/verify-email"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/resend-verification"));
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
     private final ObjectMapper objectMapper;
+    private final boolean swaggerEnabled;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           RateLimitFilter rateLimitFilter,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          @Value("${app.swagger.enabled:false}") boolean swaggerEnabled) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.rateLimitFilter = rateLimitFilter;
         this.objectMapper = objectMapper;
+        this.swaggerEnabled = swaggerEnabled;
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public HeaderCsrfTokenRepository csrfTokenRepository(
+            @Value("${app.auth.cookie-secure:false}") boolean secure,
+            @Value("${app.auth.cookie-same-site:Lax}") String sameSite) {
+        return new HeaderCsrfTokenRepository(secure, sameSite);
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   HeaderCsrfTokenRepository csrfTokenRepository)
+            throws Exception {
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository)
+                        // The token is a plain UUID, not the XOR-encoded value the default
+                        // handler expects. Read X-XSRF-TOKEN verbatim instead.
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        .requireCsrfProtectionMatcher(cookieCsrfMatcher()))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -58,7 +95,8 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, exception) ->
                                 writeError(response, HttpServletResponse.SC_FORBIDDEN,
                                         "Access denied")))
-                .authorizeHttpRequests(authorize -> authorize
+                .authorizeHttpRequests(authorize -> {
+                    authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/register",
@@ -68,15 +106,20 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password",
-                                "/api/auth/verify-email")
+                                "/api/auth/verify-email",
+                                "/api/auth/resend-verification")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/tours/**",
-                                "/actuator/health",
+                                "/actuator/health")
+                        .permitAll();
+                    if (swaggerEnabled) {
+                        authorize.requestMatchers(HttpMethod.GET,
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html")
-                        .permitAll()
+                                "/swagger-ui.html").permitAll();
+                    }
+                    authorize
                         .requestMatchers(HttpMethod.GET,
                                 "/api/payments/vnpay/ipn", "/api/payments/vnpay/ipn/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/status/*").authenticated()
@@ -125,10 +168,36 @@ public class SecurityConfig {
                                 "/api/tourist-destinations/**",
                                 "/api/bookings/*/payments/**")
                         .hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                        .anyRequest().authenticated();
+                })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * Only unsafe methods that carry an auth cookie need CSRF protection, except the explicit
+     * list of public auth POSTs above. Bearer clients keep working without it, and anonymous
+     * unsafe requests are rejected by authorization.
+     */
+    private RequestMatcher cookieCsrfMatcher() {
+        return request -> CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)
+                && CSRF_EXEMPT_AUTH_POSTS.stream().noneMatch(matcher -> matcher.matches(request))
+                && (hasCookie(request, AuthCookieService.ACCESS_COOKIE_NAME)
+                    || hasCookie(request, AuthCookieService.COOKIE_NAME));
+    }
+
+    private boolean hasCookie(HttpServletRequest request, String name) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return false;
+        }
+        for (Cookie cookie : cookies) {
+            if (name.equals(cookie.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Bean
@@ -146,7 +215,7 @@ public class SecurityConfig {
                 .toList());
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-XSRF-TOKEN"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

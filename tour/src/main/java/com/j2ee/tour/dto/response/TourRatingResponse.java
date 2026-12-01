@@ -4,12 +4,14 @@ import com.j2ee.tour.model.TourRating;
 
 import java.time.LocalDateTime;
 
+/**
+ * Public rating view. Owner and booking identifiers are deliberately omitted:
+ * approved ratings are shown to everyone, so they must not disclose who rated
+ * or which booking they came from. Moderation screens use AdminTourRatingResponse.
+ */
 public record TourRatingResponse(
         Long id,
         Long tourId,
-        Long accountId,
-        String accountUsername,
-        Long bookingId,
         Integer rating,
         String comment,
         String status,
@@ -19,9 +21,6 @@ public record TourRatingResponse(
         return new TourRatingResponse(
                 rating.getRatingId(),
                 rating.getTour().getTourId(),
-                rating.getAccount().getAccountId(),
-                rating.getAccount().getUsername(),
-                rating.getBooking().getBookingId(),
                 rating.getRatingValue(),
                 rating.getRatingComment(),
                 rating.getRatingStatus(),

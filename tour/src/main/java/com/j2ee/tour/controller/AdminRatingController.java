@@ -3,7 +3,7 @@ package com.j2ee.tour.controller;
 import com.j2ee.tour.common.ApiResponse;
 import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.dto.request.RatingModerationRequest;
-import com.j2ee.tour.dto.response.TourRatingResponse;
+import com.j2ee.tour.dto.response.AdminTourRatingResponse;
 import com.j2ee.tour.service.TourRatingService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -26,12 +26,12 @@ public class AdminRatingController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<TourRatingResponse>>> list(Pageable pageable) {
+    public ResponseEntity<ApiResponse<PageResponse<AdminTourRatingResponse>>> list(Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(ratingService.listAll(pageable)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<TourRatingResponse>> moderate(
+    public ResponseEntity<ApiResponse<AdminTourRatingResponse>> moderate(
             @PathVariable Long id,
             @Valid @RequestBody RatingModerationRequest request) {
         return ResponseEntity.ok(ApiResponse.success(ratingService.moderate(id, request.status())));

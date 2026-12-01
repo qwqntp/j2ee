@@ -13,6 +13,7 @@ import com.j2ee.tour.repository.RefundRepository;
 import com.j2ee.tour.security.AuthPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 
 import javax.crypto.Mac;
@@ -32,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -82,6 +85,7 @@ class PaymentServiceTest {
         when(paymentRepository.findByPaymentProviderTxnId(any())).thenReturn(Optional.empty());
         when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(paymentRepository.sumSuccessfulPayments(30L)).thenReturn(new BigDecimal("1000.00"));
+        when(paymentRepository.sumSuccessfulPayments(anyLong(), any())).thenReturn(BigDecimal.ZERO);
     }
 
     private AuthPrincipal owner() {
@@ -190,6 +194,33 @@ class PaymentServiceTest {
     }
 
     @Test
+    void callbackRejectsSecondSuccessfulPaymentOnFullyPaidBooking() {
+        when(paymentRepository.sumSuccessfulPayments(30L, null))
+                .thenReturn(new BigDecimal("1000.00"));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> paymentService.handleCallback(30L,
+                        callback("txn-second", "1000.00", true), owner()));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void callbackRecordsOnlyOutstandingBalanceForSuccess() {
+        when(paymentRepository.sumSuccessfulPayments(30L, null))
+                .thenReturn(new BigDecimal("300.00"));
+        when(paymentRepository.sumSuccessfulPayments(30L))
+                .thenReturn(new BigDecimal("1000.00"));
+
+        var response = paymentService.handleCallback(30L,
+                callback("txn-partial", "1000.00", true), owner());
+
+        assertEquals(new BigDecimal("700.00"), response.amount());
+        assertEquals("PAID", booking.getBookingStatus());
+    }
+
+    @Test
     void mockPaymentMarksBookingPaidAndCreatesInvoice() {
         when(bookingRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(booking));
         when(paymentRepository.sumSuccessfulPayments(30L))
@@ -286,5 +317,102 @@ class PaymentServiceTest {
 
         assertEquals("SUCCESS", response.status());
         assertNotNull(response.paidAt());
+    }
+
+    @Test
+    void createRejectsSuccessfulPaymentWhenBookingIsFullyPaid() {
+        when(paymentRepository.sumSuccessfulPayments(30L, null))
+                .thenReturn(new BigDecimal("1000.00"));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> paymentService.create(new PaymentCreateRequest(30L, "CASH", null, "SUCCESS")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void createRecordsOnlyOutstandingBalanceForSuccessfulPayment() {
+        when(paymentRepository.sumSuccessfulPayments(30L, null))
+                .thenReturn(new BigDecimal("600.00"));
+        when(paymentRepository.sumSuccessfulPayments(30L))
+                .thenReturn(new BigDecimal("1000.00"));
+
+        var response = paymentService.create(
+                new PaymentCreateRequest(30L, "CASH", null, "SUCCESS"));
+
+        assertEquals(new BigDecimal("400.00"), response.amount());
+        assertEquals("SUCCESS", response.status());
+        assertEquals("PAID", booking.getBookingStatus());
+    }
+
+    @Test
+    void updateClampsSuccessToOutstandingBalanceExcludingItself() {
+        Payment payment = pendingPayment();
+
+        var response = paymentService.update(50L,
+                new PaymentUpdateRequest("CASH", null, "SUCCESS"));
+
+        assertEquals(new BigDecimal("700.00"), response.amount());
+        assertEquals("SUCCESS", response.status());
+
+        InOrder order = inOrder(paymentRepository, bookingRepository);
+        order.verify(paymentRepository).findBookingIdByPaymentId(50L);
+        order.verify(bookingRepository).findByIdForUpdate(30L);
+        order.verify(paymentRepository).findByIdForUpdate(50L);
+        order.verify(paymentRepository).sumSuccessfulPayments(30L, 50L);
+    }
+
+    @Test
+    void updateRejectsSuccessWhenNothingRemains() {
+        pendingPayment();
+        when(paymentRepository.sumSuccessfulPayments(30L, 50L))
+                .thenReturn(new BigDecimal("1000.00"));
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> paymentService.update(50L,
+                        new PaymentUpdateRequest("CASH", null, "SUCCESS")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void concurrentSuccessfulCreatesCannotExceedBookingTotal() {
+        // Serialized interleaving: the first create sees 600 paid and records the 400 balance;
+        // the second create re-reads the capped total inside its own booking lock and is rejected.
+        when(paymentRepository.sumSuccessfulPayments(30L, null))
+                .thenReturn(new BigDecimal("600.00"), new BigDecimal("1000.00"));
+        when(paymentRepository.sumSuccessfulPayments(30L))
+                .thenReturn(new BigDecimal("1000.00"), new BigDecimal("1000.00"));
+
+        var first = paymentService.create(new PaymentCreateRequest(30L, "CASH", null, "SUCCESS"));
+        assertEquals(new BigDecimal("400.00"), first.amount());
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> paymentService.create(new PaymentCreateRequest(30L, "CASH", null, "SUCCESS")));
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+
+        // Both creates read the paid total only after acquiring the pessimistic booking lock.
+        InOrder order = inOrder(bookingRepository, paymentRepository);
+        order.verify(bookingRepository).findByIdForUpdate(30L);
+        order.verify(paymentRepository).sumSuccessfulPayments(30L, null);
+        order.verify(bookingRepository).findByIdForUpdate(30L);
+        order.verify(paymentRepository).sumSuccessfulPayments(30L, null);
+    }
+
+    private Payment pendingPayment() {
+        Payment payment = new Payment();
+        payment.setPaymentId(50L);
+        payment.setBooking(booking);
+        payment.setPaymentAmount(new BigDecimal("1000.00"));
+        payment.setPaymentMethod("CASH");
+        payment.setPaymentStatus("PENDING");
+        payment.setPaymentCreatedAt(NOW);
+        when(paymentRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(payment));
+        when(paymentRepository.findBookingIdByPaymentId(50L)).thenReturn(Optional.of(30L));
+        when(paymentRepository.sumSuccessfulPayments(30L, 50L))
+                .thenReturn(new BigDecimal("300.00"));
+        return payment;
     }
 }
