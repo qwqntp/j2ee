@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buildDashboardCards, shouldShowSignIn } from "@/lib/admin-stats";
-import { ApiError, getAdminStats, getRevenueCsv } from "@/lib/api";
+import { buildDashboardCards, datePresetRange, shouldShowSignIn } from "@/lib/admin-stats";
+import { ApiError, getAdminStats, getRevenueByTourCsv, getRevenueCsv } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin-gate";
 import { AdminPageHeading, AdminTableRegion } from "@/components/admin/admin-ui";
 import { AdminBarPanel, AdminStatCard } from "@/components/admin/admin-dashboard-panels";
@@ -12,6 +12,17 @@ import { formatDate, formatPrice, seatsLabel } from "@/lib/format";
 import type { AdminStats } from "@/lib/types";
 
 const BOOKING_STATUSES = ["PENDING", "PAID", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
+
+function downloadCsv(csv: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export function AdminDashboard() {
   const { getSession } = useAdminAccess();
@@ -67,19 +78,37 @@ export function AdminDashboard() {
       const session = await getSession();
       if (!session) return;
       const csv = await getRevenueCsv(session.accessToken, from, to);
-      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "revenue.csv";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadCsv(csv, "revenue.csv");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not export the revenue report.");
     } finally {
       setExporting(false);
     }
+  }
+
+  async function exportByTourCsv() {
+    if (!from || !to) {
+      setError("Choose both a from date and a to date.");
+      return;
+    }
+    setExporting(true);
+    setError(null);
+    try {
+      const session = await getSession();
+      if (!session) return;
+      const csv = await getRevenueByTourCsv(session.accessToken, from, to);
+      downloadCsv(csv, "revenue-by-tour.csv");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not export the per-tour report.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function applyPreset(days: number) {
+    const range = datePresetRange(days);
+    setFrom(range.from);
+    setTo(range.to);
   }
 
   const errorPanel = error ? (
@@ -122,6 +151,10 @@ export function AdminDashboard() {
         description="Track successful payments, booking activity, and upcoming tours."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {[7, 30, 90].map((days) => (
+              <button key={days} type="button" onClick={() => applyPreset(days)}
+                className="btn-secondary min-h-0 px-3 py-1 text-xs">{days} days</button>
+            ))}
             <input
               type="date"
               aria-label="Revenue from date"
@@ -143,6 +176,14 @@ export function AdminDashboard() {
               className="btn-secondary min-h-0 px-4 py-2 text-xs"
             >
               {exporting ? "Exporting…" : "Export CSV"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void exportByTourCsv()}
+              disabled={exporting}
+              className="btn-secondary min-h-0 px-4 py-2 text-xs"
+            >
+              By tour CSV
             </button>
             <p className="admin-page-meta">Data as of {formatDate(stats.generatedAt)}</p>
           </div>
@@ -240,6 +281,63 @@ export function AdminDashboard() {
           </AdminTableRegion>
         )}
       </section>
+      </div>
+
+      <div className="admin-analytics-grid mt-5">
+        <section className="admin-panel admin-dashboard-table min-w-0">
+          <h2 className="px-5 pt-4 text-lg font-semibold tracking-tight">Recent bookings</h2>
+          {stats.recentBookings.length === 0 ? (
+            <p className="admin-notice mt-3">No bookings in this window.</p>
+          ) : (
+            <AdminTableRegion label="Recent bookings" className="mt-3">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line text-muted">
+                  <tr><th scope="col" className="font-semibold">Booking</th>
+                    <th scope="col" className="font-semibold">Created</th>
+                    <th scope="col" className="text-right font-semibold">Total</th>
+                    <th scope="col" className="font-semibold">Status</th></tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {stats.recentBookings.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-4 py-3">{item.label}</td>
+                      <td className="px-4 py-3 text-muted">{formatDate(item.createdAt)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatPrice(item.amount)}</td>
+                      <td className="px-4 py-3 text-muted">{statusLabel(item.status)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </AdminTableRegion>
+          )}
+        </section>
+        <section className="admin-panel admin-dashboard-table min-w-0">
+          <h2 className="px-5 pt-4 text-lg font-semibold tracking-tight">Failed payments</h2>
+          {stats.failedPayments.length === 0 ? (
+            <p className="admin-notice mt-3">No failed payments in this window.</p>
+          ) : (
+            <AdminTableRegion label="Failed payments" className="mt-3">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line text-muted">
+                  <tr><th scope="col" className="font-semibold">Payment</th>
+                    <th scope="col" className="font-semibold">Created</th>
+                    <th scope="col" className="text-right font-semibold">Amount</th>
+                    <th scope="col" className="font-semibold">Status</th></tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {stats.failedPayments.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-4 py-3">{item.label}</td>
+                      <td className="px-4 py-3 text-muted">{formatDate(item.createdAt)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{formatPrice(item.amount)}</td>
+                      <td className="px-4 py-3 text-muted">{statusLabel(item.status)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </AdminTableRegion>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -59,6 +59,41 @@ class InvoiceServiceTest {
         verify(invoiceRepository, never()).save(any(Invoice.class));
     }
 
+    @Test
+    void getByBookingMineReturnsOnlyOwnedInvoice() {
+        when(invoiceRepository.findByBookingIdForAccount(30L, 7L)).thenReturn(Optional.of(invoice()));
+
+        var response = invoiceService.getByBookingMine(7L, 30L);
+
+        assertEquals(7L, response.id());
+        verify(invoiceRepository).findByBookingIdForAccount(30L, 7L);
+    }
+
+    @Test
+    void getByBookingMineRejectsAnotherAccountInvoice() {
+        when(invoiceRepository.findByBookingIdForAccount(30L, 8L)).thenReturn(Optional.empty());
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                java.util.NoSuchElementException.class,
+                () -> invoiceService.getByBookingMine(8L, 30L));
+    }
+
+    @Test
+    void adminSearchMatchesBookingCode() {
+        String pattern = com.j2ee.tour.repository.BookingSpecifications.likePattern("BK-42");
+        when(invoiceRepository.findAdminPage(org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(pattern),
+                org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        invoiceService.list(org.springframework.data.domain.PageRequest.of(0, 10), null, "BK-42");
+
+        verify(invoiceRepository).findAdminPage(
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(pattern),
+                org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
+    }
+
     private Invoice invoice() {
         Booking booking = new Booking();
         booking.setBookingId(30L);

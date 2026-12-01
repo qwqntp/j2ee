@@ -401,6 +401,57 @@ class PaymentServiceTest {
         order.verify(paymentRepository).sumSuccessfulPayments(30L, null);
     }
 
+    @Test
+    void publicCallbackAppliesWithoutAnyPrincipal() {
+        var response = paymentService.handlePublicCallback(30L,
+                callback("txn-public", "1000.00", true));
+
+        assertEquals(new BigDecimal("1000.00"), response.amount());
+        assertEquals("SUCCESS", response.status());
+        assertEquals("PAID", booking.getBookingStatus());
+        verify(invoiceService).createForPaidBooking(booking);
+    }
+
+    @Test
+    void publicCallbackRejectsInvalidSignature() {
+        PaymentCallbackRequest request = new PaymentCallbackRequest(
+                "txn-public-bad", new BigDecimal("1000.00"), "CARD", true, "bad");
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> paymentService.handlePublicCallback(30L, request));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatus());
+    }
+
+    @Test
+    void publicCallbackRejectsAmountMismatch() {
+        ApiException exception = assertThrows(ApiException.class,
+                () -> paymentService.handlePublicCallback(30L, callback("txn-small", "1.00", true)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+    }
+
+    @Test
+    void publicCallbackIsIdempotentForDuplicateTransaction() {
+        Payment existing = new Payment();
+        existing.setPaymentId(50L);
+        existing.setBooking(booking);
+        existing.setPaymentAmount(new BigDecimal("1000.00"));
+        existing.setPaymentMethod("CARD");
+        existing.setPaymentProviderTxnId("txn-public-dup");
+        existing.setPaymentStatus("SUCCESS");
+        existing.setPaymentPaidAt(NOW);
+        existing.setPaymentCreatedAt(NOW);
+        when(paymentRepository.findByPaymentProviderTxnId("txn-public-dup"))
+                .thenReturn(Optional.of(existing));
+
+        var response = paymentService.handlePublicCallback(30L,
+                callback("txn-public-dup", "1000.00", true));
+
+        assertEquals(50L, response.id());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
     private Payment pendingPayment() {
         Payment payment = new Payment();
         payment.setPaymentId(50L);

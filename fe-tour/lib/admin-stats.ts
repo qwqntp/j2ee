@@ -28,6 +28,12 @@ export function buildDashboardCards(stats: AdminStats): { primary: DashboardCard
   };
 }
 
+export function datePresetRange(days: number, now = new Date()): { from: string; to: string } {
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const start = new Date(end - (days - 1) * 86_400_000);
+  return { from: start.toISOString().slice(0, 10), to: new Date(end).toISOString().slice(0, 10) };
+}
+
 export function buildBookingBars(counts: number[]) {
   const max = Math.max(1, ...counts);
   return counts.map((count) => ({ count, width: count / max * 100 }));

@@ -14,6 +14,7 @@ import {
   deleteGuide,
   deleteImage,
   deleteVehicle,
+  revalidateAdminCache,
   listAccommodation,
   listAdminTours,
   listDestination,
@@ -319,7 +320,12 @@ export function AdminCatalog() {
       const session = await getSession();
       if (!session) return;
       await saveRow(resource, session.accessToken, editingId, input);
-      setNotice("Saved.");
+      try {
+        await revalidateAdminCache();
+        setNotice("Saved.");
+      } catch {
+        setNotice("Saved, but the public cache was not refreshed.");
+      }
       setForm(null);
       setEditingId(null);
       setReloadKey((key) => key + 1);
@@ -338,7 +344,12 @@ export function AdminCatalog() {
       const session = await getSession();
       if (!session) return;
       await removeRow(resource, session.accessToken, row.id);
-      setNotice("Deleted.");
+      try {
+        await revalidateAdminCache();
+        setNotice("Deleted.");
+      } catch {
+        setNotice("Deleted, but the public cache was not refreshed.");
+      }
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(displayError(err, "Could not delete the record.", true));

@@ -156,13 +156,20 @@ public class BookingService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Guest count cannot exceed " + maxGuests);
         }
+        if (request.accountId() != null && !isAdmin(principal)) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Only administrators can create a booking for another account");
+        }
 
         if (!isAdmin(principal) && requireEmailVerification && !isEmailVerified(principal)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Email not verified");
         }
 
-        Account account = isAdmin(principal) ? null : accountRepository.findById(principal.id())
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Account not found"));
+        Long ownerId = isAdmin(principal)
+                ? request.accountId()
+                : principal.id();
+        Account account = ownerId == null ? null : accountRepository.findById(ownerId)
+                .orElseThrow(() -> new NoSuchElementException("Account not found"));
 
         TourDeparture departure = departureRepository.findByIdForUpdate(request.departureId())
                 .orElseThrow(() -> new NoSuchElementException("Departure not found"));

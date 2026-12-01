@@ -9,6 +9,7 @@ import com.j2ee.tour.model.AccountRole;
 import com.j2ee.tour.repository.AccountRepository;
 import com.j2ee.tour.repository.AccountRoleRepository;
 import com.j2ee.tour.security.AuthPrincipal;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,17 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final AccountRoleRepository accountRoleRepository;
     private final PasswordEncoder passwordEncoder;
+    // shortcut: optional setter keeps legacy constructors and their unit tests intact.
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setAuditLogService(AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
+    }
+
+    private void audit(String type, Long id, String action, Long actor, String details) {
+        if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
+    }
 
     public AccountService(AccountRepository accountRepository,
                           AccountRoleRepository accountRoleRepository,
@@ -85,16 +97,25 @@ public class AccountService {
         if (removingAdmin) {
             assertNotLastActiveAdmin(account);
         }
+        boolean passwordChanged = request.password() != null && !request.password().isBlank();
+        boolean roleChanged = !Objects.equals(account.getRole().getAccountRoleId(), requestedRole.getAccountRoleId());
+        boolean statusChanged = !Objects.equals(account.getStatus(), request.status());
         account.setUsername(request.username());
-        if (request.password() != null && !request.password().isBlank()) {
+        if (passwordChanged) {
             account.setPassword(passwordEncoder.encode(request.password()));
         }
         account.setAccountEmail(request.email());
         account.setEmailVerified(request.emailVerified());
         account.setStatus(request.status());
         account.setRole(requestedRole);
+        if (passwordChanged || roleChanged || statusChanged) {
+            account.setTokenVersion((account.getTokenVersion() == null ? 0 : account.getTokenVersion()) + 1);
+        }
         account.setAccountUpdatedAt(LocalDateTime.now());
-        return AccountResponse.from(accountRepository.save(account));
+        AccountResponse response = AccountResponse.from(accountRepository.save(account));
+        audit("ACCOUNT", id, "ACCOUNT_ROLE_STATUS", null,
+                "role=" + requestedRole.getRoleName() + ",status=" + request.status());
+        return response;
     }
 
     @Transactional

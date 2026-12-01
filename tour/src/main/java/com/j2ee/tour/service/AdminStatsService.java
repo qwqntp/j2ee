@@ -88,6 +88,14 @@ public class AdminStatsService {
                         .map(this::toCapacityRisk)
                         .toList();
 
+        LocalDateTime reportFrom = fromDate == null ? now.minusDays(90) : paymentFrom;
+        LocalDateTime reportTo = paymentTo;
+        PageRequest recentPage = PageRequest.of(0, 5);
+        List<AdminStatsResponse.DashboardItem> recentBookings =
+                bookingRepository.findRecentBetween(reportFrom, reportTo, recentPage);
+        List<AdminStatsResponse.DashboardItem> failedPayments =
+                paymentRepository.findFailedBetween(reportFrom, reportTo, recentPage);
+
         return new AdminStatsResponse(
                 now,
                 tourRepository.count(),
@@ -100,7 +108,9 @@ public class AdminStatsService {
                 departureRepository.countUpcomingCapacityAtMost(LOW_CAPACITY_REMAINING, from, to),
                 departureRepository.countUpcomingSoldOut(from, to),
                 topTours,
-                capacityRisks);
+                capacityRisks,
+                recentBookings,
+                failedPayments);
     }
 
     private static BigDecimal decimal(Object value) {

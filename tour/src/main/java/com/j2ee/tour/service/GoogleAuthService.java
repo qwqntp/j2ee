@@ -92,6 +92,7 @@ public class GoogleAuthService {
         if (!Integer.valueOf(1).equals(account.getEmailVerified())) {
             account.setPassword(passwordEncoder.encode(randomUnusablePassword()));
             account.setPasswordSet(false);
+            account.setTokenVersion((account.getTokenVersion() == null ? 0 : account.getTokenVersion()) + 1);
             refreshTokenService.revokeAllForAccount(account.getAccountId());
         }
         account.setGoogleSub(identity.subject());
@@ -124,7 +125,8 @@ public class GoogleAuthService {
         String accessToken = jwtService.issue(
                 account.getAccountId(),
                 account.getUsername(),
-                account.getRole().getRoleName());
+                account.getRole().getRoleName(),
+                account.getTokenVersion());
         return new AuthService.AuthResult(
                 accessToken,
                 refreshTokenService.issue(account),

@@ -67,6 +67,10 @@ public class Account {
     private LocalDateTime accountUpdatedAt;
 
     @NotNull
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
+    @NotNull
     @ManyToOne
     @JoinColumn(name = "role_id", nullable = false)
     private AccountRole role;

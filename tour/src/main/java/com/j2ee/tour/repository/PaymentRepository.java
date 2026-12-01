@@ -62,6 +62,24 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     long countSuccessfulPaymentsBetween(@Param("from") LocalDateTime from,
                                         @Param("to") LocalDateTime to);
 
+    @Query("select p.booking.departure.tour.tourId, p.booking.departure.tour.tourName, "
+            + "coalesce(sum(p.paymentAmount), 0) from Payment p "
+            + "where p.paymentStatus = 'SUCCESS' and p.paymentPaidAt between :from and :to "
+            + "group by p.booking.departure.tour.tourId, p.booking.departure.tour.tourName "
+            + "order by sum(p.paymentAmount) desc")
+    List<Object[]> successfulByTour(@Param("from") LocalDateTime from,
+                                    @Param("to") LocalDateTime to);
+
+    @Query("select new com.j2ee.tour.dto.response.AdminStatsResponse.DashboardItem("
+            + "p.paymentId, p.paymentProviderTxnId, p.paymentAmount, p.paymentStatus, p.paymentCreatedAt) "
+            + "from Payment p where p.paymentStatus = 'FAILED' "
+            + "and p.paymentCreatedAt between :from and :to "
+            + "order by p.paymentCreatedAt desc, p.paymentId desc")
+    List<com.j2ee.tour.dto.response.AdminStatsResponse.DashboardItem> findFailedBetween(
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            org.springframework.data.domain.Pageable pageable);
+
     @Query("select cast(p.paymentPaidAt as date), coalesce(sum(p.paymentAmount), 0) from Payment p "
             + "where p.paymentStatus = 'SUCCESS' and p.paymentPaidAt between :from and :to "
             + "group by cast(p.paymentPaidAt as date) order by cast(p.paymentPaidAt as date)")

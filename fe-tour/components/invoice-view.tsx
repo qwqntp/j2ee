@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ApiError, getBooking, getInvoiceByBooking, listMyInvoices } from "@/lib/api";
+import { ApiError, getBooking, getInvoiceByBooking, getMyInvoiceByBooking } from "@/lib/api";
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
 import { registerUserRequest } from "@/lib/user-state";
 import { formatDate, formatDateRange, formatPrice } from "@/lib/format";
@@ -61,9 +61,7 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
           getBooking(current.accessToken, bookingId, controller.signal),
           isAdmin
             ? getInvoiceByBooking(current.accessToken, bookingId, controller.signal)
-            : listMyInvoices(current.accessToken, 0, 100, controller.signal).then(
-                (page) => page.content.find((item) => item.bookingId === bookingId) ?? null,
-              ),
+            : getMyInvoiceByBooking(current.accessToken, bookingId, controller.signal),
         ]);
         if (!active || controller.signal.aborted) return;
         setBooking(bookingResult);
@@ -255,7 +253,7 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
               </div>
             </div>
             <p className="mt-4">
-              This is a demo invoice for a demo booking experience. No real payment was processed.
+              Card details are handled by the VNPay sandbox. No real money moved.
             </p>
           </footer>
         </div>

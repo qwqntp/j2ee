@@ -40,6 +40,14 @@ public class InvoiceController {
         return ResponseEntity.ok(ApiResponse.success(invoiceService.list(pageable, status, q)));
     }
 
+    @GetMapping("/me/by-booking/{bookingId}")
+    public ResponseEntity<ApiResponse<InvoiceResponse>> mineByBooking(
+            @PathVariable Long bookingId,
+            @AuthenticationPrincipal AuthPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(
+                invoiceService.getByBookingMine(principal.id(), bookingId)));
+    }
+
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<PageResponse<InvoiceResponse>>> mine(
             Pageable pageable,

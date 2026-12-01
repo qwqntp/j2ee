@@ -7,7 +7,7 @@ import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
 import { AdminIcon } from "@/components/admin/admin-icons";
 import { adminActionStyles } from "@/components/admin/admin-action-styles";
 import { AdminFormActions, AdminFormSection, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
-import { ApiError, createDeparture, deleteDeparture, updateDeparture } from "@/lib/api";
+import { ApiError, createDeparture, deleteDeparture, revalidateAdminCache, updateDeparture } from "@/lib/api";
 import { formatDateRange, formatPrice } from "@/lib/format";
 import type { AdminTour, DepartureInput, TourDeparture } from "@/lib/types";
 
@@ -57,6 +57,7 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
     setSaving(true);
     setError(null);
     setNotice(null);
+    let savedNotice = "Departure saved.";
     try {
       const session = await getSession();
       if (!session) return;
@@ -70,9 +71,15 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
         setNotice("Departure created.");
       } else {
         await updateDeparture(session.accessToken, form.id, input);
-        setNotice(form.status === "CANCELLED"
+        savedNotice = form.status === "CANCELLED"
           ? "Departure cancelled. Live bookings were cancelled and refunds reserved."
-          : "Departure saved.");
+          : "Departure saved.";
+      }
+      try {
+        await revalidateAdminCache(tour.id);
+        setNotice(savedNotice);
+      } catch {
+        setNotice(`${savedNotice} Saved, but the public cache was not refreshed.`);
       }
       setForm(null);
       onReload();
@@ -91,7 +98,12 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
       const session = await getSession();
       if (!session) return;
       await deleteDeparture(session.accessToken, departure.id);
-      setNotice("Departure deleted.");
+      try {
+        await revalidateAdminCache(tour.id);
+        setNotice("Departure deleted.");
+      } catch {
+        setNotice("Deleted, but the public cache was not refreshed.");
+      }
       onReload();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not delete the departure.");

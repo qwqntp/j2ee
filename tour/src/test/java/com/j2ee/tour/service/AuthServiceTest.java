@@ -32,6 +32,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -111,7 +112,7 @@ class AuthServiceTest {
         when(accountRepository.findByUsername(staff.getUsername())).thenReturn(Optional.of(staff));
         when(passwordEncoder.matches("password123", staff.getPassword())).thenReturn(true);
         when(refreshTokenService.issue(staff)).thenReturn("refresh-staff");
-        when(jwtService.issue(staff.getAccountId(), staff.getUsername(), "ROLE_STAFF")).thenReturn("staff-jwt");
+        when(jwtService.issue(eq(staff.getAccountId()), eq(staff.getUsername()), eq("ROLE_STAFF"), anyInt())).thenReturn("staff-jwt");
         when(refreshTokenService.rotate("refresh-staff"))
                 .thenReturn(new RefreshTokenService.Rotation(staff, "refresh-next"));
 
@@ -313,7 +314,7 @@ class AuthServiceTest {
         when(accountRepository.findByUsername("user01")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("password123", account.getPassword())).thenReturn(true);
         when(refreshTokenService.issue(account)).thenReturn("refresh-1");
-        when(jwtService.issue(1L, "user01", "ROLE_USER")).thenReturn("access-1");
+        when(jwtService.issue(eq(1L), eq("user01"), eq("ROLE_USER"), anyInt())).thenReturn("access-1");
 
         AuthService.AuthResult result = authService.login(new LoginRequest("user01", "password123"));
 
@@ -347,7 +348,7 @@ class AuthServiceTest {
         when(accountRepository.findByUsername("user01")).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("password123", account.getPassword())).thenReturn(true);
         when(refreshTokenService.issue(account)).thenReturn("refresh-1");
-        when(jwtService.issue(1L, "user01", "ROLE_USER")).thenReturn("access-1");
+        when(jwtService.issue(eq(1L), eq("user01"), eq("ROLE_USER"), anyInt())).thenReturn("access-1");
 
         assertThat(lenient.login(new LoginRequest("user01", "password123")).accessToken())
                 .isEqualTo("access-1");
@@ -427,7 +428,7 @@ class AuthServiceTest {
         Account account = account();
         when(refreshTokenService.rotate("old-refresh"))
                 .thenReturn(new RefreshTokenService.Rotation(account, "new-refresh"));
-        when(jwtService.issue(1L, "user01", "ROLE_USER")).thenReturn("new-access");
+        when(jwtService.issue(eq(1L), eq("user01"), eq("ROLE_USER"), anyInt())).thenReturn("new-access");
 
         AuthService.AuthResult result = authService.refresh("old-refresh");
 
@@ -550,7 +551,7 @@ class AuthServiceTest {
         when(authTokenService.issue(any(Account.class), eq(AuthTokenService.EMAIL_VERIFICATION)))
                 .thenReturn("verify-token");
         when(refreshTokenService.issue(any(Account.class))).thenReturn("refresh-1");
-        when(jwtService.issue(any(), eq("new-user"), eq("ROLE_USER"))).thenReturn("access-1");
+        when(jwtService.issue(any(), eq("new-user"), eq("ROLE_USER"), anyInt())).thenReturn("access-1");
 
         AuthService.AuthResult result = lenient.register(
                 new RegisterRequest("new-user", "password123", "new@example.com"));
@@ -617,7 +618,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches(newPassword, account.getPassword())).thenReturn(false);
         when(passwordEncoder.encode(newPassword)).thenReturn("new-hash");
         when(refreshTokenService.issue(account)).thenReturn("refresh-2");
-        when(jwtService.issue(1L, "user01", "ROLE_USER")).thenReturn("access-2");
+        when(jwtService.issue(eq(1L), eq("user01"), eq("ROLE_USER"), anyInt())).thenReturn("access-2");
 
         AuthService.AuthResult result = authService.changePassword(
                 1L, new ChangePasswordRequest("old-password", newPassword));
@@ -634,7 +635,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("new-password", account.getPassword())).thenReturn(false);
         when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
         when(refreshTokenService.issue(account)).thenReturn("refresh-2");
-        when(jwtService.issue(1L, "user01", "ROLE_USER")).thenReturn("access-2");
+        when(jwtService.issue(eq(1L), eq("user01"), eq("ROLE_USER"), anyInt())).thenReturn("access-2");
 
         AuthService.AuthResult result = authService.changePassword(
                 1L, new ChangePasswordRequest("old-password", "new-password"));

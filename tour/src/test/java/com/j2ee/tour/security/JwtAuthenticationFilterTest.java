@@ -28,7 +28,7 @@ class JwtAuthenticationFilterTest {
     private final AuthCookieService authCookieService = mock(AuthCookieService.class);
     private final JwtAuthenticationFilter filter =
             new JwtAuthenticationFilter(jwtService, currentAccountService, authCookieService,
-                    new ObjectMapper());
+                    new ObjectMapper(), false);
 
     @AfterEach
     void clearContext() {

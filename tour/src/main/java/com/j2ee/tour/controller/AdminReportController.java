@@ -23,6 +23,18 @@ import java.time.LocalDate;
 public class AdminReportController {
     private final RevenueReportService revenueReportService;
 
+    @GetMapping(value = "/revenue-by-tour.csv", produces = {"text/csv", "application/json"})
+    public ResponseEntity<String> revenueByTourCsv(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        if (from == null || to == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "from and to are required");
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"revenue-by-tour.csv\"")
+                .body(revenueReportService.byTourCsv(from, to));
+    }
+
     @GetMapping(value = "/revenue.csv", produces = {"text/csv", "application/json"})
     public ResponseEntity<String> revenueCsv(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

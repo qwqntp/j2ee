@@ -22,13 +22,15 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Query(value = """
             select new com.j2ee.tour.dto.response.AdminInvoiceListItem(
                 i.invoiceId, i.booking.bookingId, i.invoiceCreatedAt, i.status,
-                i.totalAmount, i.paymentMethod, i.customerName, i.customerEmail)
+                i.totalAmount, i.paymentMethod, i.customerName, i.customerEmail,
+                i.booking.bookingCode)
             from Invoice i
             where (:status is null or i.status = :status)
               and (:pattern is null
                    or lower(i.customerName) like :pattern escape '\\'
                    or lower(i.customerEmail) like :pattern escape '\\'
                    or lower(i.paymentMethod) like :pattern escape '\\'
+                   or lower(i.booking.bookingCode) like :pattern escape '\\'
                    or cast(i.booking.bookingId as string) like :pattern escape '\\')
             """,
             countQuery = """
@@ -39,6 +41,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                    or lower(i.customerName) like :pattern escape '\\'
                    or lower(i.customerEmail) like :pattern escape '\\'
                    or lower(i.paymentMethod) like :pattern escape '\\'
+                   or lower(i.booking.bookingCode) like :pattern escape '\\'
                    or cast(i.booking.bookingId as string) like :pattern escape '\\')
             """)
     Page<AdminInvoiceListItem> findAdminPage(@Param("status") String status,
@@ -50,6 +53,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     Optional<Invoice> findByBookingIdForUpdate(@Param("bookingId") Long bookingId);
 
     Page<Invoice> findByBookingAccountAccountId(Long accountId, Pageable pageable);
+
+    @Query("select i from Invoice i where i.booking.bookingId = :bookingId "
+            + "and i.booking.account.accountId = :accountId")
+    Optional<Invoice> findByBookingIdForAccount(@Param("bookingId") Long bookingId,
+                                                @Param("accountId") Long accountId);
 
     boolean existsByBookingBookingId(Long bookingId);
 }

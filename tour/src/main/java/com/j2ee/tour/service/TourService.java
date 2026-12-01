@@ -1,5 +1,6 @@
 package com.j2ee.tour.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.dto.cache.TourCardContent;
@@ -60,6 +61,17 @@ public class TourService {
     private final TourImageRepository tourImageRepository;
     private final TourContentCache tourContentCache;
     private final TourCacheInvalidator cacheInvalidator;
+    // shortcut: optional setter keeps legacy constructors and their unit tests intact.
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setAuditLogService(AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
+    }
+
+    private void audit(String type, Long id, String action, Long actor, String details) {
+        if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
+    }
 
     public TourService(TourRepository tourRepository,
                        TourDepartureRepository departureRepository,
@@ -207,6 +219,7 @@ public class TourService {
         syncImages(saved, request.imageUrls());
         TourResponse response = TourResponse.from(saved);
         cacheInvalidator.invalidateAfterCommit();
+        audit("TOUR", saved.getTourId(), "TOUR_CREATE", null, request.name());
         return response;
     }
 
@@ -219,6 +232,7 @@ public class TourService {
         syncImages(saved, request.imageUrls());
         TourResponse response = TourResponse.from(saved);
         cacheInvalidator.invalidateAfterCommit();
+        audit("TOUR", id, "TOUR_UPDATE", null, request.name());
         return response;
     }
 

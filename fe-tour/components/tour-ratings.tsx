@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ensureSession } from "@/lib/auth";
 import { ApiError, createTourRating, getTourRatings } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { ratingsPageControls, ratingsPageRequest } from "@/lib/tour-ratings";
 import type { TourRatingPage } from "@/lib/types";
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
 
 export function TourRatings({ tourId, bookingId }: Props) {
   const [page, setPage] = useState<TourRatingPage | null>(null);
+  const [pageNumber, setPageNumber] = useState(0);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,11 +23,12 @@ export function TourRatings({ tourId, bookingId }: Props) {
 
   useEffect(() => {
     let active = true;
-    getTourRatings(tourId)
+    const { page: requestedPage, size } = ratingsPageRequest(pageNumber);
+    getTourRatings(tourId, requestedPage, size)
       .then((result) => { if (active) setPage(result); })
       .catch(() => { if (active) setPage(null); });
     return () => { active = false; };
-  }, [tourId]);
+  }, [tourId, pageNumber]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +61,7 @@ export function TourRatings({ tourId, bookingId }: Props) {
   }
 
   const ratings = page?.content ?? [];
+  const controls = page ? ratingsPageControls(page) : null;
 
   return (
     <section className="rounded-[4px] border border-line bg-white p-6">
@@ -101,6 +105,30 @@ export function TourRatings({ tourId, bookingId }: Props) {
           Reviews appear here once approved.
         </p>
       )}
+
+      {controls ? (
+        <nav aria-label="Review pages" className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <p className="text-xs text-muted">{controls.label}</p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={controls.previousDisabled}
+              onClick={() => setPageNumber((current) => Math.max(0, current - 1))}
+              className="btn-secondary min-h-11 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={controls.nextDisabled}
+              onClick={() => setPageNumber((current) => current + 1)}
+              className="btn-secondary min-h-11 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      ) : null}
 
       {bookingId != null ? (
         <form onSubmit={submit} className="mt-6 border-t border-line pt-5">

@@ -165,6 +165,17 @@ class RefundServiceTest {
         verify(refundRepository, never()).save(any(Refund.class));
     }
 
+    @Test
+    void listMineScopesQueryToAuthenticatedAccount() {
+        when(refundRepository.findByAccountAndBooking(7L, 30L)).thenReturn(java.util.List.of(refund));
+
+        var result = refundService.listMine(7L, 30L);
+
+        assertEquals(1, result.size());
+        assertEquals(REFUND_ID, result.get(0).id());
+        verify(refundRepository).findByAccountAndBooking(7L, 30L);
+    }
+
     private void assertIllegal(String from, String to) {
         setStatus(from);
 

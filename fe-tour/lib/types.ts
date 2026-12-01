@@ -263,6 +263,7 @@ export type AdminInvoiceListItem = {
   paymentMethod: string | null;
   customerName: string | null;
   customerEmail: string | null;
+  bookingCode: string;
 };
 
 /** Scalar row returned by the admin booking list. */
@@ -356,6 +357,26 @@ export type AdminStats = {
     remainingSeats: number;
     status: string;
   }>;
+  recentBookings: DashboardItem[];
+  failedPayments: DashboardItem[];
+};
+
+export type DashboardItem = {
+  id: number;
+  label: string;
+  amount: number;
+  status: string;
+  createdAt: string;
+};
+
+export type AuditLog = {
+  id: number;
+  entityType: string;
+  entityId: number | null;
+  action: string;
+  actorAccountId: number | null;
+  details: string | null;
+  createdAt: string;
 };
 
 export type CatalogResource = "destinations" | "accommodations" | "vehicles" | "guides" | "images";

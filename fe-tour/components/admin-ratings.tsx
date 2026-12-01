@@ -8,6 +8,7 @@ import {
   AdminPageHeading,
   AdminStatusBadge,
   AdminTableRegion,
+  AdminPagination,
 } from "@/components/admin/admin-ui";
 import { ApiError, deleteRating, listAdminRatings, moderateRating } from "@/lib/api";
 import type { AdminTourRating } from "@/lib/types";
@@ -20,6 +21,12 @@ export function AdminRatings() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [page, setPage] = useState(0);
+  const [status, setStatus] = useState("");
+  const [tourId, setTourId] = useState("");
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -28,9 +35,15 @@ export function AdminRatings() {
       try {
         const session = await getSession();
         if (!active || !session) return;
-        const page = await listAdminRatings(session.accessToken, 0, 100);
+        const result = await listAdminRatings(session.accessToken, page, 10, {
+          status: status || undefined,
+          tourId: tourId.trim() ? Number(tourId) : undefined,
+        });
         if (!active) return;
-        setRatings(page.content);
+        setRatings(result.content);
+        setTotalPages(result.totalPages);
+        setTotalElements(result.totalElements);
+        setHasNext(result.hasNext);
         setError(null);
       } catch (err) {
         if (active) {
@@ -42,7 +55,7 @@ export function AdminRatings() {
     }
     void load();
     return () => { active = false; };
-  }, [reloadKey, getSession]);
+  }, [reloadKey, page, status, tourId, getSession]);
 
   async function change(id: number, action: "approve" | "reject" | "delete") {
     setBusyId(id);
@@ -75,6 +88,26 @@ export function AdminRatings() {
         description="Approve reviews before they appear on public tour pages."
         action={<button type="button" onClick={() => setReloadKey((key) => key + 1)} className="btn-secondary min-h-0 px-4 py-2 text-xs">Refresh</button>}
       />
+
+      <form aria-label="Filter ratings" className="admin-filter-bar admin-toolbar mt-5"
+        onSubmit={(event) => { event.preventDefault(); setPage(0); setReloadKey((key) => key + 1); }}>
+        <div className="admin-toolbar-row">
+          <label className="admin-toolbar-control">Status
+            <select className="field" value={status}
+              onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
+              <option value="">All statuses</option>
+              <option value="PENDING">PENDING</option>
+              <option value="APPROVED">APPROVED</option>
+              <option value="REJECTED">REJECTED</option>
+            </select>
+          </label>
+          <label className="admin-toolbar-control">Tour ID
+            <input type="number" min={1} className="field" value={tourId}
+              onChange={(event) => { setTourId(event.target.value); setPage(0); }} />
+          </label>
+          <button type="submit" className="btn-secondary min-h-0 px-4 py-2 text-xs">Apply</button>
+        </div>
+      </form>
 
       {error ? <p role="alert" className="admin-notice mt-5 text-sm text-terracotta">{error}</p> : null}
       {notice ? <p role="status" className="admin-notice mt-5 text-sm text-forest">{notice}</p> : null}
@@ -130,6 +163,8 @@ export function AdminRatings() {
           </AdminTableRegion>
         )}
       </AdminListPanel>
+      <AdminPagination page={page} totalPages={totalPages} totalElements={totalElements}
+        hasNext={hasNext} loading={loading} onPageChange={setPage} />
     </div>
   );
 }

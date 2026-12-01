@@ -15,6 +15,8 @@ const stats: AdminStats = {
   soldOutDepartures: 1,
   topTours: [],
   capacityRisks: [],
+  recentBookings: [],
+  failedPayments: [],
 };
 
 it("prioritizes four metrics without dropping the secondary readings", () => {

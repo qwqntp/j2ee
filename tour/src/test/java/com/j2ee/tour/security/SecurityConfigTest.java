@@ -10,7 +10,9 @@ import com.j2ee.tour.controller.BookingController;
 import com.j2ee.tour.controller.InvoiceController;
 import com.j2ee.tour.controller.MockPaymentController;
 import com.j2ee.tour.controller.ProfileController;
+import com.j2ee.tour.controller.PspPaymentCallbackController;
 import com.j2ee.tour.dto.request.AdminBookingFilter;
+import com.j2ee.tour.dto.request.PaymentCallbackRequest;
 import com.j2ee.tour.dto.request.ChangePasswordRequest;
 import com.j2ee.tour.dto.request.CreateBookingRequest;
 import com.j2ee.tour.dto.request.ProfileRequest;
@@ -39,6 +41,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -58,6 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -69,7 +73,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {AuthController.class, AdminController.class,
         AdminBookingController.class, BookingController.class, InvoiceController.class,
-        MockPaymentController.class, ProfileController.class})
+        MockPaymentController.class, ProfileController.class,
+        PspPaymentCallbackController.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
@@ -81,6 +86,9 @@ class SecurityConfigTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private Environment environment;
 
     @MockitoBean
     private AuthService authService;
@@ -370,7 +378,7 @@ class SecurityConfigTest {
         when(invoiceService.list(any(Pageable.class), eq("PAID"), eq("alice")))
                 .thenReturn(new PageResponse<>(List.of(new AdminInvoiceListItem(
                         5L, 7L, LocalDateTime.now(), "PAID", new BigDecimal("100.00"),
-                        "CARD", "Alice", "alice@example.com")), 0, 10, 1, 1, true));
+                        "CARD", "Alice", "alice@example.com", "BK-7")), 0, 10, 1, 1, true));
 
         mockMvc.perform(get("/api/invoices?status=PAID&q=alice")
                         .header("Authorization", "Bearer admin-token"))
@@ -578,6 +586,38 @@ class SecurityConfigTest {
     }
 
     @Nested
+    @TestPropertySource(properties = {
+            "app.swagger.enabled=false",
+            "springdoc.api-docs.enabled=false",
+            "springdoc.swagger-ui.enabled=false"
+    })
+    class SwaggerDisabled {
+
+        @Test
+        void authAndUiPathsAreUnavailableToAnonymousAndAuthenticatedUsers() throws Exception {
+            mockMvc.perform(get("/v3/api-docs"))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/swagger-ui/index.html"))
+                    .andExpect(status().isUnauthorized());
+
+            when(jwtService.parse("user-token"))
+                    .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+            mockMvc.perform(get("/v3/api-docs")
+                            .header("Authorization", "Bearer user-token"))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(get("/swagger-ui/index.html")
+                            .header("Authorization", "Bearer user-token"))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void springdocFlagsResolveToDisabled() {
+            assertThat(environment.getProperty("springdoc.api-docs.enabled")).isEqualTo("false");
+            assertThat(environment.getProperty("springdoc.swagger-ui.enabled")).isEqualTo("false");
+        }
+    }
+
+    @Nested
     @TestPropertySource(properties = "app.swagger.enabled=true")
     class SwaggerOptIn {
 
@@ -587,6 +627,22 @@ class SecurityConfigTest {
                     .andExpect(result -> assertThat(result.getResponse().getStatus())
                             .isNotEqualTo(401));
         }
+    }
+
+    @Test
+    void anonymousCanUsePublicSignedCallback() throws Exception {
+        when(paymentService.handlePublicCallback(eq(30L), any(PaymentCallbackRequest.class)))
+                .thenReturn(new PaymentResponse(9L, 30L, new BigDecimal("1000.00"), "CARD",
+                        "PSP-9", "SUCCESS", LocalDateTime.now(), LocalDateTime.now()));
+
+        mockMvc.perform(post("/api/payments/callback/30")
+                        .contentType("application/json")
+                        .content("{\"providerTransactionId\":\"PSP-9\",\"amount\":1000.00,"
+                                + "\"method\":\"CARD\",\"successful\":true,"
+                                + "\"signature\":\"signed\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUCCESS"));
+        verify(paymentService).handlePublicCallback(eq(30L), any(PaymentCallbackRequest.class));
     }
 
     @Test

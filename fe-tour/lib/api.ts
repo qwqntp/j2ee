@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountCreateInput,
+  AuditLog,
   AccountRoleResponse,
   AccountUpdateInput,
   AccommodationInput,
@@ -142,6 +143,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 }
 
+/** Invalidates same-origin cached tour reads after a successful admin mutation. */
+export async function revalidateAdminCache(tourId?: number): Promise<void> {
+  const response = await fetch("/api/admin/revalidate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(tourId === undefined ? {} : { tourId }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, "Could not refresh the public catalogue cache.");
+  }
+}
+
 export function uploadImage(
   token: string,
   file: File,
@@ -216,12 +230,29 @@ export function createTourRating(
   });
 }
 
+export type AdminRatingFilters = { status?: string; tourId?: number };
+
+export function buildAdminRatingsQuery(
+  page: number,
+  size: number,
+  filters: AdminRatingFilters = {},
+): string {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (filters.status) params.set("status", filters.status);
+  if (filters.tourId !== undefined) params.set("tourId", String(filters.tourId));
+  return `?${params.toString()}`;
+}
+
 export function listAdminRatings(
   token: string,
   page = 0,
   size = 20,
+  filters: AdminRatingFilters = {},
 ): Promise<PageData<AdminTourRating>> {
-  return apiRequest<PageData<AdminTourRating>>(`/api/admin/ratings?page=${page}&size=${size}`, { token });
+  return apiRequest<PageData<AdminTourRating>>(
+    `/api/admin/ratings${buildAdminRatingsQuery(page, size, filters)}`,
+    { token },
+  );
 }
 
 export function moderateRating(
@@ -329,6 +360,7 @@ export function createBooking(
     note?: string;
     travelers?: TravelerInput[];
     promotionCode?: string;
+    accountId?: number;
   },
 ): Promise<Booking> {
   return apiRequest<Booking>("/api/bookings", {
@@ -382,6 +414,19 @@ export function cancelBooking(token: string, id: number): Promise<Booking> {
 
 export function requestBookingRefund(token: string, id: number): Promise<Booking> {
   return apiRequest<Booking>(`/api/bookings/${id}/refund-request`, { method: "POST", token });
+}
+
+export function getMyRefunds(
+  token: string,
+  bookingId?: number,
+  signal?: AbortSignal,
+): Promise<Refund[]> {
+  const query = bookingId === undefined ? "" : `?bookingId=${bookingId}`;
+  return apiRequest<Refund[]>(`/api/refunds/me${query}`, {
+    token,
+    signal,
+    cache: "no-store",
+  });
 }
 
 export function listAdminRefunds(
@@ -457,6 +502,18 @@ export function listInvoices(
 ): Promise<PageData<AdminInvoiceListItem>> {
   const query = buildInvoiceListQuery({ page, size, ...filters });
   return apiRequest<PageData<AdminInvoiceListItem>>(`/api/invoices?${query}`, {
+    token,
+    signal,
+    cache: "no-store",
+  });
+}
+
+export function getMyInvoiceByBooking(
+  token: string,
+  bookingId: number,
+  signal?: AbortSignal,
+): Promise<Invoice> {
+  return apiRequest<Invoice>(`/api/invoices/me/by-booking/${bookingId}`, {
     token,
     signal,
     cache: "no-store",
@@ -550,6 +607,28 @@ export function getRevenueCsv(
 ): Promise<string> {
   return apiRequest<string>(
     `/api/admin/reports/revenue.csv?from=${from}&to=${to}`,
+    { token, rawText: true },
+  );
+}
+
+export function listAuditLogs(
+  token: string,
+  page = 0,
+  size = 20,
+): Promise<PageData<AuditLog>> {
+  return apiRequest<PageData<AuditLog>>(
+    `/api/admin/audit?page=${page}&size=${size}`,
+    { token },
+  );
+}
+
+export function getRevenueByTourCsv(
+  token: string,
+  from: string,
+  to: string,
+): Promise<string> {
+  return apiRequest<string>(
+    `/api/admin/reports/revenue-by-tour.csv?from=${from}&to=${to}`,
     { token, rawText: true },
   );
 }

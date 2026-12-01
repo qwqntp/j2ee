@@ -29,6 +29,30 @@ public class RevenueReportService {
                 .toList();
     }
 
+    /** Revenue grouped by tour for the inclusive date window. */
+    public List<TourRevenueRow> byTour(LocalDate from, LocalDate to) {
+        requireValid(from, to);
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = to.plusDays(1).atStartOfDay().minusNanos(1);
+        return paymentRepository.successfulByTour(start, end).stream()
+                .map(row -> new TourRevenueRow(((Number) row[0]).longValue(),
+                        (String) row[1], decimal(row[2])))
+                .toList();
+    }
+
+    /** UTF-8 BOM CSV stays the Excel-compatible fallback until an export dependency is approved. */
+    public String byTourCsv(LocalDate from, LocalDate to) {
+        StringBuilder csv = new StringBuilder("\uFEFFtourId,tour,revenue\n");
+        for (TourRevenueRow row : byTour(from, to)) {
+            String name = row.tourName() == null ? "" : row.tourName().replace(",", " ");
+            // Excel treats leading = + - @ as formulas; keep the value inert.
+            if (!name.isEmpty() && "=+-@".indexOf(name.charAt(0)) >= 0) name = "'" + name;
+            csv.append(row.tourId()).append(',').append(name)
+                    .append(',').append(row.revenue().toPlainString()).append('\n');
+        }
+        return csv.toString();
+    }
+
     public String csv(LocalDate from, LocalDate to) {
         StringBuilder csv = new StringBuilder("\uFEFFdate,amount\n");
         for (RevenueRow row : daily(from, to)) {
@@ -52,5 +76,8 @@ public class RevenueReportService {
     }
 
     public record RevenueRow(LocalDate date, BigDecimal amount) {
+    }
+
+    public record TourRevenueRow(Long tourId, String tourName, BigDecimal revenue) {
     }
 }

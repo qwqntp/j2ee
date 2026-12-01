@@ -17,11 +17,16 @@ public record AdminStatsResponse(
         long lowCapacityDepartures,
         long soldOutDepartures,
         List<TourPerformance> topTours,
-        List<CapacityRisk> capacityRisks
+        List<CapacityRisk> capacityRisks,
+        List<DashboardItem> recentBookings,
+        List<DashboardItem> failedPayments
 ) {
     public record TourPerformance(Long tourId, String tourName, long bookingCount, BigDecimal revenue) {}
 
     public record CapacityRisk(Long departureId, Long tourId, String tourName,
                                LocalDateTime startDate, int capacity,
                                int remainingSeats, String status) {}
+
+    public record DashboardItem(Long id, String label, BigDecimal amount,
+                                String status, LocalDateTime createdAt) {}
 }

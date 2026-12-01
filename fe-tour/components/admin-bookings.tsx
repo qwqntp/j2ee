@@ -4,14 +4,19 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
+  createBooking,
   createPayment,
   getBooking,
+  listAdminAccounts,
   listAdminBookings,
   listBookingPayments,
+  listDepartures,
+  type TravelerInput,
 } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin-gate";
-import { changeOperationalBookingStatus } from "@/lib/admin-booking-actions";
-import { AdminEmptyState, AdminListPanel, AdminPageHeading, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
+import { buildAdminBookingInput, changeOperationalBookingStatus } from "@/lib/admin-booking-actions";
+import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
+import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 import { AdminIcon } from "@/components/admin/admin-icons";
 import { adminActionStyles } from "@/components/admin/admin-action-styles";
@@ -26,7 +31,7 @@ import { formatDate, formatDateRange, formatPrice } from "@/lib/format";
 import { useAdminQueryState } from "@/lib/use-admin-query-state";
 import { useAdminPrivateSearch } from "@/lib/use-admin-private-search";
 import { updateAdminQuery } from "@/lib/admin-query-state";
-import type { AdminBookingListItem, AdminListSort, Booking, Payment } from "@/lib/types";
+import type { AdminAccount, AdminBookingListItem, AdminListSort, Booking, Payment, TourDeparture } from "@/lib/types";
 
 const DEFAULT_SIZE = 10;
 const PAGE_SIZES = [10, 20, 50];
@@ -123,6 +128,61 @@ export function AdminBookings() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    departureId: "", guestCount: "1", accountId: "", note: "",
+    travelers: [{ fullName: "", phone: "" }] as TravelerInput[],
+  });
+  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
+  const [departures, setDepartures] = useState<TourDeparture[]>([]);
+  const [createBusy, setCreateBusy] = useState(false);
+
+  async function openCreate() {
+    setCreateForm({ departureId: "", guestCount: "1", accountId: "", note: "",
+      travelers: [{ fullName: "", phone: "" }] });
+    setCreating(true);
+    try {
+      const session = await getSession();
+      if (!session) return;
+      const [accountPage, departurePage] = await Promise.all([
+        listAdminAccounts(session.accessToken, 0, 100),
+        listDepartures(session.accessToken, 0, 100),
+      ]);
+      setAccounts(accountPage.content);
+      setDepartures(departurePage.content);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not load booking options.");
+    }
+  }
+
+  async function submitCreate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreateBusy(true);
+    setError(null);
+    try {
+      const session = await getSession();
+      if (!session || !createForm.accountId) return;
+      const travelers = createForm.travelers.map((traveler) => ({
+        fullName: traveler.fullName.trim(),
+        ...(traveler.phone?.trim() ? { phone: traveler.phone.trim() } : {}),
+      }));
+      if (travelers.length !== Number(createForm.guestCount) || travelers.some((t) => !t.fullName)) {
+        setError("Enter a full name for every guest.");
+        return;
+      }
+      const created = await createBooking(session.accessToken, buildAdminBookingInput(
+        Number(createForm.departureId), Number(createForm.guestCount), Number(createForm.accountId),
+        createForm.note.trim() || undefined, travelers,
+      ));
+      setNotice(`Booking ${created.bookingCode} created.`);
+      setCreating(false);
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not create the booking.");
+    } finally {
+      setCreateBusy(false);
+    }
+  }
 
   const commitFilters = useCallback((nextForm: FilterForm, nextSize?: number, mode: "push" | "replace" = "push") => {
     const filters = toFilters(nextForm);
@@ -358,7 +418,98 @@ export function AdminBookings() {
   return (
     <div>
       <AdminPageHeading title="Bookings & payments"
-        description="Monitor reservations, review payment history, and manage booking status." />
+        description="Monitor reservations, review payment history, and manage booking status."
+        action={<button type="button" onClick={() => void openCreate()} className="btn-primary min-h-0 px-4 py-2 text-xs">New booking</button>} />
+
+      <AdminFormDialog open={creating} title="Create booking for a customer" busy={createBusy}
+        onDismiss={() => { setCreating(false); setError(null); }}>
+        <form onSubmit={submitCreate}>
+          <AdminFormSection title="Booking details">
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="admin-booking-departure" className="label">Departure</label>
+                <select id="admin-booking-departure" required className="field"
+                  value={createForm.departureId}
+                  onChange={(event) => setCreateForm({ ...createForm, departureId: event.target.value })}>
+                  <option value="">Choose a departure</option>
+                  {departures.map((departure) => (
+                    <option key={departure.id} value={departure.id}>
+                      Tour {departure.tourId} · {formatDateRange(departure.startDate, departure.endDate)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="admin-booking-account" className="label">Customer account</label>
+                <select id="admin-booking-account" required className="field"
+                  value={createForm.accountId}
+                  onChange={(event) => setCreateForm({ ...createForm, accountId: event.target.value })}>
+                  <option value="">Choose an account</option>
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>{account.username}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="admin-booking-guests" className="label">Guests</label>
+                <input id="admin-booking-guests" type="number" min={1} required className="field"
+                  value={createForm.guestCount}
+                  onChange={(event) => {
+                    const count = Math.max(1, Number(event.target.value) || 1);
+                    setCreateForm((current) => ({
+                      ...current,
+                      guestCount: String(count),
+                      travelers: Array.from({ length: count },
+                        (_, index) => current.travelers[index] ?? { fullName: "", phone: "" }),
+                    }));
+                  }} />
+              </div>
+              <div>
+                <label htmlFor="admin-booking-note" className="label">Note (optional)</label>
+                <textarea id="admin-booking-note" rows={2} className="field" value={createForm.note}
+                  onChange={(event) => setCreateForm({ ...createForm, note: event.target.value })} />
+              </div>
+            </div>
+          </AdminFormSection>
+          <AdminFormSection title="Travelers"
+            description="One full name per guest; these rows appear in the departure passenger list.">
+            <div className="space-y-3">
+              {createForm.travelers.map((traveler, index) => (
+                <div key={index} className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor={`admin-traveler-name-${index}`} className="label">
+                      Traveler {index + 1} full name
+                    </label>
+                    <input id={`admin-traveler-name-${index}`} required maxLength={255} className="field"
+                      value={traveler.fullName}
+                      onChange={(event) => setCreateForm((current) => ({
+                        ...current,
+                        travelers: current.travelers.map((row, rowIndex) =>
+                          rowIndex === index ? { ...row, fullName: event.target.value } : row),
+                      }))} />
+                  </div>
+                  <div>
+                    <label htmlFor={`admin-traveler-phone-${index}`} className="label">
+                      Phone (optional)
+                    </label>
+                    <input id={`admin-traveler-phone-${index}`} maxLength={20} className="field"
+                      value={traveler.phone ?? ""}
+                      onChange={(event) => setCreateForm((current) => ({
+                        ...current,
+                        travelers: current.travelers.map((row, rowIndex) =>
+                          rowIndex === index ? { ...row, phone: event.target.value } : row),
+                      }))} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </AdminFormSection>
+          <AdminFormActions>
+            <button type="submit" disabled={createBusy} className="btn-primary">Create booking</button>
+            <button type="button" className="btn-secondary" onClick={() => setCreating(false)}>Cancel</button>
+          </AdminFormActions>
+        </form>
+      </AdminFormDialog>
 
       <AdminListPanel busy={loading}>
       <form

@@ -8,6 +8,17 @@ export type BookingListFilters = {
   sort?: AdminListSort;
 };
 
+export const CUSTOMER_BOOKING_TABS = [
+  "All", "Pending", "Paid", "Confirmed", "Completed", "Cancelled",
+] as const;
+
+export type CustomerBookingTab = (typeof CUSTOMER_BOOKING_TABS)[number];
+
+/** Maps a customer status tab to the backend filter value (empty means no filter). */
+export function customerStatusToFilter(tab: CustomerBookingTab): BookingListFilters["status"] {
+  return tab === "All" ? "" : (tab.toUpperCase() as NonNullable<BookingListFilters["status"]>);
+}
+
 const BOOKING_STATUSES = new Set(["PENDING", "PAID", "CONFIRMED", "COMPLETED", "CANCELLED"]);
 const ADMIN_SORTS = new Set<AdminListSort>([
   "createdAt,asc",

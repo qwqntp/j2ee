@@ -13,6 +13,7 @@ import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.BookingSpecifications;
 import com.j2ee.tour.repository.InvoiceRepository;
 import com.j2ee.tour.repository.PromotionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,17 +45,30 @@ public class InvoiceService {
     private final PromotionRepository promotionRepository;
     private final Clock clock;
     private final int maxPageSize;
+    private final AuditLogService auditLogService;
 
+    // shortcut: legacy constructor keeps unit tests simple; Spring injects the audit service.
     public InvoiceService(InvoiceRepository invoiceRepository,
                           BookingRepository bookingRepository,
                           PromotionRepository promotionRepository,
                           Clock clock,
-                          @Value("${app.admin.list.max-page-size:50}") int maxPageSize) {
+                          int maxPageSize) {
+        this(invoiceRepository, bookingRepository, promotionRepository, clock, maxPageSize, null);
+    }
+
+    @Autowired
+    public InvoiceService(InvoiceRepository invoiceRepository,
+                          BookingRepository bookingRepository,
+                          PromotionRepository promotionRepository,
+                          Clock clock,
+                          @Value("${app.admin.list.max-page-size:50}") int maxPageSize,
+                          AuditLogService auditLogService) {
         this.invoiceRepository = invoiceRepository;
         this.bookingRepository = bookingRepository;
         this.promotionRepository = promotionRepository;
         this.clock = clock;
         this.maxPageSize = maxPageSize;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +93,13 @@ public class InvoiceService {
         Page<Invoice> invoices = invoiceRepository
                 .findByBookingAccountAccountId(accountId, effective);
         return PageResponse.from(invoices, InvoiceResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceResponse getByBookingMine(Long accountId, Long bookingId) {
+        return invoiceRepository.findByBookingIdForAccount(bookingId, accountId)
+                .map(InvoiceResponse::from)
+                .orElseThrow(() -> new NoSuchElementException("Invoice not found for booking"));
     }
 
     @Transactional
@@ -144,6 +165,7 @@ public class InvoiceService {
         invoiceRepository.findByBookingBookingId(bookingId).ifPresent(invoice -> {
             invoice.setStatus("VOID");
             invoiceRepository.save(invoice);
+            audit("INVOICE", invoice.getInvoiceId(), "INVOICE_VOID", null, "booking=" + bookingId);
         });
     }
 
@@ -203,6 +225,10 @@ public class InvoiceService {
             throw new NoSuchElementException("One or more promotions were not found");
         }
         return new ArrayList<>(promotions);
+    }
+
+    private void audit(String type, Long id, String action, Long actor, String details) {
+        if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
     }
 
     private Invoice find(Long id) {

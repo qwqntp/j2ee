@@ -1,5 +1,18 @@
-import { cancelBooking, completeBooking, confirmBooking, updateBookingStatus } from "./api";
+import { cancelBooking, completeBooking, confirmBooking, updateBookingStatus, type TravelerInput } from "./api";
 import type { Booking } from "./types";
+
+/** Admin-created bookings always carry an Account ID, never a Customer ID. */
+export function buildAdminBookingInput(
+  departureId: number,
+  guestCount: number,
+  accountId: number,
+  note?: string,
+  travelers?: TravelerInput[],
+) {
+  return travelers
+    ? { departureId, guestCount, accountId, note, travelers }
+    : { departureId, guestCount, accountId, note };
+}
 
 export function changeOperationalBookingStatus(
   token: string, id: number, status: string, role: string | null,

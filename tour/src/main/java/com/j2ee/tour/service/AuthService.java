@@ -186,6 +186,7 @@ public class AuthService {
         Account account = token.getAccount();
         account.setPassword(passwordEncoder.encode(request.newPassword()));
         account.setPasswordSet(true);
+        account.setTokenVersion(nextTokenVersion(account));
         account.setAccountUpdatedAt(LocalDateTime.now(clock));
         accountRepository.save(account);
         refreshTokenService.revokeAllForAccount(account.getAccountId());
@@ -218,6 +219,7 @@ public class AuthService {
         }
 
         account.setPassword(passwordEncoder.encode(request.newPassword()));
+        account.setTokenVersion(nextTokenVersion(account));
         account.setAccountUpdatedAt(LocalDateTime.now(clock));
         accountRepository.save(account);
         refreshTokenService.revokeAllForAccount(accountId);
@@ -241,6 +243,10 @@ public class AuthService {
         return AccountMapper.toResponse(account);
     }
 
+    private static int nextTokenVersion(Account account) {
+        return (account.getTokenVersion() == null ? 0 : account.getTokenVersion()) + 1;
+    }
+
     private boolean isEmailVerified(Account account) {
         return account.getEmailVerified() != null && account.getEmailVerified() == 1;
     }
@@ -254,7 +260,8 @@ public class AuthService {
         String accessToken = jwtService.issue(
                 account.getAccountId(),
                 account.getUsername(),
-                account.getRole().getRoleName());
+                account.getRole().getRoleName(),
+                account.getTokenVersion());
         return new AuthResult(accessToken, refreshToken, AccountMapper.toResponse(account));
     }
 

@@ -16,6 +16,7 @@ public record AdminInvoiceListItem(
         BigDecimal totalAmount,
         String paymentMethod,
         String customerName,
-        String customerEmail
+        String customerEmail,
+        String bookingCode
 ) {
 }

@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, listBookings } from "@/lib/api";
+import {
+  CUSTOMER_BOOKING_TABS,
+  customerStatusToFilter,
+  type CustomerBookingTab,
+} from "@/lib/booking-list";
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
 import { registerUserRequest } from "@/lib/user-state";
 import type { Booking } from "@/lib/types";
@@ -26,6 +31,7 @@ export function AccountBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [statusTab, setStatusTab] = useState<CustomerBookingTab>("All");
   const accountId = session?.account.id ?? null;
 
   useEffect(() => {
@@ -49,7 +55,7 @@ export function AccountBookings() {
           current.accessToken,
           page,
           PAGE_SIZE,
-          {},
+          { status: customerStatusToFilter(statusTab) },
           controller.signal,
         );
         if (!active || controller.signal.aborted) return;
@@ -83,7 +89,7 @@ export function AccountBookings() {
       untrack();
       controller.abort();
     };
-  }, [accountId, page, reloadKey, router]);
+  }, [accountId, page, reloadKey, router, statusTab]);
 
   useEffect(() => {
     if (!loading && session === null) {
@@ -111,13 +117,44 @@ export function AccountBookings() {
     );
   }
 
+  const statusTabs = (
+    <div role="tablist" aria-label="Order status" className="mt-6 flex flex-wrap gap-2">
+      {CUSTOMER_BOOKING_TABS.map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          role="tab"
+          aria-selected={statusTab === tab}
+          onClick={() => {
+            setStatusTab(tab);
+            setPage(0);
+          }}
+          className={`btn-secondary min-h-11 px-4 py-2 ${
+            statusTab === tab ? "border-forest text-forest" : ""
+          }`}
+        >
+          {tab}
+        </button>
+      ))}
+    </div>
+  );
+
   if (totalElements === 0) {
     return (
-      <EmptyState
-        title="No orders yet."
-        description="When you reserve seats on a departure, the booking will appear here with its travelers, status and order total."
-        action={{ href: "/tours", label: "Browse journeys" }}
-      />
+      <div>
+        {statusTabs}
+        <div className="mt-6">
+          <EmptyState
+            title={statusTab === "All" ? "No orders yet." : `No ${statusTab.toLowerCase()} orders.`}
+            description={
+              statusTab === "All"
+                ? "When you reserve seats on a departure, the booking will appear here with its travelers, status and order total."
+                : "No bookings match this status. Choose another tab to see your other orders."
+            }
+            action={{ href: "/tours", label: "Browse journeys" }}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -136,6 +173,8 @@ export function AccountBookings() {
           Find another journey
         </Link>
       </div>
+
+      {statusTabs}
 
       {outOfRange ? (
         <div className="mt-8">

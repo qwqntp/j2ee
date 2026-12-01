@@ -113,6 +113,9 @@ public class SecurityConfig {
                                 "/api/tours/**",
                                 "/actuator/health")
                         .permitAll();
+                    authorize
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/payments/callback/{bookingId:[0-9]+}").permitAll();
                     if (swaggerEnabled) {
                         authorize.requestMatchers(HttpMethod.GET,
                                 "/v3/api-docs/**",
@@ -123,7 +126,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/payments/vnpay/ipn", "/api/payments/vnpay/ipn/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/status/*").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/invoices/me").authenticated()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/invoices/me", "/api/invoices/me/by-booking/*",
+                                "/api/refunds/me").authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/bookings/*/payments/mock", "/api/bookings/*/payments/vnpay",
                                 "/api/bookings/*/payments/vnpay/reconcile",

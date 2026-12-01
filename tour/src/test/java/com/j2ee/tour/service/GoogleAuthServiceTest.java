@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -122,7 +123,7 @@ class GoogleAuthServiceTest {
         when(verifier.verify("id-token")).thenReturn(
                 new GoogleIdTokenVerifierService.GoogleIdentity("staff-sub", "staff@example.com", true));
         when(accountRepository.findByGoogleSub("staff-sub")).thenReturn(Optional.of(staff));
-        when(jwtService.issue(staff.getAccountId(), staff.getUsername(), "ROLE_STAFF")).thenReturn("staff-jwt");
+        when(jwtService.issue(eq(staff.getAccountId()), eq(staff.getUsername()), eq("ROLE_STAFF"), anyInt())).thenReturn("staff-jwt");
         when(refreshTokenService.issue(staff)).thenReturn("staff-refresh");
 
         var result = googleAuthService.signIn("id-token");
@@ -269,7 +270,7 @@ class GoogleAuthServiceTest {
 
     private void stubIssuedSession(Long accountId, String username) {
         when(refreshTokenService.issue(any(Account.class))).thenReturn("refresh-" + accountId);
-        when(jwtService.issue(eq(accountId), eq(username), eq("ROLE_USER")))
+        when(jwtService.issue(eq(accountId), eq(username), eq("ROLE_USER"), anyInt()))
                 .thenReturn("access-" + accountId);
     }
 

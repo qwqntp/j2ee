@@ -28,6 +28,7 @@ public class CurrentAccountService {
                 account.getUsername(),
                 account.getRole().getRoleName(),
                 account.getStatus(),
-                account.getEmailVerified());
+                account.getEmailVerified(),
+                account.getTokenVersion() == null ? 0 : account.getTokenVersion());
     }
 }

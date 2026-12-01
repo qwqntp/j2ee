@@ -12,6 +12,7 @@ import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.repository.RefundRepository;
 import com.j2ee.tour.security.AuthPrincipal;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,17 @@ public class PaymentService {
     private final PaymentSignatureService paymentSignatureService;
     private final InvoiceService invoiceService;
     private final Clock clock;
+    // shortcut: optional setter keeps legacy constructors and their unit tests intact.
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setAuditLogService(AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
+    }
+
+    private void audit(String type, Long id, String action, Long actor, String details) {
+        if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
+    }
 
     public PaymentService(BookingRepository bookingRepository,
                           PaymentRepository paymentRepository,
@@ -77,8 +89,22 @@ public class PaymentService {
                                           AuthPrincipal principal) {
         paymentSignatureService.verify(bookingId, request);
         rejectManagedReference(request.providerTransactionId());
-        Booking booking = findOwnedBookingForUpdate(bookingId, principal);
+        return applyCallback(bookingId, request, findOwnedBookingForUpdate(bookingId, principal));
+    }
 
+    /**
+     * Public PSP callback. The HMAC signature proves the request; a provider has no account
+     * session, so ownership is deliberately not checked here.
+     */
+    @Transactional
+    public PaymentResponse handlePublicCallback(Long bookingId, PaymentCallbackRequest request) {
+        paymentSignatureService.verify(bookingId, request);
+        rejectManagedReference(request.providerTransactionId());
+        return applyCallback(bookingId, request, lockBooking(bookingId));
+    }
+
+    private PaymentResponse applyCallback(Long bookingId, PaymentCallbackRequest request,
+                                          Booking booking) {
         var existing = paymentRepository.findByPaymentProviderTxnId(request.providerTransactionId());
         if (existing.isPresent()) {
             if (!bookingId.equals(existing.get().getBooking().getBookingId())) {
@@ -226,6 +252,7 @@ public class PaymentService {
         payment.setPaymentPaidAt(resolvePaidAt(payment.getPaymentStatus(), payment.getPaymentPaidAt()));
         Payment saved = paymentRepository.save(payment);
         recomputeBookingStatus(booking);
+        audit("PAYMENT", id, "PAYMENT_STATUS", null, request.status());
         return PaymentResponse.from(saved);
     }
 

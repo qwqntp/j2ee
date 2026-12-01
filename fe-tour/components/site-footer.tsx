@@ -47,7 +47,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-3 text-sm text-ivory/70">
             <li>
               <Link href="/payment" className="transition-colors hover:text-white">
-                Checkout preview
+                Checkout
               </Link>
             </li>
             <li>
@@ -86,7 +86,7 @@ export function SiteFooter() {
 
       <div className="border-t border-white/15">
         <div className="shell flex flex-wrap items-center justify-between gap-3 py-6 text-xs text-ivory/70">
-          <p>© 2026 Hành Trình. A demo booking experience.</p>
+          <p>© 2026 Hành Trình. Book with the VNPay sandbox.</p>
           <p>
             Photography by Christophe95, Steffen Schmitz and others via{" "}
             <a href="/images/CREDITS.md" className="underline underline-offset-2 hover:text-white">

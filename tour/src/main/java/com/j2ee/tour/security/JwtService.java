@@ -36,11 +36,16 @@ public class JwtService {
     }
 
     public String issue(Long accountId, String username, String role) {
+        return issue(accountId, username, role, 0);
+    }
+
+    public String issue(Long accountId, String username, String role, Integer tokenVersion) {
         Instant now = clock.instant();
         return Jwts.builder()
                 .subject(accountId.toString())
                 .claim("username", username)
                 .claim("role", role)
+                .claim("tokenVersion", tokenVersion == null ? 0 : tokenVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(key)
@@ -57,10 +62,12 @@ public class JwtService {
                     .getPayload();
             String role = claims.get("role", String.class);
             String username = claims.get("username", String.class);
+            Integer tokenVersion = claims.get("tokenVersion", Integer.class);
             if (role == null || username == null) {
                 throw new IllegalArgumentException("Missing token claims");
             }
-            return new AuthPrincipal(Long.valueOf(claims.getSubject()), username, role);
+            return new AuthPrincipal(Long.valueOf(claims.getSubject()), username, role,
+                    1, 1, tokenVersion == null ? 0 : tokenVersion);
         } catch (JwtException | IllegalArgumentException exception) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
         }

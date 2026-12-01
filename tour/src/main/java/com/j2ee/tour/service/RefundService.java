@@ -7,11 +7,13 @@ import com.j2ee.tour.dto.response.RefundResponse;
 import com.j2ee.tour.model.Refund;
 import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.repository.RefundRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -30,15 +32,31 @@ public class RefundService {
 
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
+    private final AuditLogService auditLogService;
 
+    // shortcut: legacy constructor keeps unit tests simple; Spring injects the audit service.
     public RefundService(PaymentRepository paymentRepository, RefundRepository refundRepository) {
+        this(paymentRepository, refundRepository, null);
+    }
+
+    @Autowired
+    public RefundService(PaymentRepository paymentRepository, RefundRepository refundRepository,
+                         AuditLogService auditLogService) {
         this.paymentRepository = paymentRepository;
         this.refundRepository = refundRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<RefundResponse> list(Pageable pageable) {
         return PageResponse.from(refundRepository.findAll(pageable), RefundResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RefundResponse> listMine(Long accountId, Long bookingId) {
+        return refundRepository.findByAccountAndBooking(accountId, bookingId).stream()
+                .map(RefundResponse::from)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -126,7 +144,9 @@ public class RefundService {
                 refund.setRefundProcessedAt("REJECTED".equals(newStatus) ? LocalDateTime.now() : null);
             }
         }
-        return RefundResponse.from(refundRepository.save(refund));
+        RefundResponse response = RefundResponse.from(refundRepository.save(refund));
+        audit("REFUND", id, "REFUND_MODERATION", null, previousStatus + "->" + newStatus);
+        return response;
     }
 
     @Transactional
@@ -139,6 +159,10 @@ public class RefundService {
         if (targets == null || !targets.contains(to)) {
             throw new IllegalStateException("Invalid refund status transition: " + from + " -> " + to);
         }
+    }
+
+    private void audit(String type, Long id, String action, Long actor, String details) {
+        if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
     }
 
     private Refund find(Long id) {

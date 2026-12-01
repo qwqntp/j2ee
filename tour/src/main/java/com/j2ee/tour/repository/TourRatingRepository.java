@@ -11,6 +11,10 @@ public interface TourRatingRepository extends JpaRepository<TourRating, Long> {
 
     Page<TourRating> findByTourTourIdAndRatingStatus(Long tourId, String status, Pageable pageable);
 
+    Page<TourRating> findByRatingStatus(String status, Pageable pageable);
+
+    Page<TourRating> findByTourTourId(Long tourId, Pageable pageable);
+
     boolean existsByBookingBookingId(Long bookingId);
 
     @Query("select avg(rating.ratingValue) from TourRating rating "

@@ -314,7 +314,10 @@ export function AdminInvoices() {
               {invoices.map((invoice) => (
                 <tr key={invoice.id} className="align-top">
                   <td className="px-4 py-4 font-medium text-charcoal">#{invoice.id}</td>
-                  <td className="px-4 py-4 text-muted">{invoice.bookingId}</td>
+                  <td className="px-4 py-4 text-muted">
+                    {invoice.bookingCode}
+                    <span className="block text-xs">#{invoice.bookingId}</span>
+                  </td>
                   <td className="px-4 py-4 text-muted">{formatDate(invoice.createdAt)}</td>
                   <td className="px-4 py-4 text-charcoal">
                     {invoice.customerName ?? "—"}

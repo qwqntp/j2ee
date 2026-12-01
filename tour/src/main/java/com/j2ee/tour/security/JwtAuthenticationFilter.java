@@ -2,13 +2,14 @@ package com.j2ee.tour.security;
 
 import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.common.ApiResponse;
+import org.springframework.http.HttpStatus;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,15 +23,31 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Component
-@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final List<String> VERIFICATION_EXEMPT_PATHS = List.of(
+            "/api/auth/me", "/api/profile", "/api/auth/logout",
+            "/api/auth/verify-email", "/api/auth/resend-verification");
 
     private final JwtService jwtService;
     private final CurrentAccountService currentAccountService;
     private final AuthCookieService authCookieService;
     private final ObjectMapper objectMapper;
+    private final boolean requireEmailVerification;
+
+    public JwtAuthenticationFilter(JwtService jwtService,
+                                   CurrentAccountService currentAccountService,
+                                   AuthCookieService authCookieService,
+                                   ObjectMapper objectMapper,
+                                   @Value("${app.auth.require-email-verification:true}")
+                                   boolean requireEmailVerification) {
+        this.jwtService = jwtService;
+        this.currentAccountService = currentAccountService;
+        this.authCookieService = authCookieService;
+        this.objectMapper = objectMapper;
+        this.requireEmailVerification = requireEmailVerification;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -45,6 +62,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             AuthPrincipal parsed = jwtService.parse(token);
             AuthPrincipal principal = currentAccountService.load(parsed.id());
+            if (parsed.tokenVersion() != null
+                    && !parsed.tokenVersion().equals(principal.tokenVersion())) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+            }
+            String path = request.getServletPath();
+            if (path == null || path.isEmpty()) path = request.getRequestURI();
+            if (requireEmailVerification
+                    && !"ROLE_ADMIN".equals(principal.role())
+                    && !VERIFICATION_EXEMPT_PATHS.contains(path)
+                    && !Integer.valueOf(1).equals(principal.emailVerified())) {
+                SecurityContextHolder.clearContext();
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                objectMapper.writeValue(response.getWriter(),
+                        ApiResponse.failure("Email not verified"));
+                return;
+            }
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
                             principal,

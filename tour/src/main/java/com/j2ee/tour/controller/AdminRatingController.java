@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,8 +27,11 @@ public class AdminRatingController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<AdminTourRatingResponse>>> list(Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(ratingService.listAll(pageable)));
+    public ResponseEntity<ApiResponse<PageResponse<AdminTourRatingResponse>>> list(
+            Pageable pageable,
+            @RequestParam(required = false) String status,
+            @RequestParam(name = "tourId", required = false) Long tourId) {
+        return ResponseEntity.ok(ApiResponse.success(ratingService.listAll(pageable, status, tourId)));
     }
 
     @PutMapping("/{id}")

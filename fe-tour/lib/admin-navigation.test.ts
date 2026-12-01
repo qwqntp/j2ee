@@ -6,7 +6,7 @@ describe("admin navigation", () => {
     expect(ADMIN_SECTIONS.map(({ href }) => href)).toEqual([
       "/admin", "/admin/bookings", "/admin/payments", "/admin/refunds", "/admin/customers",
       "/admin/accounts", "/admin/promotions", "/admin/invoices", "/admin/catalog", "/admin/tours",
-      "/admin/departures", "/admin/ratings",
+      "/admin/departures", "/admin/ratings", "/admin/audit",
     ]);
   });
 

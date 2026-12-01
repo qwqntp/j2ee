@@ -114,7 +114,20 @@ public class TourRatingService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdminTourRatingResponse> listAll(Pageable pageable) {
-        return PageResponse.from(ratingRepository.findAll(pageable), AdminTourRatingResponse::from);
+        return listAll(pageable, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AdminTourRatingResponse> listAll(Pageable pageable, String status, Long tourId) {
+        String normalized = status == null || status.isBlank() ? null : status.trim();
+        Page<TourRating> page = tourId != null && normalized != null
+                ? ratingRepository.findByTourTourIdAndRatingStatus(tourId, normalized, pageable)
+                : tourId != null
+                    ? ratingRepository.findByTourTourId(tourId, pageable)
+                    : normalized != null
+                        ? ratingRepository.findByRatingStatus(normalized, pageable)
+                        : ratingRepository.findAll(pageable);
+        return PageResponse.from(page, AdminTourRatingResponse::from);
     }
 
     @Transactional

@@ -1,5 +1,6 @@
 package com.j2ee.tour.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.dto.request.TourDepartureRequest;
 import com.j2ee.tour.dto.response.TourDepartureResponse;
@@ -31,6 +32,17 @@ public class TourDepartureService {
     private final PaymentRepository paymentRepository;
     private final RefundService refundService;
     private final InvoiceService invoiceService;
+    // shortcut: optional setter keeps legacy constructors and their unit tests intact.
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setAuditLogService(AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
+    }
+
+    private void audit(String type, Long id, String action, Long actor, String details) {
+        if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
+    }
     private final EmailService emailService;
     private final AfterCommitMailDispatcher mailDispatcher;
     private final GuideOverlapValidator overlapValidator;
@@ -83,6 +95,7 @@ public class TourDepartureService {
         if (!"CANCELLED".equals(previousStatus) && "CANCELLED".equals(saved.getDepartureStatus())) {
             cascadeCancel(saved);
         }
+        audit("DEPARTURE", id, "DEPARTURE_UPDATE", null, request.status());
         return TourDepartureResponse.from(saved);
     }
 

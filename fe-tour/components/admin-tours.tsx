@@ -5,6 +5,7 @@ import {
   ApiError,
   createAdminTour,
   listAdminTours,
+  revalidateAdminCache,
   updateAdminTour,
   uploadImage,
 } from "@/lib/api";
@@ -16,6 +17,15 @@ import { lastAvailablePage } from "@/lib/admin-pagination";
 import { useAdminQueryState } from "@/lib/use-admin-query-state";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 import { AdminIcon } from "@/components/admin/admin-icons";
+import {
+  listAccommodation,
+  listDestination,
+  listGuide,
+  listPromotions,
+  listVehicle,
+} from "@/lib/api";
+import { toTourRelationIds } from "@/lib/tour-related";
+import type { AccommodationRow, DestinationRow, GuideRow, Promotion, VehicleRow } from "@/lib/types";
 import { adminActionStyles } from "@/components/admin/admin-action-styles";
 import type {
   AdminTour,
@@ -73,6 +83,11 @@ export function AdminTours() {
   const [imageError, setImageError] = useState<string | null>(null);
 
   const [selectedTourId, setSelectedTourId] = useState<number | null>(null);
+  const [accommodations, setAccommodations] = useState<AccommodationRow[]>([]);
+  const [guides, setGuides] = useState<GuideRow[]>([]);
+  const [promotions, setPromotions] = useState<Promotion[]>([]);
+  const [destinations, setDestinations] = useState<DestinationRow[]>([]);
+  const [vehicles, setVehicles] = useState<VehicleRow[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -106,6 +121,32 @@ export function AdminTours() {
     };
   }, [page, reloadKey, getSession]);
 
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const session = await getSession();
+        if (!active || !session) return;
+        const [stayList, guideList, promotionList, destinationList, vehicleList] = await Promise.all([
+          listAccommodation(session.accessToken, 0, 100),
+          listGuide(session.accessToken, 0, 100),
+          listPromotions(session.accessToken, 0, 100),
+          listDestination(session.accessToken, 0, 100),
+          listVehicle(session.accessToken, 0, 100),
+        ]);
+        if (!active) return;
+        setAccommodations(stayList.content);
+        setGuides(guideList.content);
+        setPromotions(promotionList.content);
+        setDestinations(destinationList.content);
+        setVehicles(vehicleList.content);
+      } catch {
+        // Selectors stay empty when a related list is unavailable; the tour can still be saved.
+      }
+    })();
+    return () => { active = false; };
+  }, [getSession]);
+
   const selectedTour = tours.find((tour) => tour.id === selectedTourId) ?? null;
 
   function startCreate() {
@@ -137,6 +178,7 @@ export function AdminTours() {
     event.preventDefault();
     if (!tourForm) return;
     setSavingTour(true);
+    let createdTourId: number | null = null;
     setError(null);
     setNotice(null);
     try {
@@ -151,19 +193,21 @@ export function AdminTours() {
           .split("\n")
           .map((url) => url.trim())
           .filter(Boolean),
-        accommodationId: tourForm.accommodationId ?? undefined,
-        tourGuideId: tourForm.tourGuideId ?? undefined,
-        promotionId: tourForm.promotionId ?? undefined,
-        destinationIds: tourForm.destinationIds,
-        vehicleIds: tourForm.vehicleIds,
+        ...toTourRelationIds(tourForm),
       };
       if (editingTourId === null) {
         const created = await createAdminTour(session.accessToken, input);
+        createdTourId = created.id;
         setNotice(`Tour "${created.name}" created.`);
         setSelectedTourId(created.id);
       } else {
         const updated = await updateAdminTour(session.accessToken, editingTourId, input);
         setNotice(`Tour "${updated.name}" saved.`);
+      }
+      try {
+        await revalidateAdminCache(editingTourId ?? createdTourId ?? undefined);
+      } catch {
+        setError("Tour saved, but the public cache could not be refreshed.");
       }
       setTourForm(null);
       setEditingTourId(null);
@@ -328,6 +372,48 @@ export function AdminTours() {
                 <p role="alert" className="mt-1 text-xs text-terracotta">{imageError}</p>
               ) : null}
             </div>
+            </div>
+            </AdminFormSection>
+            <AdminFormSection title="Related records" description="Choose the accommodation, guide, promotion, destinations and vehicles for this tour.">
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="tour-accommodation" className="label">Accommodation</label>
+                <select id="tour-accommodation" className="field" value={tourForm.accommodationId ?? ""}
+                  onChange={(event) => setTourForm({ ...tourForm, accommodationId: event.target.value ? Number(event.target.value) : null })}>
+                  <option value="">None</option>
+                  {accommodations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tour-guide" className="label">Tour guide</label>
+                <select id="tour-guide" className="field" value={tourForm.tourGuideId ?? ""}
+                  onChange={(event) => setTourForm({ ...tourForm, tourGuideId: event.target.value ? Number(event.target.value) : null })}>
+                  <option value="">None</option>
+                  {guides.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tour-promotion" className="label">Promotion</label>
+                <select id="tour-promotion" className="field" value={tourForm.promotionId ?? ""}
+                  onChange={(event) => setTourForm({ ...tourForm, promotionId: event.target.value ? Number(event.target.value) : null })}>
+                  <option value="">None</option>
+                  {promotions.map((item) => <option key={item.id} value={item.id}>{item.code ?? item.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tour-destinations" className="label">Destinations</label>
+                <select id="tour-destinations" multiple className="field" value={tourForm.destinationIds.map(String)}
+                  onChange={(event) => setTourForm({ ...tourForm, destinationIds: Array.from(event.target.selectedOptions, (option) => Number(option.value)) })}>
+                  {destinations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="tour-vehicles" className="label">Vehicles</label>
+                <select id="tour-vehicles" multiple className="field" value={tourForm.vehicleIds.map(String)}
+                  onChange={(event) => setTourForm({ ...tourForm, vehicleIds: Array.from(event.target.selectedOptions, (option) => Number(option.value)) })}>
+                  {vehicles.map((item) => <option key={item.id} value={item.id}>{item.type}</option>)}
+                </select>
+              </div>
             </div>
             </AdminFormSection>
           </div>

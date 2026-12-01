@@ -157,6 +157,31 @@ class BookingServiceTest {
     }
 
     @Test
+    void adminCanCreateBookingForSelectedAccount() {
+        Account selected = new Account();
+        selected.setAccountId(11L);
+        selected.setAccountEmail("customer@example.com");
+        when(accountRepository.findById(11L)).thenReturn(Optional.of(selected));
+        ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
+
+        bookingService.create(new CreateBookingRequest(20L, 1, null, null, null, 11L),
+                principal(2L, "ROLE_ADMIN"));
+
+        verify(bookingRepository).save(captor.capture());
+        assertEquals(11L, captor.getValue().getAccount().getAccountId());
+    }
+
+    @Test
+    void customerCannotCreateBookingForAnotherAccount() {
+        ApiException error = assertThrows(ApiException.class, () ->
+                bookingService.create(new CreateBookingRequest(20L, 1, null, null, null, 11L),
+                        principal(10L, "ROLE_USER")));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verify(accountRepository, never()).findById(11L);
+    }
+
+    @Test
     void staffCanReadAnotherCustomersBooking() {
         assertEquals(30L, bookingService.get(30L, principal(99, "ROLE_STAFF")).id());
     }

@@ -493,3 +493,21 @@ Changed:
    the dead seeded Cloudinary URLs.
 9. Add automated frontend tests; add a VNPay sandbox integration test only if VNPay remains in scope.
 10. Disable or protect Swagger/OpenAPI in production.
+
+## 2026-12-01 feature-gap remediation: checks actually run
+
+- Backend compile: `./mvnw.cmd -q compile` from `tour/` - exit 0.
+- Backend curated unit tests (25 classes, no IntegrationTests/TourApplicationTests):
+  `./mvnw.cmd '-Dtest=CustomerReadsControllerTest,...,SwaggerDisabledPropertiesTest' -DfailIfNoTests=false test` -
+  260 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS. Command and results are recorded in
+  `.superpowers/sdd/2026-12-01-feature-gap-remediation/implementer-report.md`.
+- Frontend: `npm test` - 50 files / 274 tests passed; `npx tsc --noEmit` - exit 0;
+  `npm run lint` - exit 0; `npm run build` - exit 0 on retry. The first build attempt stopped on a
+  Next.js security-advisory reminder before completing; the retry reported the same advisory as a
+  warning and completed. Upgrade recommendation remains open.
+- `git diff --check` - clean; no commits, staging, pushes or destructive operations.
+
+Pending (not run, never claimed passing): PostgreSQL integration suite against a dedicated database,
+V12/V13/V14 live Flyway application and RLS verification, SMTP delivery, VNPay sandbox, browser E2E,
+accessibility and authenticated admin instant-navigation checks. See
+`docs/security/supabase-rls-verification.md` and `docs/admin/task-next-instant-fix-result.md`.

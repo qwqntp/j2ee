@@ -322,7 +322,7 @@ async function TourDetailContent({ params }: Props) {
               See departure dates
             </Link>
             <p className="mt-3 text-center text-xs leading-5 text-muted">
-              No online payment is taken in this demo.
+              Card details are handled by the VNPay sandbox. No real money moves.
             </p>
           </div>
         </aside>

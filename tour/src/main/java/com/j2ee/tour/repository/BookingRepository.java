@@ -1,5 +1,6 @@
 package com.j2ee.tour.repository;
 
+import com.j2ee.tour.dto.response.AdminStatsResponse;
 import com.j2ee.tour.model.Booking;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
             + "group by b.departure.tour.tourId, b.departure.tour.tourName "
             + "order by count(b) desc")
     List<Object[]> findTopToursByBookingCount(Pageable pageable);
+
+    @Query("select new com.j2ee.tour.dto.response.AdminStatsResponse.DashboardItem("
+            + "b.bookingId, b.bookingCode, b.bookingTotalAmount, b.bookingStatus, b.bookingCreatedAt) "
+            + "from Booking b where b.bookingCreatedAt between :from and :to "
+            + "order by b.bookingCreatedAt desc, b.bookingId desc")
+    List<AdminStatsResponse.DashboardItem> findRecentBetween(
+            @Param("from") java.time.LocalDateTime from,
+            @Param("to") java.time.LocalDateTime to,
+            Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select booking from Booking booking where booking.bookingId = :id")

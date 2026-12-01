@@ -9,6 +9,7 @@ import {
   completeBooking,
   confirmBooking,
   getBooking,
+  getMyRefunds,
   reconcileVnpayBooking,
   requestBookingRefund,
   startVnpay,
@@ -25,7 +26,7 @@ import { formatDate, formatDateRange, formatDuration, formatPrice } from "@/lib/
 import { publishFlash } from "@/lib/flash";
 import { registerUserRequest } from "@/lib/user-state";
 import { tourFallbackImage } from "@/lib/tour-images";
-import type { Booking } from "@/lib/types";
+import type { Booking, Refund } from "@/lib/types";
 import { openVnpayCheckout, vnpayCheckoutEnabled, vnpayReconcileError, vnpayReconcileNotice } from "@/lib/vnpay";
 import type { VnpayReconcileNotice } from "@/lib/vnpay";
 import { EmptyState } from "./empty-state";
@@ -44,6 +45,7 @@ export function TripDetail({
   const router = useRouter();
   const session = useSession();
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [refunds, setRefunds] = useState<Refund[]>([]);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +92,7 @@ export function TripDetail({
         const result = await getBooking(current.accessToken, bookingId, controller.signal);
         if (!active || controller.signal.aborted) return;
         setBooking(result);
+        setRefunds(await getMyRefunds(current.accessToken, bookingId, controller.signal));
         setError(null);
         setLoading(false);
       } catch (err) {
@@ -286,6 +289,7 @@ export function TripDetail({
       }
       const updated = await requestBookingRefund(current.accessToken, booking.id);
       setBooking(updated);
+      setRefunds(await getMyRefunds(current.accessToken, bookingId));
       setRefundConfirming(false);
       publishFlash("Refund requested. Your seats have been released.");
     } catch (err) {
@@ -822,6 +826,22 @@ export function TripDetail({
               </a>
             </section>
           )}
+
+          {refunds.length ? (
+            <section className="rounded-[4px] border border-line bg-white p-6">
+              <p className="eyebrow text-forest">Refund status</p>
+              <ul className="mt-3 space-y-3 text-sm">
+                {refunds.map((refund) => (
+                  <li key={refund.id} className="flex justify-between gap-3 border-b border-line pb-2 last:border-0 last:pb-0">
+                    <span className="font-medium">{refund.status}</span>
+                    <span className="text-muted">
+                      {refund.processedAt ? `Processed ${formatDate(refund.processedAt)}` : "Awaiting review"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <Link href={basePath} className="btn-secondary w-full">
             Back to {backLabel.toLowerCase()}
