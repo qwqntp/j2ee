@@ -63,6 +63,9 @@ public class ProfileService {
             }
             account.setAccountEmail(email);
             account.setEmailVerified(0);
+            // Invalidate outstanding access JWTs: the filter rejects tokens whose tokenVersion
+            // claim no longer matches the DB-backed principal (same pattern as AccountService).
+            account.setTokenVersion((account.getTokenVersion() == null ? 0 : account.getTokenVersion()) + 1);
             account.setAccountUpdatedAt(LocalDateTime.now(clock));
             accountRepository.save(account);
             // The email change resets verification, so any existing session must not survive it:

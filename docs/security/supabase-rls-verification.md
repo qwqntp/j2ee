@@ -18,8 +18,9 @@ against the Supabase project. The human partner must apply and verify it.
   or be able to ALTER, all 22 tables. `accounts` and `account_roles` come from the pre-Flyway
   `beforeMigrate.sql` baseline and may be owned by a different role on the shared database; if
   so, `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` aborts V12. Transfer ownership in a separate
-  step before applying V12 - never by editing an applied migration. The implementing agent
-  could not check this live (no Supabase access); the human partner must run A0.
+  step before applying V12 - never by editing an applied migration. A0 was run read-only on 2026-12-02 and passed (all 22 tables owned by `postgres`, `can_alter = t`);
+  see `docs/security/production-verification-2026-12-02.md` → Applied → A0. The checklist text above was
+  corrected in documentation only; no production object or grant was changed by that correction.
 - Do not run `tour/src/main/resources/db/quanlybantour_booking_floor.sql` on this database.
 
 ## A0. Preflight: migration role can ALTER every target table (run BEFORE applying V12)
@@ -29,7 +30,11 @@ SELECT c.relname AS tablename,
        pg_get_userbyid(c.relowner) AS owner_role,
        current_user AS migration_role,
        (pg_get_userbyid(c.relowner) = current_user) AS is_owner,
-       has_table_privilege(c.oid, 'ALTER') AS can_alter,
+       (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS is_superuser,
+       pg_has_role(current_user, c.relowner, 'USAGE') AS is_owner_member,
+       ((pg_get_userbyid(c.relowner) = current_user)
+        OR (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+        OR pg_has_role(current_user, c.relowner, 'USAGE')) AS can_alter,
        c.relrowsecurity AS rls_enabled
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -44,6 +49,8 @@ WHERE n.nspname = 'public'
   )
 ORDER BY c.relname;
 ```
+
+> **Documentation-only correction (2026-12-02):** the former `has_table_privilege(c.oid, 'ALTER')` expression is not valid PostgreSQL (`ERROR: unrecognized privilege type: "ALTER"`). It is replaced above by the owner/superuser/membership form that was executed read-only on production on 2026-12-02T06:26:42Z and returned `can_alter = t` for all 22 tables (`docs/security/production-verification-2026-12-02.md`, Applied → A0). This edit changes checklist text only; no production object, grant or ownership was changed by it.
 
 Expected: 22 rows with `can_alter = true` (a superuser also qualifies). `is_owner = true` is
 the normal Supabase case. If any row has `can_alter = false`, V12 will fail on that table -

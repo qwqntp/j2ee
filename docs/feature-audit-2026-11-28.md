@@ -1,5 +1,7 @@
 # Đánh giá chức năng — Website bán tour du lịch (bản cập nhật 28/11/2026)
 
+> **Superseded by `docs/feature-audit-2026-12-02.md`** — bản đánh giá 28/11 này được giữ lại làm tài liệu lịch sử; không còn là trạng thái hiện hành.
+
 > **Ngày rà soát:** 2026-11-28 (Asia/Ho_Chi_Minh)  
 > **Phạm vi:** `tour/` (Spring Boot backend), `fe-tour/` (Next.js frontend), migration, test, CI và docs.  
 > **Mốc so sánh:** bản đánh giá 04/11/2026 và 14/11/2026 trong `docs/feature-audit.md` (file đó giữ lại làm bản cũ).  
