@@ -68,7 +68,7 @@ safe default or disables the related integration when blank.
 | Variable | Purpose | Required? | Example placeholder |
 |---|---|---|---|
 | `JWT_SECRET` | HMAC key for access tokens; **must be at least 32 bytes** or startup fails | **Yes** | `change-me-to-a-random-32-byte-secret` |
-| `APP_COOKIE_SECURE` | Mark the refresh cookie `Secure` (HTTPS) | No (default `false`) | `false` |
+| `APP_COOKIE_SECURE` | Mark the refresh cookie `Secure` (HTTPS). Set to `true` in HTTPS deployments so the cookie is never sent over plain HTTP; keep `false` for local dev. | No (default `false`) | `false` |
 | `APP_CORS_ALLOWED_ORIGINS` | Comma-separated exact frontend origins | No (default `http://localhost:3000`) | `http://localhost:3000` |
 | `GOOGLE_CLIENT_ID` | Google ID-token audience; blank disables Google sign-in | No (blank) | `change-me.apps.googleusercontent.com` |
 | `APP_FRONTEND_URL` | Frontend origin used in email links | No (default `http://localhost:3000`) | `http://localhost:3000` |
@@ -197,6 +197,8 @@ java -jar target/tour-0.0.1-SNAPSHOT.jar
 ```
 
 ## API docs
+
+Swagger UI and `/v3/api-docs` are **enabled by default** for development and documentation. Production deployments should set `APP_SWAGGER_ENABLED=false` (together with `APP_COOKIE_SECURE=true`) in `.env` / the environment and restart the app.
 
 - Swagger UI: <http://localhost:8080/swagger-ui/index.html>
 - OpenAPI JSON: <http://localhost:8080/v3/api-docs>

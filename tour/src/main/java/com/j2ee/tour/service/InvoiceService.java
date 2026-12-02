@@ -13,6 +13,7 @@ import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.BookingSpecifications;
 import com.j2ee.tour.repository.InvoiceRepository;
 import com.j2ee.tour.repository.PromotionRepository;
+import com.j2ee.tour.security.AuthPrincipal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -143,6 +145,25 @@ public class InvoiceService {
     public InvoiceResponse getByBooking(Long bookingId) {
         return InvoiceResponse.from(invoiceRepository.findByBookingBookingId(bookingId)
                 .orElseThrow(() -> new NoSuchElementException("Invoice not found for booking")));
+    }
+
+    /**
+     * Owner-scoped variant used by the customer route. Admin and staff keep the
+     * existing broad lookup; a normal user only ever sees an invoice whose
+     * booking belongs to them, otherwise the lookup is indistinguishable from
+     * "not found".
+     */
+    @Transactional(readOnly = true)
+    public InvoiceResponse getByBooking(Long bookingId, AuthPrincipal principal) {
+        Optional<Invoice> invoice = isPrivileged(principal)
+                ? invoiceRepository.findByBookingBookingId(bookingId)
+                : invoiceRepository.findOwnedByBooking(bookingId, principal.id());
+        return InvoiceResponse.from(invoice
+                .orElseThrow(() -> new NoSuchElementException("Invoice not found for booking")));
+    }
+
+    private boolean isPrivileged(AuthPrincipal principal) {
+        return "ROLE_ADMIN".equals(principal.role()) || "ROLE_STAFF".equals(principal.role());
     }
 
     @Transactional

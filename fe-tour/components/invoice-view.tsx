@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ApiError, getBooking, getInvoiceByBooking, listMyInvoices } from "@/lib/api";
+import { ApiError, getBooking, getInvoiceByBooking } from "@/lib/api";
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
+import { INVOICE_PAYMENT_NOTICE } from "@/lib/checkout-copy";
+import { invoiceNotice, invoiceUiState } from "@/lib/invoice-lookup";
 import { registerUserRequest } from "@/lib/user-state";
 import { formatDate, formatDateRange, formatPrice } from "@/lib/format";
 import type { Booking, Invoice } from "@/lib/types";
@@ -57,17 +59,16 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
       }
 
       try {
+        // The same owner-scoped endpoint serves both modes; customers can no
+        // longer miss an invoice that falls outside a 100-record page.
         const [bookingResult, invoiceResult] = await Promise.all([
           getBooking(current.accessToken, bookingId, controller.signal),
-          isAdmin
-            ? getInvoiceByBooking(current.accessToken, bookingId, controller.signal)
-            : listMyInvoices(current.accessToken, 0, 100, controller.signal).then(
-                (page) => page.content.find((item) => item.bookingId === bookingId) ?? null,
-              ),
+          getInvoiceByBooking(current.accessToken, bookingId, controller.signal),
         ]);
         if (!active || controller.signal.aborted) return;
         setBooking(bookingResult);
         setInvoice(invoiceResult);
+        setMissing(false);
         setLoading(false);
       } catch (err) {
         if (!active || controller.signal.aborted) return;
@@ -103,13 +104,15 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
     );
   }
 
-  if (missing || error) {
+  const notice = invoiceNotice(invoiceUiState(invoice, { missing, error }), error);
+  if (notice) {
     if (isAdmin) {
       return (
         <>
           <AdminPageHeading title="Invoice details" />
           <div className="admin-notice mt-5" role="alert">
-            <p>{error ?? "We could not find an invoice for this booking."}</p>
+            <p className="font-semibold">{notice.title}</p>
+            <p>{notice.description}</p>
             <Link href={backHrefValue} className="btn-secondary mt-3">{backLabel}</Link>
           </div>
         </>
@@ -118,12 +121,8 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
     return (
       <div className="shell py-16">
         <EmptyState
-          title={missing ? "Invoice not found" : "Could not load the invoice"}
-          description={
-            missing
-              ? "We could not find an invoice for this booking yet. Invoices are created once payment is received."
-              : (error ?? "Please try again.")
-          }
+          title={notice.title}
+          description={notice.description}
           action={{ label: backLabel, href: backHrefValue }}
         />
       </div>
@@ -254,9 +253,7 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
                 <p className="mt-1">hello@hanhtrinh.example · +84 28 0000 0000</p>
               </div>
             </div>
-            <p className="mt-4">
-              This is a demo invoice for a demo booking experience. No real payment was processed.
-            </p>
+            <p className="mt-4">{INVOICE_PAYMENT_NOTICE}</p>
           </footer>
         </div>
       </div>

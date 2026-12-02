@@ -1,15 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  apiRequest, cancelBooking, createAdminAccount, deleteAdminAccount, forgotPassword, getBooking,
-  getInvoiceByBooking, getVnpayStatus, googleSignIn, listAdminBookings, listInvoices,
-  getRevenueCsv, reconcileVnpayBooking, requestBookingRefund, resetPassword, startVnpay,
-  updateAdminRefund, uploadImage, verifyVnpayReturn,
+  apiRequest, cancelBooking, createAdminAccount, createBooking, createPayment, deleteAdminAccount,
+  deleteDeparture, forgotPassword, getBooking, getInvoiceByBooking, getVnpayStatus, googleSignIn,
+  listAdminBookings, listInvoices, getRevenueCsv, reconcileVnpayBooking, requestBookingRefund,
+  resetPassword, startVnpay, updateAdminRefund, updateProfile, uploadImage, verifyVnpayReturn,
 } from "./api";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
+
+function callFor(calls: unknown[][], fragment: string): [string, RequestInit] {
+  const found = calls.find(([url]) => typeof url === "string" && url.includes(fragment));
+  expect(found).toBeDefined();
+  return found as unknown as [string, RequestInit];
+}
 
 describe("apiRequest", () => {
   it("reads fresh booking status and aborts the fetch when polling stops", async () => {
@@ -166,6 +173,7 @@ describe("cancelBooking", () => {
     const result = await cancelBooking("access-token", 7);
 
     expect(result.status).toBe("CANCELLED");
+    // Customer booking mutations are deliberately outside the revalidation scope.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/bookings/7/cancel")).toBe(true);
@@ -310,9 +318,8 @@ describe("VNPay API", () => {
 
     await expect(verifyVnpayReturn("synthetic-session", query)).resolves.toEqual(data);
     await expect(getVnpayStatus("synthetic-session", reference)).resolves.toEqual(data);
-    const [[verifyUrl, verifyInit], [lookupUrl, lookupInit]] = fetchMock.mock.calls as [
-      [string, RequestInit], [string, RequestInit]
-    ];
+    const [verifyUrl, verifyInit] = callFor(fetchMock.mock.calls, "/api/payments/vnpay/return");
+    const [lookupUrl, lookupInit] = callFor(fetchMock.mock.calls, "/api/payments/vnpay/status/");
     expect(verifyUrl).toMatch(/\/api\/payments\/vnpay\/return$/);
     expect(verifyInit.method).toBe("POST");
     expect(verifyInit.headers).toMatchObject({ Authorization: "Bearer synthetic-session" });
@@ -407,5 +414,59 @@ describe("admin list API", () => {
     const detailAborted = expect(detailRequest).rejects.toHaveProperty("name", "AbortError");
     detailController.abort();
     await detailAborted;
+  });
+});
+
+describe("central cache revalidation — scoped mutations only", () => {
+  it("awaits invalidation before resolving a scoped admin mutation", async () => {
+    let resolveRevalidation: (() => void) | undefined;
+    const fetchMock = vi.fn((url: string) => {
+      if (url === "/api/revalidate") {
+        return new Promise<Response>((resolve) => {
+          resolveRevalidation = () => resolve(new Response(null, { status: 200 }));
+        });
+      }
+      return Promise.resolve(Response.json({ success: true, data: null }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = deleteDeparture("admin-token", 7);
+    await vi.waitFor(() => expect(resolveRevalidation).toBeDefined());
+    resolveRevalidation?.();
+    await expect(pending).resolves.toBeNull();
+
+    const [, revalidateInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(revalidateInit.headers).toMatchObject({ Authorization: "Bearer admin-token" });
+  });
+
+  it("never revalidates for reads, customer mutations or unrelated admin mutations", async () => {
+    const fetchMock = vi.fn(() => Response.json({ success: true, data: { id: 1 } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiRequest("/api/tours/1");
+    await forgotPassword("someone@example.com");
+    await cancelBooking("admin-token", 7);
+    await createBooking("admin-token", { departureId: 1, guestCount: 1 });
+    await updateProfile("admin-token", { name: "Alice" });
+    await createPayment("admin-token", { bookingId: 7, paymentMethod: "CASH" });
+    await updateAdminRefund("admin-token", 3, { status: "DONE" });
+    await createAdminAccount("admin-token", {
+      username: "u", password: "p", email: null, emailVerified: 0, status: 1, roleId: 2,
+    });
+    await deleteAdminAccount("admin-token", 42);
+
+    const urls = (fetchMock.mock.calls as unknown as [string][]).map(([url]) => url);
+    expect(urls).not.toContain("/api/revalidate");
+  });
+
+  it("keeps a successful scoped mutation successful when revalidation fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchMock = vi.fn((url: string) => url === "/api/revalidate"
+      ? Promise.reject(new Error("offline"))
+      : Promise.resolve(Response.json({ success: true, data: null })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(deleteDeparture("admin-token", 7)).resolves.toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

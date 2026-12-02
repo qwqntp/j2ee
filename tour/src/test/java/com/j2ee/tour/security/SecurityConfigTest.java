@@ -51,7 +51,9 @@ import java.util.NoSuchElementException;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -366,7 +368,7 @@ class SecurityConfigTest {
                 new BigDecimal("100.00"), "CARD", "Alice", "0901234567",
                 "alice@example.com", List.of(11L));
         when(invoiceService.get(5L)).thenReturn(response);
-        when(invoiceService.getByBooking(7L)).thenReturn(response);
+        when(invoiceService.getByBooking(eq(7L), any(AuthPrincipal.class))).thenReturn(response);
 
         mockMvc.perform(get("/api/invoices/5")
                         .header("Authorization", "Bearer admin-token"))
@@ -418,6 +420,43 @@ class SecurityConfigTest {
                         .header("Authorization", "Bearer user-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").isEmpty());
+    }
+
+    @Test
+    void userCanReadOwnInvoiceByBooking() throws Exception {
+        when(jwtService.parse("user-token"))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        InvoiceResponse response = new InvoiceResponse(5L, 7L, LocalDateTime.now(),
+                "PAID", BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                new BigDecimal("100.00"), "CARD", "Alice", "0901234567",
+                "alice@example.com", List.of());
+        when(invoiceService.getByBooking(eq(7L), any(AuthPrincipal.class))).thenReturn(response);
+
+        mockMvc.perform(get("/api/invoices/by-booking/7")
+                        .header("Authorization", "Bearer user-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(5));
+
+        verify(invoiceService).getByBooking(eq(7L), argThat(principal ->
+                principal != null && principal.id() == 1L && "ROLE_USER".equals(principal.role())));
+    }
+
+    @Test
+    void userCannotReadAnotherAccountsInvoiceByBooking() throws Exception {
+        when(jwtService.parse("user-token"))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(invoiceService.getByBooking(eq(9L), any(AuthPrincipal.class)))
+                .thenThrow(new NoSuchElementException("Invoice not found for booking"));
+
+        mockMvc.perform(get("/api/invoices/by-booking/9")
+                        .header("Authorization", "Bearer user-token"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anonymousCannotReadInvoiceByBooking() throws Exception {
+        mockMvc.perform(get("/api/invoices/by-booking/7"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

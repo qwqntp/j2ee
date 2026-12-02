@@ -16,6 +16,15 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     Optional<Invoice> findByBookingBookingId(Long bookingId);
 
     /**
+     * Owner-scoped invoice lookup for customers. The owner predicate lives in
+     * the query so a foreign invoice cannot be returned at all.
+     */
+    @Query("select i from Invoice i where i.booking.bookingId = :bookingId "
+            + "and i.booking.account.accountId = :accountId")
+    Optional<Invoice> findOwnedByBooking(@Param("bookingId") Long bookingId,
+                                         @Param("accountId") Long accountId);
+
+    /**
      * Admin list projection. Promotions and other detail-only fields stay out
      * of this query; the pattern is always bound, never concatenated.
      */

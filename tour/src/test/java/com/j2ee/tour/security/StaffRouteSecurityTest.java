@@ -43,7 +43,8 @@ class StaffRouteSecurityTest {
                 shared("GET", "/api/payments"), shared("GET", "/api/payments/1"),
                 shared("GET", "/api/bookings/1/payments"), shared("POST", "/api/payments"),
                 shared("GET", "/api/invoices"), shared("GET", "/api/invoices/1"),
-                shared("GET", "/api/invoices/by-booking/1"),
+                // Owner-scoped: staff and customers both reach the service layer.
+                new Route("GET", "/api/invoices/by-booking/1", true, true),
                 new Route("GET", "/api/bookings", true, true),
                 new Route("GET", "/api/bookings/1", true, true),
                 new Route("GET", "/api/bookings/code/BK-1", true, true),

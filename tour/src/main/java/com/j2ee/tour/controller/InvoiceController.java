@@ -54,8 +54,10 @@ public class InvoiceController {
     }
 
     @GetMapping("/by-booking/{bookingId}")
-    public ResponseEntity<ApiResponse<InvoiceResponse>> getByBooking(@PathVariable Long bookingId) {
-        return ResponseEntity.ok(ApiResponse.success(invoiceService.getByBooking(bookingId)));
+    public ResponseEntity<ApiResponse<InvoiceResponse>> getByBooking(
+            @PathVariable Long bookingId,
+            @AuthenticationPrincipal AuthPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(invoiceService.getByBooking(bookingId, principal)));
     }
 
     @PostMapping

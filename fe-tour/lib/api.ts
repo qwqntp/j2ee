@@ -44,6 +44,9 @@ import type {
 import { buildBookingListQuery, type BookingListFilters } from "./booking-list";
 import { buildInvoiceListQuery, type InvoiceListFilters } from "./admin-invoices";
 import { buildTourApiQuery, type TourFilters } from "./tour-filters";
+import { API_BASE_URL } from "./api-base";
+import { revalidateAfterMutation } from "./revalidate-tour-cache";
+import { shouldRevalidateAfterMutation } from "./revalidation-scope";
 
 type Envelope<T> = {
   success: boolean;
@@ -62,12 +65,6 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
-
-const BASE_URL = (
-  process.env.API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:8080"
-).replace(/\/$/, "");
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -88,7 +85,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${BASE_URL}${path}`, {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
       method: options.method ?? "GET",
       headers: {
         Accept: options.rawText ? "application/json, text/csv" : "application/json",
@@ -124,6 +121,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
     if (envelope.data === null && !options.allowEmpty) {
       throw new ApiError(response.status, envelope.message || "Unexpected API response");
+    }
+
+    // Central but explicitly scoped: only tour/departure, image, catalogue and
+    // rating-moderation mutations invalidate the cached public pages. Customer
+    // checkout/payment/profile calls and unrelated admin CRUD must not pay for
+    // an admin-only round trip or log spurious 403 warnings.
+    if (options.token && options.method && options.method !== "GET"
+        && shouldRevalidateAfterMutation(options.method, path)) {
+      await revalidateAfterMutation(options.token);
     }
 
     return envelope.data as T;

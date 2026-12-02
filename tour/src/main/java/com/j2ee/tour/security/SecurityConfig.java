@@ -81,6 +81,10 @@ public class SecurityConfig {
                                 "/api/payments/vnpay/ipn", "/api/payments/vnpay/ipn/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/status/*").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/invoices/me").authenticated()
+                        // Owner-scoped by-booking invoice read: any authenticated account may
+                        // reach the service; non-admin/non-staff callers are restricted there.
+                        .requestMatchers(HttpMethod.GET, "/api/invoices/by-booking/{id:[0-9]+}")
+                        .authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/bookings/*/payments/mock", "/api/bookings/*/payments/vnpay",
                                 "/api/bookings/*/payments/vnpay/reconcile",
@@ -95,8 +99,7 @@ public class SecurityConfig {
                                 "/api/customers/{id:[0-9]+}",
                                 "/api/payments", "/api/payments/{id:[0-9]+}",
                                 "/api/bookings/{id:[0-9]+}/payments",
-                                "/api/invoices", "/api/invoices/{id:[0-9]+}",
-                                "/api/invoices/by-booking/{id:[0-9]+}")
+                                "/api/invoices", "/api/invoices/{id:[0-9]+}")
                         .hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/admin/payments/{id:[0-9]+}/reconcile", "/api/payments")
