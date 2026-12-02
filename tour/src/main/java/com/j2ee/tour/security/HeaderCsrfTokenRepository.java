@@ -28,10 +28,16 @@ public class HeaderCsrfTokenRepository implements CsrfTokenRepository {
 
     private final boolean secure;
     private final String sameSite;
+    private final Duration ttl;
 
     public HeaderCsrfTokenRepository(boolean secure, String sameSite) {
+        this(secure, sameSite, Duration.ofDays(7));
+    }
+
+    public HeaderCsrfTokenRepository(boolean secure, String sameSite, Duration ttl) {
         this.secure = secure;
         this.sameSite = sameSite;
+        this.ttl = ttl;
     }
 
     @Override
@@ -46,10 +52,8 @@ public class HeaderCsrfTokenRepository implements CsrfTokenRepository {
                 .httpOnly(false)
                 .secure(secure)
                 .sameSite(sameSite)
-                .path(COOKIE_PATH);
-        if (token == null) {
-            cookie.maxAge(Duration.ZERO);
-        }
+                .path(COOKIE_PATH)
+                .maxAge(token == null ? Duration.ZERO : ttl);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.build().toString());
     }
 

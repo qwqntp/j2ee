@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -24,6 +23,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class AsyncConfigTest {
 
@@ -83,7 +83,9 @@ class AsyncConfigTest {
         doAnswer(invocation -> {
             sendingThread.set(Thread.currentThread().getName());
             return null;
-        }).when(sender).send(any(SimpleMailMessage.class));
+        }).when(sender).send(any(jakarta.mail.internet.MimeMessage.class));
+        when(sender.createMimeMessage()).thenAnswer(invocation ->
+                new org.springframework.mail.javamail.JavaMailSenderImpl().createMimeMessage());
 
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.register(AsyncConfig.class, TestAsyncConfig.class);
@@ -99,7 +101,7 @@ class AsyncConfigTest {
             context.getBean(EmailService.class)
                     .sendEmailVerification("user@example.com", "verify-token");
 
-            verify(sender, timeout(5_000)).send(any(SimpleMailMessage.class));
+            verify(sender, timeout(5_000)).send(any(jakarta.mail.internet.MimeMessage.class));
             assertThat(sendingThread.get())
                     .startsWith("tour-mail-")
                     .isNotEqualTo(callerThread);

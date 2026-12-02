@@ -1,17 +1,18 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
 import { AdminPageAccess } from "@/components/admin-page-access";
 import { getDrawerFocusIndex } from "@/lib/admin-drawer";
 import { getAdminLocation } from "@/lib/admin-navigation";
-import { signOut } from "@/lib/auth";
+import { signOutAdmin } from "@/lib/admin-sign-out";
 import { AdminSidebar } from "./admin-sidebar";
 import { AdminTopbar } from "./admin-topbar";
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const location = getAdminLocation(pathname);
   const { account } = useAdminAccess();
   const content = useRef<HTMLElement>(null);
@@ -47,9 +48,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     setSigningOut(true);
     drawer.current?.close();
     try {
-      await signOut();
-    } catch {
-      // signOut clears the local session even if the backend call fails.
+      await signOutAdmin((path) => router.replace(path));
     } finally {
       setSigningOut(false);
     }

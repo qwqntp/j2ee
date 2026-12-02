@@ -46,11 +46,11 @@ export default function AdminAuditPage() {
       <AdminPageHeading title="Audit log" description="Read-only record of sensitive administrative changes." />
       {error ? <p role="alert" className="admin-notice mt-5 text-sm text-terracotta">{error}</p> : null}
       <AdminListPanel busy={loading}>
-        {!loading && entries.length === 0 ? (
-          <AdminEmptyState title="No audit entries" description="Sensitive changes appear here as they happen." />
+        {!loading && !error && entries.length === 0 ? (
+          <AdminEmptyState icon="history" title="No audit entries yet" description="Sensitive administrative changes will appear here." />
         ) : (
           <AdminTableRegion label="Audit log">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="border-b border-line text-muted">
                 <tr>
                   <th scope="col" className="font-semibold">When</th>
@@ -62,12 +62,12 @@ export default function AdminAuditPage() {
               </thead>
               <tbody className="divide-y divide-line">
                 {entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="px-3 py-3 text-muted">{formatDate(entry.createdAt)}</td>
-                    <td className="px-3 py-3">{entry.entityType} #{entry.entityId ?? "—"}</td>
-                    <td className="px-3 py-3"><AdminStatusBadge>{entry.action}</AdminStatusBadge></td>
-                    <td className="px-3 py-3 text-muted">{entry.actorAccountId ?? "unknown"}</td>
-                    <td className="max-w-md px-3 py-3 text-muted">{entry.details ?? "—"}</td>
+                  <tr key={entry.id} className="align-top">
+                    <td className="whitespace-nowrap px-3 py-4 text-muted">{formatDate(entry.createdAt)}</td>
+                    <td className="px-3 py-4 font-medium">{entry.entityType} #{entry.entityId ?? "—"}</td>
+                    <td className="px-3 py-4"><AdminStatusBadge>{entry.action}</AdminStatusBadge></td>
+                    <td className="px-3 py-4 text-muted">{entry.actorAccountId ?? "unknown"}</td>
+                    <td className="max-w-md break-words px-3 py-4 leading-6 text-muted">{entry.details ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

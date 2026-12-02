@@ -19,6 +19,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -28,6 +29,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -68,8 +70,9 @@ public class SecurityConfig {
     @Bean
     public HeaderCsrfTokenRepository csrfTokenRepository(
             @Value("${app.auth.cookie-secure:false}") boolean secure,
-            @Value("${app.auth.cookie-same-site:Lax}") String sameSite) {
-        return new HeaderCsrfTokenRepository(secure, sameSite);
+            @Value("${app.auth.cookie-same-site:Lax}") String sameSite,
+            @Value("${app.auth.refresh-token-ttl:P7D}") Duration ttl) {
+        return new HeaderCsrfTokenRepository(secure, sameSite, ttl);
     }
 
     @Bean
@@ -82,6 +85,10 @@ public class SecurityConfig {
                         // The token is a plain UUID, not the XOR-encoded value the default
                         // handler expects. Read X-XSRF-TOKEN verbatim instead.
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        // JWT authentication is reconstructed on every stateless request.
+                        // AuthController rotates CSRF on login/refresh/password change; the
+                        // default session strategy would otherwise delete it on every request.
+                        .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
                         .requireCsrfProtectionMatcher(cookieCsrfMatcher()))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session ->

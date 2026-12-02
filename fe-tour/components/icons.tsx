@@ -27,6 +27,14 @@ export function IconArrowRight({ className }: IconProps) {
   );
 }
 
+export function IconStorefront({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-6h6v6" />
+    </Icon>
+  );
+}
+
 export function IconSearch({ className }: IconProps) {
   return (
     <Icon className={className}>

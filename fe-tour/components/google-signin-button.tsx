@@ -119,7 +119,7 @@ export function GoogleSignInButton({ next }: Props) {
       text: "continue_with",
       shape: "rectangular",
       logo_alignment: "left",
-      width: 320,
+      width: Math.min(320, host.clientWidth),
     });
     initializedRef.current = true;
   }, [onCredential]);
@@ -142,7 +142,7 @@ export function GoogleSignInButton({ next }: Props) {
         onError={() => setScriptFailed(true)}
       />
 
-      <div ref={hostRef} className="flex min-h-[44px] justify-center" />
+      <div ref={hostRef} className="flex min-h-[44px] max-w-full justify-center overflow-hidden" />
 
       {scriptFailed ? (
         <p role="alert" className="mt-3 text-center text-sm text-terracotta">
@@ -168,7 +168,7 @@ export function GoogleSignInButton({ next }: Props) {
       {!scriptFailed ? (
         <div className="mt-6 flex items-center gap-3" aria-hidden="true">
           <span className="h-px flex-1 bg-line" />
-          <span className="text-[11px] uppercase tracking-[0.14em] text-muted">or</span>
+          <span className="text-xs text-muted">or continue with username</span>
           <span className="h-px flex-1 bg-line" />
         </div>
       ) : null}

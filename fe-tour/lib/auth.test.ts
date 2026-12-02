@@ -129,6 +129,38 @@ describe("auth session", () => {
     expect(auth.getStoredSession()?.csrfToken).toBe(session.csrfToken);
   });
 
+  it("does not overwrite a newer CSRF token when another tab rotates during /me", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    let resolveMe: (value: Account) => void = () => {};
+    api.getMe.mockReturnValue(new Promise<Account>((resolve) => { resolveMe = resolve; }));
+    const auth = await import("./auth");
+
+    const pending = auth.ensureSession();
+    data.set("tour_csrf_token", "rotated-in-other-tab");
+    resolveMe(account);
+    await pending;
+
+    expect(data.get("tour_csrf_token")).toBe("rotated-in-other-tab");
+  });
+
+  it("does not restore a session cleared by another tab during /me", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    let resolveMe: (value: Account) => void = () => {};
+    api.getMe.mockReturnValue(new Promise<Account>((resolve) => { resolveMe = resolve; }));
+    const auth = await import("./auth");
+
+    const pending = auth.ensureSession();
+    data.delete("tour_account");
+    data.delete("tour_csrf_token");
+    resolveMe(account);
+
+    expect(await pending).toBeNull();
+    expect(data.has("tour_account")).toBe(false);
+    expect(data.has("tour_csrf_token")).toBe(false);
+  });
+
   it("still refreshes once on a 401 from /api/auth/me and stores the rotated CSRF token", async () => {
     const data = installBrowser();
     seedSession(data, { ...session, csrfToken: "old-csrf" });

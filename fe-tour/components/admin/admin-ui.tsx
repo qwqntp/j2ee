@@ -74,11 +74,11 @@ export function AdminStatusBadge({ children, tone = "neutral" }: {
   return <span className={`admin-status admin-status-${tone}`}>{children}</span>;
 }
 
-export function AdminEmptyState({ title, description }: { title: string; description?: string }) {
+export function AdminEmptyState({ title, description, icon = "search" }: { title: string; description?: string; icon?: "search" | "history" }) {
   return (
     <div className="px-5 py-10 text-center" role="status">
       <span className="mx-auto mb-3 grid size-10 place-items-center rounded-lg bg-ivory text-forest">
-        <AdminIcon name="search" />
+        <AdminIcon name={icon} />
       </span>
       <p className="font-semibold">{title}</p>
       {description && <p className="mt-1 text-sm text-muted">{description}</p>}

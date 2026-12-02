@@ -59,10 +59,10 @@ export function AuthForm({ mode }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="rounded-[4px] border border-line bg-white p-6 sm:p-8">
+    <div className="mx-auto max-w-[28rem]">
+      <div className="rounded-[4px] border border-line bg-white px-6 py-8 shadow-panel sm:px-10 sm:py-10">
         <p className="eyebrow text-terracotta">{isRegister ? "Create account" : "Welcome back"}</p>
-        <h1 className="mt-3 font-display text-3xl tracking-tight">
+        <h1 className="mt-3 font-display text-3xl leading-tight tracking-tight sm:text-4xl">
           {isRegister ? "Join the journey." : "Sign in to continue."}
         </h1>
         <p className="mt-2 text-sm leading-6 text-muted">
@@ -85,7 +85,7 @@ export function AuthForm({ mode }: Props) {
               required
               minLength={3}
               maxLength={50}
-              className="field"
+              className="field min-h-12 focus:ring-2 focus:ring-forest/30"
               placeholder="your-handle"
             />
           </div>
@@ -102,7 +102,7 @@ export function AuthForm({ mode }: Props) {
                 autoComplete="email"
                 required
                 maxLength={255}
-                className="field"
+                className="field min-h-12 focus:ring-2 focus:ring-forest/30"
                 placeholder="you@example.com"
               />
             </div>
@@ -120,13 +120,13 @@ export function AuthForm({ mode }: Props) {
               required
               minLength={isRegister ? 8 : undefined}
               maxLength={100}
-              className="field"
-              placeholder="At least 8 characters"
+              className="field min-h-12 focus:ring-2 focus:ring-forest/30"
+              placeholder={isRegister ? "At least 8 characters" : "Your password"}
             />
             </div>
 
           {!isRegister ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line/70 pt-4">
               <Link href="/verify-email" className="text-sm font-medium text-forest hover:underline">
                 Resend verification email
               </Link>
@@ -147,7 +147,7 @@ export function AuthForm({ mode }: Props) {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-muted">
+        <p className="mt-6 border-t border-line/70 pt-5 text-center text-sm text-muted">
           {isRegister ? "Already have an account?" : "New here?"}{" "}
           <Link
             href={`${isRegister ? "/login" : "/register"}?next=${encodeURIComponent(next)}`}

@@ -173,11 +173,12 @@ export function VerifyEmail() {
 
   return (
     <div
-      role="alert"
-      className="mx-auto max-w-xl rounded-[4px] border border-terracotta/40 bg-terracotta/10 p-8 text-center sm:p-10"
+      className="mx-auto max-w-xl rounded-[4px] border border-line bg-white p-6 shadow-panel sm:p-10"
     >
-      <p className="eyebrow text-terracotta">Verification link</p>
-      <h2 className="mt-2 font-display text-3xl tracking-tight">We could not verify this link.</h2>
+      <div role="alert">
+      <span className="grid h-12 w-12 place-items-center rounded-[3px] bg-ivory text-forest"><IconMail className="h-6 w-6" /></span>
+      <p className="eyebrow mt-5 text-terracotta">Verification link</p>
+      <h2 className="mt-2 font-display text-3xl tracking-tight">{token ? "We could not verify this link." : "Need a verification link?"}</h2>
       <p className="mt-3 text-sm leading-6 text-muted">{displayState.message}</p>
       {displayState.checkProfile ? (
         <p className="mt-3 text-sm leading-6 text-muted">
@@ -185,12 +186,15 @@ export function VerifyEmail() {
           verified; if not, request a fresh link below.
         </p>
       ) : null}
-      <div className="mt-6 rounded-[3px] border border-line bg-white p-4 text-left">
-        <p className="text-sm font-medium">Need a new verification link?</p>
-        <form onSubmit={resend} className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <label htmlFor="resend-email" className="sr-only">
+      </div>
+      <div className="mt-6 border-t border-line pt-6">
+        <p className="font-medium text-charcoal">Request a new link</p>
+        <p className="mt-1 text-sm leading-6 text-muted">Enter the email address associated with your account.</p>
+        <form onSubmit={resend} className="mt-4">
+          <label htmlFor="resend-email" className="label">
             Email address
           </label>
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end">
           <input
             id="resend-email"
             type="email"
@@ -199,12 +203,13 @@ export function VerifyEmail() {
             autoComplete="email"
             value={resendEmail}
             onChange={(event) => setResendEmail(event.target.value)}
-            className="field flex-1"
+            className="field min-w-0 flex-1"
             placeholder="you@example.com"
           />
-          <button type="submit" disabled={resendState.pending} className="btn-secondary">
+          <button type="submit" disabled={resendState.pending} className="btn-primary shrink-0">
             {resendState.pending ? "Sending…" : "Resend link"}
           </button>
+          </div>
         </form>
         {resendState.message ? (
           <p
@@ -219,7 +224,7 @@ export function VerifyEmail() {
           </p>
         ) : null}
       </div>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
+      <div className="mt-6 flex flex-wrap gap-3 border-t border-line pt-6">
         {displayState.retryable ? (
           <button type="button" onClick={retry} className="btn-primary">
             Try again

@@ -17,6 +17,7 @@ export type SessionStore = {
   getSnapshot(): AuthSession | null;
   subscribe(listener: () => void): () => void;
   set(session: AuthSession): void;
+  updateAccount(expectedId: number, account: Account): AuthSession | null;
   clear(): void;
   invalidate(): void;
 };
@@ -107,6 +108,16 @@ export function createSessionStore(
       }
       notify();
     },
+    updateAccount(expectedId, account) {
+      const latest = read();
+      if (latest === null || latest.account.id !== expectedId || account.id !== expectedId) {
+        this.invalidate();
+        return cached ?? null;
+      }
+      const updated = { ...latest, account };
+      this.set(updated);
+      return updated;
+    },
     clear() {
       const previous = current();
       storage.removeItem(CSRF_TOKEN_KEY);
@@ -154,6 +165,11 @@ export function getStoredSession(): AuthSession | null {
 export function saveSession(session: AuthSession): void {
   if (typeof window === "undefined") return;
   getBrowserStore().set(session);
+}
+
+export function updateStoredAccount(expectedId: number, account: Account): AuthSession | null {
+  if (typeof window === "undefined") return null;
+  return getBrowserStore().updateAccount(expectedId, account);
 }
 
 export function clearSession(): void {

@@ -14,7 +14,7 @@ export const ADMIN_SECTIONS = [
   { href: "/admin/tours", label: "Tours & departures", icon: "tours", roles: ADMIN_ONLY },
   { href: "/admin/departures", label: "Departures", icon: "calendar", roles: OPERATIONS },
   { href: "/admin/ratings", label: "Ratings", icon: "search", roles: ADMIN_ONLY },
-  { href: "/admin/audit", label: "Audit log", icon: "search", roles: ADMIN_ONLY },
+  { href: "/admin/audit", label: "Audit log", icon: "history", roles: ADMIN_ONLY },
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];

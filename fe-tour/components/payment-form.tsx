@@ -17,6 +17,7 @@ import type { TourDeparture } from "@/lib/types";
 import { checkoutWithBooking, openVnpayCheckout, vnpayCheckoutEnabled } from "@/lib/vnpay";
 import { IconArrowRight, IconShield, IconUsers } from "./icons";
 import { TourImage } from "./tour-image";
+import { CUSTOMER_ONLY_MESSAGE, isOperationalRole } from "./reservation-link";
 
 type Props = {
   tourId: number;
@@ -110,6 +111,10 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
       const session = await ensureSession();
       if (!session) {
         router.replace(loginHref);
+        return;
+      }
+      if (isOperationalRole(session.account.roleName)) {
+        setError(CUSTOMER_ONLY_MESSAGE);
         return;
       }
 

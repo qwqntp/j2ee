@@ -147,6 +147,12 @@ public class BookingService {
 
     @Transactional
     public BookingResponse create(CreateBookingRequest request, AuthPrincipal principal) {
+        if ((!isAdmin(principal) && !"ROLE_USER".equals(principal.role()))
+                || (isAdmin(principal)
+                    && (request.accountId() == null || request.accountId().equals(principal.id())))) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Tour reservations are available to customer accounts only.");
+        }
         List<BookingTravelerRequest> travelerRequests = request.travelers();
         if (travelerRequests != null && travelerRequests.size() != request.guestCount()) {
             throw new ApiException(HttpStatus.BAD_REQUEST,

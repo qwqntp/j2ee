@@ -159,6 +159,21 @@ class BookingServiceTest {
     }
 
     @Test
+    void operationalAccountsCannotCreatePersonalBookings() {
+        for (String role : List.of("ROLE_ADMIN", "ROLE_STAFF")) {
+            ApiException error = assertThrows(ApiException.class, () ->
+                    bookingService.create(new CreateBookingRequest(20L, 1, null),
+                            principal(10L, role)));
+            assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        }
+        ApiException error = assertThrows(ApiException.class, () ->
+                bookingService.create(new CreateBookingRequest(20L, 1, null, null, null, 10L),
+                        principal(10L, "ROLE_ADMIN")));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verifyNoInteractions(departureRepository);
+    }
+
+    @Test
     void adminCanCreateBookingForSelectedAccount() {
         Account selected = new Account();
         selected.setAccountId(11L);

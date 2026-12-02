@@ -3,11 +3,15 @@ package com.j2ee.tour.security;
 import com.j2ee.tour.common.GlobalExceptionHandler;
 import com.j2ee.tour.controller.AuthController;
 import com.j2ee.tour.controller.BookingController;
+import com.j2ee.tour.controller.ProfileController;
+import com.j2ee.tour.controller.AccountController;
 import com.j2ee.tour.dto.response.AccountResponse;
 import com.j2ee.tour.dto.response.BookingResponse;
 import com.j2ee.tour.service.AuthService;
 import com.j2ee.tour.service.BookingService;
 import com.j2ee.tour.service.GoogleAuthService;
+import com.j2ee.tour.service.ProfileService;
+import com.j2ee.tour.service.AccountService;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +35,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {AuthController.class, BookingController.class})
+@WebMvcTest(controllers = {AuthController.class, BookingController.class, ProfileController.class, AccountController.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
@@ -63,6 +69,12 @@ class CsrfProtectionTest {
 
     @MockitoBean
     private BookingService bookingService;
+
+    @MockitoBean
+    private ProfileService profileService;
+
+    @MockitoBean
+    private AccountService accountService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -190,5 +202,89 @@ class CsrfProtectionTest {
         mockMvc.perform(post("/api/auth/refresh")
                         .cookie(new Cookie(REFRESH_COOKIE, "old-refresh")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void freshLoginCookiesAuthorizeProfileAccountAndPasswordMutations() throws Exception {
+        AccountResponse admin = new AccountResponse(1L, "admin", "admin@example.test", 1, "ROLE_ADMIN");
+        when(authService.login(any())).thenReturn(new AuthService.AuthResult("access-1", "refresh-1", admin));
+        when(authService.changePassword(eq(1L), any()))
+                .thenReturn(new AuthService.AuthResult("access-1", "refresh-1", admin));
+        when(cookieService.createAccess("access-1")).thenReturn(ResponseCookie
+                .from(ACCESS_COOKIE, "access-1").httpOnly(true).path("/api").build());
+        when(jwtService.parse("access-1")).thenReturn(new AuthPrincipal(1L, "admin", "ROLE_ADMIN"));
+        when(currentAccountService.load(1L)).thenReturn(new AuthPrincipal(1L, "admin", "ROLE_ADMIN", 1, 1));
+
+        MvcResult login = mockMvc.perform(post("/api/auth/login")
+                        .contentType("application/json")
+                        .content("{\"username\":\"admin\",\"password\":\"password123\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String token = JsonPath.read(login.getResponse().getContentAsString(), "$.data.csrfToken");
+        assertThat(login.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .anyMatch(cookie -> cookie.contains("XSRF-TOKEN=" + token) && cookie.contains("Path=/api"));
+        Cookie access = new Cookie(ACCESS_COOKIE, "access-1");
+        Cookie csrf = new Cookie(CSRF_COOKIE, token);
+
+        mockMvc.perform(put("/api/profile").cookie(access, csrf).header(CSRF_HEADER, token)
+                        .contentType("application/json").content("{\"name\":\"Admin\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/accounts/771").cookie(access, csrf).header(CSRF_HEADER, token)
+                        .contentType("application/json")
+                        .content("{\"username\":\"sample\",\"emailVerified\":1,\"status\":1,\"roleId\":1}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/change-password").cookie(access, csrf).header(CSRF_HEADER, token)
+                        .contentType("application/json")
+                        .content("{\"currentPassword\":\"oldpassword\",\"newPassword\":\"newpassword\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void accessCookieAndHeaderWithoutCsrfCookieIsForbidden() throws Exception {
+        mockMvc.perform(put("/api/profile")
+                        .cookie(new Cookie(ACCESS_COOKIE, "access-1"))
+                        .header(CSRF_HEADER, "any-token")
+                        .contentType("application/json").content("{\"name\":\"Admin\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void authenticatedSessionCheckDoesNotDeleteCsrfCookie() throws Exception {
+        when(jwtService.parse("access-1")).thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(currentAccountService.load(1L)).thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER", 1, 1));
+        when(authService.me(1L)).thenReturn(ACCOUNT);
+        MvcResult result = mockMvc.perform(get("/api/auth/me")
+                        .cookie(new Cookie(ACCESS_COOKIE, "access-1"), new Cookie(CSRF_COOKIE, "csrf-1")))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(result.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .noneMatch(cookie -> cookie.startsWith(CSRF_COOKIE + "=") && cookie.contains("Max-Age=0"));
+    }
+
+    @Test
+    void refreshRotatesCsrfAndRequiresTheNewCookieAndHeaderForMutation() throws Exception {
+        when(authService.refresh("refresh-1"))
+                .thenReturn(new AuthService.AuthResult("access-1", "refresh-1", ACCOUNT));
+        when(cookieService.createAccess("access-1")).thenReturn(ResponseCookie
+                .from(ACCESS_COOKIE, "access-1").httpOnly(true).path("/api").build());
+        when(jwtService.parse("access-1")).thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(currentAccountService.load(1L)).thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER", 1, 1));
+
+        MvcResult refresh = mockMvc.perform(post("/api/auth/refresh")
+                        .cookie(new Cookie(REFRESH_COOKIE, "refresh-1"), new Cookie(CSRF_COOKIE, "old-csrf"))
+                        .header(CSRF_HEADER, "old-csrf"))
+                .andExpect(status().isOk()).andReturn();
+        String rotated = JsonPath.read(refresh.getResponse().getContentAsString(), "$.data.csrfToken");
+        assertThat(rotated).isNotEqualTo("old-csrf");
+        assertThat(refresh.getResponse().getHeaders(HttpHeaders.SET_COOKIE))
+                .anyMatch(cookie -> cookie.contains("XSRF-TOKEN=" + rotated) && cookie.contains("Path=/api"));
+        mockMvc.perform(put("/api/profile")
+                        .cookie(new Cookie(ACCESS_COOKIE, "access-1"), new Cookie(CSRF_COOKIE, rotated))
+                        .header(CSRF_HEADER, "old-csrf")
+                        .contentType("application/json").content("{\"name\":\"User\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/profile")
+                        .cookie(new Cookie(ACCESS_COOKIE, "access-1"), new Cookie(CSRF_COOKIE, rotated))
+                        .header(CSRF_HEADER, rotated)
+                        .contentType("application/json").content("{\"name\":\"User\"}"))
+                .andExpect(status().isOk());
     }
 }

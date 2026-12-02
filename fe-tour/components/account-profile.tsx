@@ -73,7 +73,7 @@ export function AccountProfile() {
   if (!ready) return <ProfileSkeleton />;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-start">
       <ProfileForm onLoaded={setAccountProfile} />
       <ChangePasswordForm profile={accountProfile} />
     </div>
@@ -191,7 +191,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
 
   if (loading) {
     return (
-      <div className="rounded-[4px] border border-line bg-white p-6">
+      <div role="status" aria-live="polite" className="rounded-[4px] border border-line bg-white p-6">
         <p className="text-sm text-muted">Loading your profile…</p>
       </div>
     );
@@ -220,7 +220,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
         <div>
           <p className="eyebrow text-terracotta">Account details</p>
-          <h2 className="mt-2 font-display text-2xl tracking-tight">{profile.username}</h2>
+          <h2 className="mt-2 font-display text-2xl tracking-tight">Your profile</h2>
           <p className="mt-1 text-sm text-muted">
             Username <span className="font-medium text-charcoal">{profile.username}</span>
           </p>
@@ -232,12 +232,13 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
             </span>
           ) : null}
           <span
-            className={`rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold tracking-wide ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
               verified
-                ? "border-forest/40 bg-white text-forest"
-                : "border-terracotta/50 bg-white text-terracotta"
+                ? "border-forest/20 bg-sage/20 text-forest"
+                : "border-line bg-ivory text-charcoal"
             }`}
           >
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${verified ? "bg-forest" : "bg-terracotta"}`} />
             {verified ? "Email verified" : "Email not verified"}
           </span>
         </div>
@@ -252,7 +253,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
       ) : null}
 
       <form onSubmit={onSubmit} className="mt-6 space-y-5">
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="profile-name" className="label">
               Full name <span className="font-normal text-muted">(required)</span>
@@ -442,7 +443,7 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
     <section className="rounded-[4px] border border-line bg-white p-6 sm:p-8">
       <p className="eyebrow text-terracotta">Security</p>
       <h2 className="mt-2 font-display text-2xl tracking-tight">Change password</h2>
-      <p className="mt-2 text-sm leading-6 text-muted">
+      <p className="mt-2 border-b border-line pb-5 text-sm leading-6 text-muted">
         Use at least 8 characters. Changing your password signs other devices out once their
         current access token expires.
       </p>

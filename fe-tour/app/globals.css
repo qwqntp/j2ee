@@ -98,6 +98,53 @@
   }
 }
 
+/* These refinements are scoped to the public layout; admin keeps its own system. */
+  .storefront {
+    --radius-control: 0.625rem;
+    --radius-card: 1.125rem;
+    --radius-dropdown: 1rem;
+    --radius-image: 0.875rem;
+    --radius-dialog: 1.25rem;
+  }
+  .storefront :is(.btn-primary, .btn-secondary, .btn-light, .btn-ghost-light, .field) {
+    border-radius: var(--radius-control);
+    transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 150ms ease;
+  }
+
+  .storefront :is(.btn-primary, .btn-secondary, .btn-light, .btn-ghost-light):active {
+    transform: scale(0.98);
+  }
+
+  .storefront .rounded-\[4px\] { border-radius: var(--radius-card); }
+  .storefront .rounded-\[3px\] { border-radius: var(--radius-control); }
+  .storefront .rounded-\[2px\] { border-radius: 0.5rem; }
+  .storefront .rounded-\[3px\]:has(> img),
+  .storefront .rounded-\[3px\]:has(> picture) { border-radius: var(--radius-image); }
+  .storefront .dropdown-panel { border-radius: var(--radius-dropdown); }
+  .storefront dialog { border-radius: var(--radius-dialog); }
+
+  .storefront-dropdown .dropdown-chevron { transition: transform 200ms ease; }
+  .storefront-dropdown[open] .dropdown-chevron { transform: rotate(270deg); }
+  .storefront-dropdown[open] .dropdown-panel { animation: storefront-menu-in 180ms ease-out; }
+
+  @keyframes storefront-menu-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @supports selector(details::details-content) {
+    .storefront-dropdown::details-content {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+      transition: opacity 180ms ease, transform 180ms ease, content-visibility 180ms allow-discrete;
+    }
+    .storefront-dropdown[open]::details-content { opacity: 1; transform: translateY(0) scale(1); }
+    .storefront-dropdown[open] .dropdown-panel { animation: none; }
+    @starting-style {
+      .storefront-dropdown[open]::details-content { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    }
+  }
+
 @media print {
   body {
     background: #fff !important;

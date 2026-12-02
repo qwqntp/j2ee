@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CHECKOUT_PAYMENT_NOTICE } from "../lib/checkout-copy";
 import { IconMail, IconMapPin, IconPhone } from "./icons";
+import { ReservationLink } from "./reservation-link";
 
 export function SiteFooter() {
   return (
@@ -47,9 +48,8 @@ export function SiteFooter() {
           <p className="eyebrow text-sage">Practical</p>
           <ul className="mt-4 space-y-3 text-sm text-ivory/70">
             <li>
-              <Link href="/payment" className="transition-colors hover:text-white">
-                Checkout
-              </Link>
+              <ReservationLink href="/payment" label="Checkout" showMessage={false}
+                className="transition-colors hover:text-white" />
             </li>
             <li>
               <a href="/images/CREDITS.md" className="transition-colors hover:text-white">

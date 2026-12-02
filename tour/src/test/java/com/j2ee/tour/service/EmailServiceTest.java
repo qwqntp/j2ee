@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.mail.Session;
+import jakarta.mail.Multipart;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +59,40 @@ class EmailServiceTest {
         return appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
                 .collect(Collectors.joining("\n"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void verificationEmailIncludesBrandedHtmlAndPlainTextWithTheSameLink() throws Exception {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        CapturingMailSender sender = new CapturingMailSender();
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com", "https://example.com");
+
+        service.sendEmailVerification("user@example.com", "test-token");
+
+        Multipart parts = (Multipart) ((Multipart) sender.captured.getContent()).getBodyPart(0).getContent();
+        String plain = (String) parts.getBodyPart(0).getContent();
+        String html = (String) parts.getBodyPart(1).getContent();
+        assertThat(plain).contains("https://example.com/verify-email?token=test-token", "2 days");
+        assertThat(html).contains("Confirm your email", "Verify email", "https://example.com/verify-email?token=test-token", "2 days", "Hành Trình");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void resetEmailIncludesBrandedHtmlAndPlainTextWithTheSameLink() throws Exception {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        CapturingMailSender sender = new CapturingMailSender();
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com", "https://example.com");
+
+        service.sendPasswordReset("user@example.com", "test-token");
+
+        Multipart parts = (Multipart) ((Multipart) sender.captured.getContent()).getBodyPart(0).getContent();
+        String plain = (String) parts.getBodyPart(0).getContent();
+        String html = (String) parts.getBodyPart(1).getContent();
+        assertThat(plain).contains("https://example.com/reset-password?token=test-token", "30 minutes", "once");
+        assertThat(html).contains("Reset your password", "Reset password", "https://example.com/reset-password?token=test-token", "30 minutes", "once");
     }
 
     @Test
@@ -127,8 +162,9 @@ class EmailServiceTest {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         JavaMailSender sender = mock(JavaMailSender.class);
         when(provider.getIfAvailable()).thenReturn(sender);
+        when(sender.createMimeMessage()).thenAnswer(invocation -> new JavaMailSenderImpl().createMimeMessage());
         doThrow(new MailSendException("smtp down"))
-                .when(sender).send(any(SimpleMailMessage.class));
+                .when(sender).send(any(MimeMessage.class));
         EmailService service = new EmailService(provider, "smtp.example.com",
                 "from@example.com", "http://localhost:3000");
 
@@ -146,12 +182,13 @@ class EmailServiceTest {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         JavaMailSender sender = mock(JavaMailSender.class);
         when(provider.getIfAvailable()).thenReturn(sender);
+        when(sender.createMimeMessage()).thenAnswer(invocation -> new JavaMailSenderImpl().createMimeMessage());
         EmailService service = new EmailService(provider, "smtp.example.com",
                 "from@example.com", "http://localhost:3000");
 
         service.sendEmailVerification("user@example.com", "verify-token");
 
-        verify(sender).send(any(SimpleMailMessage.class));
+        verify(sender).send(any(MimeMessage.class));
         assertFalse(logs().contains("verify-token"));
     }
 

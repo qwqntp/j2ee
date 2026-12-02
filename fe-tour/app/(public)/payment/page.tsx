@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { CheckoutAccess } from "@/components/checkout-access";
 import { PaymentForm } from "@/components/payment-form";
 import { CheckoutSkeleton } from "@/components/skeleton";
 import { ApiError } from "@/lib/api";
@@ -31,7 +32,7 @@ function positiveInt(value: string): number | null {
 
 export default function PaymentPage({ searchParams }: Props) {
   return (
-    <>
+    <CheckoutAccess>
       <section className="border-b border-line bg-white/50">
         <div className="shell py-12 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-5">
@@ -57,7 +58,7 @@ export default function PaymentPage({ searchParams }: Props) {
           <PaymentContent searchParams={searchParams} />
         </Suspense>
       </section>
-    </>
+    </CheckoutAccess>
   );
 }
 

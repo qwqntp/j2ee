@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
+    <div className="storefront contents">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-[3px] focus:bg-forest focus:px-5 focus:py-3 focus:text-sm focus:font-medium focus:text-white"
@@ -15,6 +15,6 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

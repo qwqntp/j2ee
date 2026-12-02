@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ensureSession, getStoredSession, signOut, useSession } from "@/lib/auth";
 import { consoleHome, isConsoleRole } from "@/lib/admin-permissions";
+import { accountMenuDestination } from "@/lib/account-menu";
 import { IconArrowRight, IconChevronRight, IconCompass, IconMenu, IconUsers } from "./icons";
 
 const links = [
@@ -19,6 +20,7 @@ export function SiteHeader() {
   const accountMenu = useRef<HTMLDetailsElement>(null);
   const session = useSession();
   const account = session?.account ?? null;
+  const destination = accountMenuDestination(account?.roleName);
   const initial = account?.username.slice(0, 1).toUpperCase() ?? "";
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -69,7 +71,7 @@ export function SiteHeader() {
 
         <div className="hidden items-center gap-6 md:flex">
           {account ? (
-            <details ref={accountMenu} className="relative">
+            <details ref={accountMenu} className="storefront-dropdown relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[3px] border border-line bg-white/60 py-1 pl-1 pr-3 text-sm transition-colors hover:border-forest [&::-webkit-details-marker]:hidden">
                 <span
                   aria-hidden="true"
@@ -80,23 +82,24 @@ export function SiteHeader() {
                 <span className="max-w-32 truncate font-medium text-charcoal">
                   {account.username}
                 </span>
-                <IconChevronRight className="h-3.5 w-3.5 rotate-90 text-muted" />
+                <IconChevronRight className="dropdown-chevron h-3.5 w-3.5 rotate-90 text-muted" />
               </summary>
-              <div className="absolute right-0 top-12 w-72 rounded-[3px] border border-line bg-ivory p-4 shadow-panel">
+              <div className="dropdown-panel absolute right-0 top-12 w-72 rounded-[3px] border border-line bg-ivory p-4 shadow-panel">
                 <p className="eyebrow text-terracotta">Signed in</p>
                 <p className="mt-2 truncate font-medium text-charcoal">{account.username}</p>
+                {isConsoleRole(account.roleName) ? <p className="mt-1 text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
                 {account.email ? (
                   <p className="truncate text-sm text-muted">{account.email}</p>
                 ) : null}
-                <Link
-                  href="/account/bookings"
+                {destination ? <Link
+                  href={destination.href}
                   onClick={() => accountMenu.current?.removeAttribute("open")}
                   className="mt-4 flex min-h-11 items-center gap-2 rounded-[2px] border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
                 >
                   <IconCompass className="h-4 w-4 text-forest" />
-                  My orders
+                  {destination.label}
                   <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
-                </Link>
+                </Link> : null}
                 <Link
                   href="/account/profile"
                   onClick={() => accountMenu.current?.removeAttribute("open")}
@@ -143,12 +146,12 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <details ref={menu} className="relative md:hidden">
+        <details ref={menu} className="storefront-dropdown relative md:hidden">
           <summary className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-[3px] border border-line text-charcoal transition-colors hover:border-forest hover:text-forest [&::-webkit-details-marker]:hidden">
             <IconMenu />
             <span className="sr-only">Open menu</span>
           </summary>
-          <div className="absolute right-0 top-14 w-64 rounded-[3px] border border-line bg-ivory p-2 shadow-panel">
+          <div className="dropdown-panel absolute right-0 top-14 w-64 rounded-[3px] border border-line bg-ivory p-2 shadow-panel">
             <nav
               aria-label="Mobile"
               className="flex flex-col"
@@ -182,19 +185,20 @@ export function SiteHeader() {
                         <p className="truncate text-sm font-medium text-charcoal">
                           {account.username}
                         </p>
+                        {isConsoleRole(account.roleName) ? <p className="text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
                         {account.email ? (
                           <p className="truncate text-xs text-muted">{account.email}</p>
                         ) : null}
                       </div>
                     </div>
-                    <Link
-                      href="/account/bookings"
+                    {destination ? <Link
+                      href={destination.href}
                       className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
                     >
                       <IconCompass className="h-4 w-4 text-forest" />
-                      My orders
+                      {destination.label}
                       <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
-                    </Link>
+                    </Link> : null}
                     <Link
                       href="/account/profile"
                       className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"

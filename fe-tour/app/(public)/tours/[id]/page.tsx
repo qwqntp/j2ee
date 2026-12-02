@@ -16,6 +16,7 @@ import {
 import { TourDetailSkeleton } from "@/components/skeleton";
 import { TourImage } from "@/components/tour-image";
 import { TourRatings } from "@/components/tour-ratings";
+import { ReservationLink } from "@/components/reservation-link";
 import { ApiError } from "@/lib/api";
 import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
 import {
@@ -395,14 +396,12 @@ async function TourDetailContent({ params }: Props) {
                           Unavailable
                         </span>
                       ) : (
-                        <Link
+                        <ReservationLink
                           href={`/payment?tourId=${tour.id}&departureId=${departure.id}`}
                           className="btn-primary"
-                          aria-label={`Reserve ${tour.name} on ${formatDateRange(departure.startDate, departure.endDate)}`}
-                        >
-                          Reserve
-                          <IconArrowRight className="h-4 w-4" />
-                        </Link>
+                          ariaLabel={`Reserve ${tour.name} on ${formatDateRange(departure.startDate, departure.endDate)}`}
+                          label="Reserve"
+                        />
                       )}
                     </div>
                   </li>

@@ -13,6 +13,7 @@ import {
   clearSession as clearStoredSession,
   getStoredSession,
   saveSession as saveStoredSession,
+  updateStoredAccount,
   useSession,
 } from "./session";
 import type { Account, AuthSession } from "./types";
@@ -91,7 +92,7 @@ async function resolveSession(epoch: number): Promise<AuthSession | null> {
     try {
       const account = await getMe();
       if (epoch !== sessionEpoch) return getStoredSession();
-      return acceptSession({ ...stored, account });
+      return updateStoredAccount(stored.account.id, account);
     } catch (error) {
       if (epoch !== sessionEpoch) return getStoredSession();
       if (!isUnauthorized(error)) {
