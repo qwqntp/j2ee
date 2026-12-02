@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, getBooking, getInvoiceByBooking, getMyInvoiceByBooking } from "@/lib/api";
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
+import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
 import { registerUserRequest } from "@/lib/user-state";
 import { formatDate, formatDateRange, formatPrice } from "@/lib/format";
 import type { Booking, Invoice } from "@/lib/types";
@@ -253,7 +254,7 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
               </div>
             </div>
             <p className="mt-4">
-              Card details are handled by the VNPay sandbox. No real money moved.
+              {CHECKOUT_PAYMENT_NOTICE}
             </p>
           </footer>
         </div>

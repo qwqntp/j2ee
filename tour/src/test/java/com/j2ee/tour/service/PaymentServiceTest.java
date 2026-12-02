@@ -301,6 +301,26 @@ class PaymentServiceTest {
     }
 
     @Test
+    void createRejectsSuccessfulPaymentForCancelledBooking() {
+        booking.setBookingStatus("CANCELLED");
+        ApiException error = assertThrows(ApiException.class, () ->
+                paymentService.create(new PaymentCreateRequest(30L, "CARD", null, "SUCCESS")));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void updateRejectsTransitionToSuccessForCancelledBooking() {
+        booking.setBookingStatus("CANCELLED");
+        Payment payment = pendingPayment();
+        ApiException error = assertThrows(ApiException.class, () ->
+                paymentService.update(50L, new PaymentUpdateRequest("CASH", null, "SUCCESS")));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals("PENDING", payment.getPaymentStatus());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
     void updateDerivesPaidAtFromServerForSuccessfulPayment() {
         Payment payment = new Payment();
         payment.setPaymentId(50L);

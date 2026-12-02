@@ -201,6 +201,7 @@ public class PaymentService {
         }
         String status = request.status() == null ? "PENDING" : request.status();
         boolean successful = "SUCCESS".equals(status);
+        rejectCancelledSuccess(booking, successful);
         protectManagedAttempts(booking, successful);
         Payment payment = new Payment();
         payment.setBooking(booking);
@@ -225,6 +226,7 @@ public class PaymentService {
         rejectManagedReference(payment.getPaymentProviderTxnId());
         boolean becomingSuccessful = !"SUCCESS".equals(payment.getPaymentStatus())
                 && "SUCCESS".equals(request.status());
+        rejectCancelledSuccess(booking, becomingSuccessful);
         protectManagedAttempts(booking, becomingSuccessful);
         // Read the cap before dirtying the payment: the JPQL query auto-flushes, and the
         // schema rejects a SUCCESS payment without paid_at.
@@ -333,6 +335,13 @@ public class PaymentService {
 
     private Booking findOwnedBookingForUpdate(Long id, AuthPrincipal principal) {
         return ensureOwned(lockBooking(id), principal);
+    }
+
+    private void rejectCancelledSuccess(Booking booking, boolean addingSuccessfulPayment) {
+        if (addingSuccessfulPayment && "CANCELLED".equals(booking.getBookingStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Cannot record a successful payment for a cancelled booking");
+        }
     }
 
     private void protectManagedAttempts(Booking booking, boolean addingSuccessfulPayment) {

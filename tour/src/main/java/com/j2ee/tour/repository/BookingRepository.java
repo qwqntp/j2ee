@@ -13,9 +13,18 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 public interface BookingRepository extends JpaRepository<Booking, Long>,
         JpaSpecificationExecutor<Booking> {
+
+    @Query("select b.bookingId from Booking b where b.bookingStatus = 'PENDING' "
+            + "and b.bookingCreatedAt < :cutoff "
+            + "and not exists (select p.paymentId from Payment p where p.booking = b "
+            + "and (p.paymentStatus = 'SUCCESS' or (p.paymentStatus = 'PENDING' "
+            + "and p.paymentMethod = 'VNPAY' and p.paymentProviderTxnId like 'VNP%'))) "
+            + "order by b.bookingCreatedAt, b.bookingId")
+    List<Long> findExpiryCandidates(@Param("cutoff") LocalDateTime cutoff, Pageable pageable);
     Optional<Booking> findByBookingCode(String bookingCode);
 
     Page<Booking> findByAccountAccountId(Long accountId, Pageable pageable);

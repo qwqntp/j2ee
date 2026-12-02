@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CHECKOUT_PAYMENT_NOTICE } from "./checkout-copy";
 
 function source(relative: string): string {
   return readFileSync(resolve(__dirname, "..", relative), "utf8");
@@ -15,7 +16,8 @@ describe("accurate payment copy", () => {
   });
 
   it("names the VNPay sandbox as the card handler", () => {
-    expect(source("app/(public)/tours/[id]/page.tsx")).toContain("VNPay sandbox");
-    expect(source("components/invoice-view.tsx")).toContain("VNPay sandbox");
+    expect(CHECKOUT_PAYMENT_NOTICE).toContain("VNPay sandbox");
+    expect(source("app/(public)/tours/[id]/page.tsx")).toContain("{CHECKOUT_PAYMENT_NOTICE}");
+    expect(source("components/invoice-view.tsx")).toContain("{CHECKOUT_PAYMENT_NOTICE}");
   });
 });
