@@ -190,6 +190,42 @@ class ProfileServiceTest {
     }
 
     @Test
+    void emailChangeIncrementsTokenVersion() {
+        Account account = account();
+        account.setEmailVerified(1);
+        account.setTokenVersion(3);
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
+        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
+        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
+                "New@Example.com", 1L)).thenReturn(false);
+        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
+                .thenReturn("verify-token");
+
+        profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", " New@Example.com ", null, null, null));
+
+        ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(captor.capture());
+        assertThat(captor.getValue()).isSameAs(account);
+        assertThat(captor.getValue().getTokenVersion()).isEqualTo(4);
+    }
+
+    @Test
+    void caseOnlyEmailChangeLeavesTokenVersionUntouched() {
+        Account account = account();
+        account.setEmailVerified(1);
+        account.setTokenVersion(7);
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
+        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
+
+        profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", " USER01@EXAMPLE.COM ", null, null, null));
+
+        assertThat(account.getTokenVersion()).isEqualTo(7);
+        verify(accountRepository, never()).save(any(Account.class));
+    }
+
+    @Test
     void changedEmailDefersTheVerificationEmailUntilCommit() {
         Account account = account();
         account.setEmailVerified(1);

@@ -221,7 +221,7 @@ Files: JwtAuthenticationFilter, CurrentAccountService, SecurityConfig, applicati
 
 Files: FixedWindowRateLimiter, RateLimitFilter, configuration, tests.
 
-- [ ] Step 1: Record decision: this reverses the earlier single-instance in-memory decision. Get explicit approval before implementation.
+- [x] Step 1: Record decision: this reverses the earlier single-instance in-memory decision. Get explicit approval before implementation. Human-partner approval recorded for Redis as the shared rate-limit backend (in-memory fallback retained); live shared-counter evidence from a disposable Redis container is in `docs/security/production-verification-2026-12-02.md` (Task 5 section).
 - [ ] Step 2: Test atomic counter increment and independent limits per IP/bucket.
 - [ ] Step 3: Keep the Clock-only constructor and fall back to the in-memory window when Redis is absent or fails; if Redis is injected, make it optional and use an atomic script under an isolated test prefix. Preserve acquire signature and fail-open behavior so existing unit tests and SPRING_CACHE_TYPE=none runs still start.
 - [ ] Step 4: Verify selected tests with a disposable Redis namespace.
@@ -248,18 +248,18 @@ Files: PaymentController, new public callback handler or dedicated controller, P
 
 Files: docs/security/supabase-rls-verification.md, V12__security_hardening.sql.
 
-- [ ] Step 1: Run the A0 ownership preflight.
+- [x] Step 1: Run the A0 ownership preflight. — A0 PASS, 22 tables all `can_alter = t`, owner/migration role `postgres` (`docs/security/production-verification-2026-12-02.md`, Applied → A0 ownership / ALTER-privilege preflight, 2026-12-02T06:26:42Z).
 - [ ] Step 2: If any table cannot be altered, stop and report; do not edit V12.
-- [ ] Step 3: Apply V12 through Flyway or the SQL editor and record the Flyway row.
-- [ ] Step 4: Verify all 22 tables have RLS enabled and Data API roles have no grants.
+- [x] Step 3: Apply V12 through Flyway or the SQL editor and record the Flyway row. — V12, V13 and V14 applied by Flyway on Spring Boot startup; rows `12|security hardening|t`, `13|audit log|t`, `14|token version|t`, zero failed rows (`docs/security/production-verification-2026-12-02.md`, Applied → Step 1 and Step 2, 2026-12-02T06:32:35Z).
+- [x] Step 4: Verify all 22 tables have RLS enabled and there are no SELECT grants for `anon`/`authenticated`. — RLS count 23 (22 app tables + `flyway_schema_history`); SELECT-only grant query for `anon`/`authenticated` returned no rows (`docs/security/production-verification-2026-12-02.md`, Verified → Task 3 / Step 1 and Step 2a, 2026-12-02T07:00:07Z/07:00:08Z).
 
 ### Task 21: Runtime verification evidence
 
 Files: docs/progress.md and dedicated test reports.
 
-- [ ] Step 1: Run PostgreSQL integration with a dedicated database or explicit current-database authorization.
-- [ ] Step 2: Run SMTP and VNPay sandbox checks with isolated credentials.
-- [ ] Step 3: Run browser E2E on desktop/mobile and accessibility checks; include instant navigation.
+- [ ] Step 1: Run PostgreSQL integration with a dedicated database or explicit current-database authorization. **Blocked:** no authorisation to run the integration suite against production; needs a dedicated test database (`docs/security/production-verification-2026-12-02.md` → Blocked).
+- [ ] Step 2: Run SMTP and VNPay sandbox checks with isolated credentials. **Blocked:** no safe SMTP recipient/authorisation and no VNPay sandbox credentials; both checks would create real external side effects (`docs/security/production-verification-2026-12-02.md` → Blocked).
+- [ ] Step 3: Run browser E2E on desktop/mobile and accessibility checks; include instant navigation. **Blocked:** authenticated write flows and admin routes were out of the read-only scope; only public pages were checked and instant navigation was NOT REPRODUCED (`docs/security/production-verification-2026-12-02.md` → Task 6 / Step 1 and Step 3).
 - [ ] Step 4: Record exact commands, pass/fail counts, and unresolved warnings. Never call an unrun check passing.
 
 ## Verification commands
