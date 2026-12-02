@@ -32,6 +32,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     boolean existsByBookingBookingId(Long bookingId);
 
+    boolean existsByBookingBookingIdAndPaymentStatus(Long bookingId, String status);
+
     long countByPaymentStatus(String status);
 
     @Query("select coalesce(sum(payment.paymentAmount), 0) from Payment payment "

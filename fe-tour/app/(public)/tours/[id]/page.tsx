@@ -17,6 +17,7 @@ import { TourDetailSkeleton } from "@/components/skeleton";
 import { TourImage } from "@/components/tour-image";
 import { TourRatings } from "@/components/tour-ratings";
 import { ApiError } from "@/lib/api";
+import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
 import {
   formatDate,
   formatDateRange,
@@ -322,7 +323,7 @@ async function TourDetailContent({ params }: Props) {
               See departure dates
             </Link>
             <p className="mt-3 text-center text-xs leading-5 text-muted">
-              Card details are handled by the VNPay sandbox. No real money moves.
+              {CHECKOUT_PAYMENT_NOTICE}
             </p>
           </div>
         </aside>

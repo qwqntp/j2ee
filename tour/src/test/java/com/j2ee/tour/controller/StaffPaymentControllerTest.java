@@ -1,6 +1,7 @@
 package com.j2ee.tour.controller;
 
 import com.j2ee.tour.common.GlobalExceptionHandler;
+import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.security.AuthCookieService;
 import com.j2ee.tour.security.AuthPrincipal;
 import com.j2ee.tour.security.CurrentAccountService;
@@ -13,6 +14,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,5 +53,18 @@ class StaffPaymentControllerTest {
                 .andExpect(status().is(expected));
         if (expected == 403) verify(payments, never()).create(any());
         else verify(payments).create(any());
+    }
+
+    @Test
+    void staffCashCreateReturnsConflictForCancelledBooking() throws Exception {
+        when(jwt.parse("token")).thenReturn(new AuthPrincipal(7L, "staff", "ROLE_STAFF"));
+        when(currentAccountService.load(7L)).thenReturn(new AuthPrincipal(7L, "staff", "ROLE_STAFF"));
+        when(payments.create(any())).thenThrow(new ApiException(HttpStatus.CONFLICT,
+                "Cannot record a successful payment for a cancelled booking"));
+        mvc.perform(post("/api/payments").header("Authorization", "Bearer token")
+                        .contentType("application/json").content("""
+                                {"bookingId":1,"paymentMethod":"CASH","status":"SUCCESS"}
+                                """))
+                .andExpect(status().isConflict());
     }
 }

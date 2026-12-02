@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CHECKOUT_PAYMENT_NOTICE } from "../lib/checkout-copy";
 import { IconMail, IconMapPin, IconPhone } from "./icons";
 
 export function SiteFooter() {
@@ -86,7 +87,7 @@ export function SiteFooter() {
 
       <div className="border-t border-white/15">
         <div className="shell flex flex-wrap items-center justify-between gap-3 py-6 text-xs text-ivory/70">
-          <p>© 2026 Hành Trình. Book with the VNPay sandbox.</p>
+          <p>© 2026 Hành Trình. {CHECKOUT_PAYMENT_NOTICE}</p>
           <p>
             Photography by Christophe95, Steffen Schmitz and others via{" "}
             <a href="/images/CREDITS.md" className="underline underline-offset-2 hover:text-white">

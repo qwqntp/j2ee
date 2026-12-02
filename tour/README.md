@@ -63,6 +63,15 @@ safe default or disables the related integration when blank.
 | `SPRING_DATA_REDIS_TIMEOUT` | Redis command timeout | No (default `1s`) | `1s` |
 | `SPRING_DATA_REDIS_CONNECT_TIMEOUT` | Redis connect timeout | No (default `1s`) | `1s` |
 
+### Booking expiry
+
+The stale pending booking job is disabled by default. Enable it only for a deliberately
+chosen database with `BOOKING_EXPIRY_JOB_ENABLED=true`. `BOOKING_HOLD_MINUTES` defaults
+to 30 (minimum 1), `BOOKING_EXPIRY_INTERVAL_MS` to 60000, and
+`BOOKING_EXPIRY_BATCH_SIZE` to 100 (clamped to 1–1000). Any successful payment or
+unresolved managed VNPay attempt prevents expiry; an expired payment link is not proof
+of non-payment.
+
 ### Auth and CORS
 
 | Variable | Purpose | Required? | Example placeholder |

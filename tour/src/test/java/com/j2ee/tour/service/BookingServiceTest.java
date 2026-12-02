@@ -52,6 +52,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -205,6 +207,60 @@ class BookingServiceTest {
                 () -> bookingService.cancel(30L, principal(10, "ROLE_STAFF")));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         assertEquals("PAID", booking.getBookingStatus());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void expiryCancelsOldUnpaidBookingReleasesResourcesAndQueuesMail() {
+        LocalDateTime cutoff = LocalDateTime.now(clock).minusMinutes(30);
+        booking.setBookingCreatedAt(cutoff.minusMinutes(1));
+        departure.setDepartureBookedSlots(2);
+        Promotion promo = promotion("PROMO", "10", 10, 1, null);
+        booking.setPromotion(promo);
+        when(promotionRepository.findByIdForUpdate(40L)).thenReturn(Optional.of(promo));
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertTrue(bookingService.expirePending(30L, cutoff));
+            assertEquals("CANCELLED", booking.getBookingStatus());
+            assertEquals(0, departure.getDepartureBookedSlots());
+            assertEquals(0, promo.getPromotionUsedCount());
+            verify(emailService, never()).sendBookingCancellation(any(), any());
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(emailService).sendBookingCancellation("user@example.com", "BK-20261105-0001");
+            assertFalse(bookingService.expirePending(30L, cutoff));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void expiryLeavesFreshBookingUntouched() {
+        LocalDateTime cutoff = LocalDateTime.now(clock).minusMinutes(30);
+        booking.setBookingCreatedAt(cutoff.plusMinutes(1));
+        assertFalse(bookingService.expirePending(30L, cutoff));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void expiryLeavesAnySuccessfulPaymentUntouched() {
+        LocalDateTime cutoff = LocalDateTime.now(clock).minusMinutes(30);
+        booking.setBookingCreatedAt(cutoff.minusMinutes(1));
+        when(paymentRepository.existsByBookingBookingIdAndPaymentStatus(30L, "SUCCESS")).thenReturn(true);
+        assertFalse(bookingService.expirePending(30L, cutoff));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void expiryLeavesUnresolvedVnpayEvenWhenAttemptIsOld() {
+        LocalDateTime cutoff = LocalDateTime.now(clock).minusMinutes(30);
+        booking.setBookingCreatedAt(cutoff.minusDays(1));
+        Payment attempt = new Payment();
+        attempt.setPaymentStatus("PENDING");
+        attempt.setPaymentProviderTxnId("VNP0123456789ABCDEF0123456789ABCDEF");
+        attempt.setPaymentCreatedAt(cutoff.minusDays(1));
+        when(paymentRepository.findByBookingBookingIdAndPaymentMethodAndPaymentProviderTxnIdStartingWith(
+                30L, "VNPAY", "VNP")).thenReturn(List.of(attempt));
+        assertFalse(bookingService.expirePending(30L, cutoff));
         verify(bookingRepository, never()).save(any());
     }
 

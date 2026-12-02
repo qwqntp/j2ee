@@ -385,6 +385,27 @@ public class BookingService {
                     "Only pending unpaid bookings can be cancelled");
         }
 
+        return cancelPendingBooking(booking);
+    }
+
+    @Transactional
+    public boolean expirePending(Long id, LocalDateTime cutoff) {
+        Booking booking = bookingRepository.findByIdForUpdate(id).orElse(null);
+        if (booking == null || !"PENDING".equals(booking.getBookingStatus())
+                || booking.getBookingCreatedAt() == null
+                || !booking.getBookingCreatedAt().isBefore(cutoff)) {
+            return false;
+        }
+        if (paymentRepository.existsByBookingBookingIdAndPaymentStatus(id, "SUCCESS")
+                || VnpayPaymentService.managedAttempts(paymentRepository, id).stream()
+                .anyMatch(payment -> "PENDING".equals(payment.getPaymentStatus()))) {
+            return false;
+        }
+        cancelPendingBooking(booking);
+        return true;
+    }
+
+    private BookingResponse cancelPendingBooking(Booking booking) {
         TourDeparture departure = departureRepository
                 .findByIdForUpdate(booking.getDeparture().getDepartureId())
                 .orElseThrow(() -> new NoSuchElementException("Departure not found"));
