@@ -72,7 +72,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Object[]> successfulByTour(@Param("from") LocalDateTime from,
                                     @Param("to") LocalDateTime to);
 
-    @Query("select new com.j2ee.tour.dto.response.AdminStatsResponse.DashboardItem("
+    @Query("select new com.j2ee.tour.dto.response.AdminStatsResponse$DashboardItem("
             + "p.paymentId, p.paymentProviderTxnId, p.paymentAmount, p.paymentStatus, p.paymentCreatedAt) "
             + "from Payment p where p.paymentStatus = 'FAILED' "
             + "and p.paymentCreatedAt between :from and :to "

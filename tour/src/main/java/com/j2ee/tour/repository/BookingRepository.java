@@ -43,7 +43,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
             + "order by count(b) desc")
     List<Object[]> findTopToursByBookingCount(Pageable pageable);
 
-    @Query("select new com.j2ee.tour.dto.response.AdminStatsResponse.DashboardItem("
+    @Query("select new com.j2ee.tour.dto.response.AdminStatsResponse$DashboardItem("
             + "b.bookingId, b.bookingCode, b.bookingTotalAmount, b.bookingStatus, b.bookingCreatedAt) "
             + "from Booking b where b.bookingCreatedAt between :from and :to "
             + "order by b.bookingCreatedAt desc, b.bookingId desc")
