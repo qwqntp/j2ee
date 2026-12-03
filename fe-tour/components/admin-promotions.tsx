@@ -9,6 +9,7 @@ import {
   updatePromotion,
 } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminPagination, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
 import { lastAvailablePage } from "@/lib/admin-pagination";
 import { useAdminQueryState } from "@/lib/use-admin-query-state";
@@ -120,7 +121,6 @@ export function AdminPromotions() {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const filter = useMemo<PromotionFilter>(() => ({ lifecycle, query: search }), [lifecycle, search]);
@@ -171,14 +171,12 @@ export function AdminPromotions() {
   function startCreate() {
     setEditingId(null);
     setForm({ ...EMPTY_FORM });
-    setNotice(null);
     setError(null);
   }
 
   function startEdit(promotion: Promotion) {
     setEditingId(promotion.id);
     setForm(draftFrom(promotion));
-    setNotice(null);
     setError(null);
   }
 
@@ -187,7 +185,6 @@ export function AdminPromotions() {
     if (!form) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
@@ -197,7 +194,7 @@ export function AdminPromotions() {
       } else {
         await updatePromotion(session.accessToken, editingId, input);
       }
-      setNotice("Promotion saved.");
+      publishFlash("Promotion saved.");
       setForm(null);
       setEditingId(null);
       setReloadKey((key) => key + 1);
@@ -211,7 +208,6 @@ export function AdminPromotions() {
   async function toggleActive(promotion: Promotion) {
     setTogglingId(promotion.id);
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
@@ -220,7 +216,7 @@ export function AdminPromotions() {
         promotion.id,
         inputWithActive(promotion, promotion.active !== true),
       );
-      setNotice("Promotion saved.");
+      publishFlash("Promotion saved.");
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not update the promotion.");
@@ -231,13 +227,12 @@ export function AdminPromotions() {
 
   async function removePromotion(promotion: Promotion) {
     setError(null);
-    setNotice(null);
     setBusyDeleteId(promotion.id);
     try {
       const session = await getSession();
       if (!session) return;
       await deletePromotion(session.accessToken, promotion.id);
-      setNotice("Promotion deleted.");
+      publishFlash("Promotion deleted.");
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not delete the promotion.");
@@ -263,14 +258,6 @@ export function AdminPromotions() {
           className="admin-notice mt-5"
         >
           {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="admin-success mt-5"
-        >
-          {notice}
         </p>
       ) : null}
 

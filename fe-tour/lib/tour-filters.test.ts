@@ -4,6 +4,7 @@ import {
   buildTourApiQuery,
   buildTourHref,
   buildTourSearchParams,
+  buildTourSortHref,
   hasActiveTourFilters,
   parseTourPage,
   readTourFilters,
@@ -105,6 +106,13 @@ describe("URL and API query builders", () => {
     minDays: "2",
     sort: "dateAsc" as const,
   };
+
+  it("changes sorting without losing query parameters and resets pagination", () => {
+    expect(buildTourSortHref("keyword=hue&minPrice=1000&page=2&tag=a&tag=b", "priceAsc"))
+      .toBe("/tours?keyword=hue&minPrice=1000&tag=a&tag=b&sort=priceAsc");
+    expect(buildTourSortHref("keyword=hue&sort=priceAsc&page=3", ""))
+      .toBe("/tours?keyword=hue");
+  });
 
   it("omits empty values and page 0 from the page URL", () => {
     const params = buildTourSearchParams(filters, 0);

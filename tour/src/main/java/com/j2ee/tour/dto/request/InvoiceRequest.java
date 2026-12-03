@@ -1,4 +1,6 @@
 package com.j2ee.tour.dto.request;
+import com.j2ee.tour.common.ValidPhone;
+import com.j2ee.tour.common.PhoneNumbers;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
@@ -19,8 +21,9 @@ public record InvoiceRequest(
         @NotNull @DecimalMin("0") BigDecimal totalAmount,
         @Pattern(regexp = "CASH|VNPAY|MOMO|CARD") String paymentMethod,
         @Size(max = 255) String customerName,
-        @Size(max = 20) String customerPhone,
+        @ValidPhone String customerPhone,
         @Email @Size(max = 255) String customerEmail,
         List<Long> promotionIds
 ) {
+    public InvoiceRequest { customerPhone = PhoneNumbers.normalize(customerPhone); }
 }

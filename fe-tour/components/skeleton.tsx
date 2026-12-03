@@ -113,9 +113,13 @@ export function ProfileSkeleton() {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading your profile…</span>
-      <div aria-hidden="true" className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="h-[34rem] animate-pulse rounded-[4px] bg-sage/20" />
-        <div className="h-80 animate-pulse rounded-[4px] bg-sage/20" />
+      <div aria-hidden="true" className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+        <div className="space-y-5"><div className="h-16 animate-pulse rounded-xl bg-sage/20" /><div className="h-36 animate-pulse rounded-xl bg-sage/20" /></div>
+        <div className="space-y-6 rounded-2xl border border-line bg-white p-8">
+          <div className="h-7 w-48 animate-pulse rounded bg-sage/20" />
+          <div className="h-4 w-2/3 animate-pulse rounded bg-sage/20" />
+          <div className="grid gap-5 sm:grid-cols-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-20 animate-pulse rounded-lg bg-sage/20" />)}</div>
+        </div>
       </div>
     </div>
   );

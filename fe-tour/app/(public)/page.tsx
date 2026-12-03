@@ -12,23 +12,18 @@ import { loadFeaturedTours } from "@/lib/tours";
 
 export default function HomePage() {
   return (
-    <>
-      <section className="relative isolate overflow-hidden bg-forest">
+    <div className="home-editorial">
+      <section className="home-hero relative isolate overflow-hidden bg-forest">
         <Photo
           src="/images/hero-lan-ha.jpg"
           alt="Limestone islands rising from the green water of Lan Ha Bay"
           className="absolute inset-0 h-full w-full"
           eager
         />
-        <div className="absolute inset-0 bg-forest/55" />
-        <div className="absolute inset-0 bg-linear-to-t from-charcoal/80 via-charcoal/20 to-transparent" />
+        <div className="home-hero-shade absolute inset-0" aria-hidden="true" />
 
-        <div className="shell relative flex min-h-[620px] flex-col justify-end py-16 sm:min-h-[680px] sm:py-20 lg:min-h-[740px]">
+        <div className="home-hero-content shell relative flex min-h-[620px] flex-col justify-end py-16 sm:min-h-[680px] sm:py-20 lg:min-h-[740px]">
           <div className="max-w-3xl">
-            <p className="eyebrow flex items-center gap-3 text-ivory/80">
-              <span className="h-px w-10 bg-ivory/50" />
-              Vietnam, unhurried
-            </p>
             <h1 className="mt-6 font-display text-5xl leading-[0.98] tracking-tight text-white sm:text-6xl lg:text-7xl">
               Travel deeper than the guidebook.
             </h1>
@@ -76,7 +71,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="destinations" className="shell py-20 sm:py-24">
+      <section id="destinations" className="home-destinations shell py-20 sm:py-24">
         <SectionHeading
           eyebrow="Destinations"
           title="Four places worth slowing down for."
@@ -84,25 +79,23 @@ export default function HomePage() {
           action={{ href: "/tours", label: "See all journeys" }}
         />
 
-        <div className="mt-10 grid gap-6 md:grid-cols-12">
+        <div className="home-destination-grid mt-10 grid gap-6 md:grid-cols-12">
           {destinations.map((destination, index) => (
             <Link
               key={destination.name}
               href="/tours"
               className={`group block ${index === 0 || index === 3 ? "md:col-span-7" : "md:col-span-5"}`}
             >
-              <div className="relative h-[280px] overflow-hidden rounded-[3px] bg-sage/20 sm:h-[340px] lg:h-[380px]">
+              <div className="home-destination-image relative h-[280px] overflow-hidden rounded-[3px] bg-sage/20 sm:h-[340px] lg:h-[380px]">
                 <Photo
                   src={destination.image}
                   alt={destination.alt}
                   className="absolute inset-0 h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
                 />
-                <span className="absolute left-3 top-3 rounded-[2px] bg-ivory/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-forest">
-                  {destination.region}
-                </span>
               </div>
               <div className="mt-4 flex items-start justify-between gap-4">
                 <div>
+                  <p className="home-region">{destination.region}</p>
                   <h3 className="font-display text-2xl tracking-tight text-charcoal transition-colors group-hover:text-forest">
                     {destination.name}
                   </h3>
@@ -117,7 +110,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="experiences" className="shell py-20 sm:py-24">
+      <section id="experiences" className="home-experiences shell py-20 sm:py-24">
         <SectionHeading
           eyebrow="Curated experiences"
           title="Journeys we know by heart."
@@ -132,7 +125,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="stories" className="border-y border-line bg-white/50">
+      <section id="stories" className="home-stories bg-white/50">
         <div className="shell py-20 sm:py-24">
           <SectionHeading
             eyebrow="Travel notes"
@@ -168,7 +161,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="why" className="border-t border-line bg-white/50">
+      <section id="why" className="home-why bg-white/50">
         <div className="shell py-20 sm:py-24">
           <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
             <div>
@@ -242,7 +235,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -263,7 +256,7 @@ async function FeaturedJourneys() {
 
   return (
     <>
-      <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="home-tour-grid grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
         {tours.map((tour) => (
           <TourCard key={tour.id} tour={tour} />
         ))}

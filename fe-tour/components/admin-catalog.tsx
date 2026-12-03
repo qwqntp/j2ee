@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { catalogInput, catalogTabs } from "@/lib/admin-catalog";
+import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
+import { publishFlash } from "@/lib/flash";
 import {
   ApiError,
   createAccommodation,
@@ -200,6 +202,7 @@ export function AdminCatalog() {
   const [loadedResource, setLoadedResource] = useState<CatalogResource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const [form, setForm] = useState<Record<string, string> | null>(null);
@@ -306,6 +309,10 @@ export function AdminCatalog() {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
+    if (resource === "guides" && !isValidOptionalPhone(form.phone)) {
+      setPhoneTouched(true);
+      return;
+    }
     setError(null);
     setNotice(null);
     let input: CatalogInput;
@@ -322,7 +329,7 @@ export function AdminCatalog() {
       await saveRow(resource, session.accessToken, editingId, input);
       try {
         await revalidateAdminCache();
-        setNotice("Saved.");
+        publishFlash("Saved.");
       } catch {
         setNotice("Saved, but the public cache was not refreshed.");
       }
@@ -346,7 +353,7 @@ export function AdminCatalog() {
       await removeRow(resource, session.accessToken, row.id);
       try {
         await revalidateAdminCache();
-        setNotice("Deleted.");
+        publishFlash("Deleted.");
       } catch {
         setNotice("Deleted, but the public cache was not refreshed.");
       }
@@ -456,7 +463,13 @@ export function AdminCatalog() {
                 ) : (
                   <input
                     id={`catalog-${field.name}`}
-                    type={field.kind === "number" ? "number" : "text"}
+                    type={field.name === "phone" ? "tel" : field.kind === "number" ? "number" : "text"}
+                    inputMode={field.name === "phone" ? "tel" : undefined}
+                    autoComplete={field.name === "phone" ? "tel" : undefined}
+                    maxLength={field.name === "phone" ? 20 : undefined}
+                    onBlur={field.name === "phone" ? () => setPhoneTouched(true) : undefined}
+                    aria-invalid={field.name === "phone" && phoneTouched && !isValidOptionalPhone(form.phone)}
+                    aria-describedby={field.name === "phone" && phoneTouched && !isValidOptionalPhone(form.phone) ? "catalog-phone-error" : undefined}
                     className="field"
                     value={form[field.name] ?? ""}
                     onChange={(event) =>
@@ -464,6 +477,7 @@ export function AdminCatalog() {
                     }
                   />
                 )}
+                {field.name === "phone" && phoneTouched && !isValidOptionalPhone(form.phone) && <p id="catalog-phone-error" className="mt-1 text-sm text-red-700">{PHONE_ERROR}</p>}
                 {field.fromTours ? (
                   <p className="mt-1 text-xs text-muted">
                     Dropdown shows the first 100 tours.

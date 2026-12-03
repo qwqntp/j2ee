@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import {
   AdminEmptyState,
   AdminListPanel,
@@ -19,7 +20,6 @@ export function AdminRatings() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState("");
@@ -60,18 +60,17 @@ export function AdminRatings() {
   async function change(id: number, action: "approve" | "reject" | "delete") {
     setBusyId(id);
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
       if (action === "delete") {
         await deleteRating(session.accessToken, id);
-        setNotice("Rating deleted.");
+        publishFlash("Rating deleted.");
       } else {
         await moderateRating(session.accessToken, id, {
           status: action === "approve" ? "APPROVED" : "REJECTED",
         });
-        setNotice(action === "approve" ? "Rating approved." : "Rating rejected.");
+        publishFlash(action === "approve" ? "Rating approved." : "Rating rejected.");
       }
       setReloadKey((key) => key + 1);
     } catch (err) {
@@ -110,7 +109,6 @@ export function AdminRatings() {
       </form>
 
       {error ? <p role="alert" className="admin-notice mt-5 text-sm text-terracotta">{error}</p> : null}
-      {notice ? <p role="status" className="admin-notice mt-5 text-sm text-forest">{notice}</p> : null}
 
       <AdminListPanel busy={loading} >
         {!loading && ratings.length === 0 ? (

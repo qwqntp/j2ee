@@ -1,4 +1,5 @@
 import type { TravelerInput } from "./api";
+import { isValidOptionalPhone, PHONE_ERROR } from "./phone";
 
 export const GENDERS = ["MALE", "FEMALE", "OTHER"] as const;
 export type Gender = (typeof GENDERS)[number];
@@ -82,6 +83,7 @@ export function validateTravelerDrafts(travelers: TravelerDraft[]): string | nul
     if (traveler.phone.trim().length > 20) {
       return `${label}: phone must be at most 20 characters.`;
     }
+    if (!isValidOptionalPhone(traveler.phone)) return `${label}: ${PHONE_ERROR}`;
     if (traveler.email.trim() && !EMAIL_PATTERN.test(traveler.email.trim())) {
       return `${label}: enter a valid email address.`;
     }

@@ -1,4 +1,6 @@
 package com.j2ee.tour.dto.request;
+import com.j2ee.tour.common.ValidPhone;
+import com.j2ee.tour.common.PhoneNumbers;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -20,8 +22,7 @@ public record ProfileRequest(
         @Size(max = 255, message = "Email must be at most 255 characters")
         String email,
 
-        @Size(max = 20, message = "Phone must be at most 20 characters")
-        String phone,
+        @ValidPhone String phone,
 
         @Size(max = 255, message = "Address must be at most 255 characters")
         String address,
@@ -29,4 +30,5 @@ public record ProfileRequest(
         @PastOrPresent(message = "Date of birth must not be in the future")
         LocalDate dateOfBirth
 ) {
+    public ProfileRequest { phone = PhoneNumbers.normalize(phone); }
 }

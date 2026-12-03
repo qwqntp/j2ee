@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
 import { AdminIcon } from "@/components/admin/admin-icons";
@@ -68,7 +69,7 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
       };
       if (form.id === null) {
         await createDeparture(session.accessToken, input);
-        setNotice("Departure created.");
+        savedNotice = "Departure created.";
       } else {
         await updateDeparture(session.accessToken, form.id, input);
         savedNotice = form.status === "CANCELLED"
@@ -77,7 +78,8 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
       }
       try {
         await revalidateAdminCache(tour.id);
-        setNotice(savedNotice);
+        if (form.status === "CANCELLED") setNotice(savedNotice);
+        else publishFlash(savedNotice);
       } catch {
         setNotice(`${savedNotice} Saved, but the public cache was not refreshed.`);
       }
@@ -100,7 +102,7 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
       await deleteDeparture(session.accessToken, departure.id);
       try {
         await revalidateAdminCache(tour.id);
-        setNotice("Departure deleted.");
+        publishFlash("Departure deleted.");
       } catch {
         setNotice("Deleted, but the public cache was not refreshed.");
       }

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ensureSession, getStoredSession, signOut, useSession } from "@/lib/auth";
 import { consoleHome, isConsoleRole } from "@/lib/admin-permissions";
 import { accountMenuDestination } from "@/lib/account-menu";
-import { IconArrowRight, IconChevronRight, IconCompass, IconMenu, IconUsers } from "./icons";
+import { IconArrowRight, IconChevronRight, IconCompass, IconMenu, IconShield, IconUsers } from "./icons";
 
 const links = [
   { href: "/tours", label: "Journeys" },
@@ -46,8 +46,8 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-ivory">
-      <div className="shell flex h-20 items-center justify-between gap-6">
+    <header className="site-header sticky top-0 z-40 bg-ivory">
+      <div className="site-header-inner flex h-20 items-center justify-between gap-6">
         <Link href="/" className="group flex items-baseline gap-3" aria-label="Hành Trình home">
           <span className="font-display text-[1.65rem] leading-none tracking-tight text-forest">
             Hành Trình
@@ -57,7 +57,7 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 text-sm md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-7 text-sm xl:flex" aria-label="Main">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -69,10 +69,10 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-6 md:flex">
+        <div className="hidden items-center gap-6 xl:flex xl:justify-self-end">
           {account ? (
             <details ref={accountMenu} className="storefront-dropdown relative">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[3px] border border-line bg-white/60 py-1 pl-1 pr-3 text-sm transition-colors hover:border-forest [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-1 pl-1 pr-3 text-sm transition-colors hover:text-forest [&::-webkit-details-marker]:hidden">
                 <span
                   aria-hidden="true"
                   className="grid h-8 w-8 place-items-center rounded-full bg-forest text-xs font-semibold text-white"
@@ -84,7 +84,7 @@ export function SiteHeader() {
                 </span>
                 <IconChevronRight className="dropdown-chevron h-3.5 w-3.5 rotate-90 text-muted" />
               </summary>
-              <div className="dropdown-panel absolute right-0 top-12 w-72 rounded-[3px] border border-line bg-ivory p-4 shadow-panel">
+              <div className="dropdown-panel absolute right-0 top-full mt-2 w-72 rounded-[3px] border border-line bg-ivory p-4 shadow-panel">
                 <p className="eyebrow text-terracotta">Signed in</p>
                 <p className="mt-2 truncate font-medium text-charcoal">{account.username}</p>
                 {isConsoleRole(account.roleName) ? <p className="mt-1 text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
@@ -113,8 +113,9 @@ export function SiteHeader() {
                   <Link
                     href={consoleHome(account.roleName)}
                     onClick={() => accountMenu.current?.removeAttribute("open")}
-                    className="flex min-h-11 items-center gap-2 border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                    className="flex min-h-11 items-center gap-2 rounded-[2px] border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
                   >
+                    <IconShield className="h-4 w-4 text-forest" />
                     Admin console
                     <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
                   </Link>
@@ -124,8 +125,9 @@ export function SiteHeader() {
                     type="button"
                     onClick={handleSignOut}
                     disabled={signingOut}
-                    className="w-full rounded-[2px] px-3 py-2 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex min-h-11 w-full items-center gap-2 rounded-[2px] px-3 py-2 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
                   >
+                    <IconArrowRight className="h-4 w-4" />
                     {signingOut ? "Signing out…" : "Sign out"}
                   </button>
                 </div>
@@ -146,12 +148,12 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <details ref={menu} className="storefront-dropdown relative md:hidden">
+        <details ref={menu} className="storefront-dropdown relative xl:hidden">
           <summary className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-[3px] border border-line text-charcoal transition-colors hover:border-forest hover:text-forest [&::-webkit-details-marker]:hidden">
             <IconMenu />
             <span className="sr-only">Open menu</span>
           </summary>
-          <div className="dropdown-panel absolute right-0 top-14 w-64 rounded-[3px] border border-line bg-ivory p-2 shadow-panel">
+          <div className="dropdown-panel absolute right-0 top-full mt-2 w-64 rounded-[3px] border border-line bg-ivory p-2 shadow-panel">
             <nav
               aria-label="Mobile"
               className="flex flex-col"
@@ -212,6 +214,7 @@ export function SiteHeader() {
                         href={consoleHome(account.roleName)}
                         className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
                       >
+                        <IconShield className="h-4 w-4 text-forest" />
                         Admin console
                         <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
                       </Link>
@@ -220,8 +223,9 @@ export function SiteHeader() {
                       type="button"
                       onClick={handleSignOut}
                       disabled={signingOut}
-                      className="w-full rounded-[2px] px-4 py-3 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="flex min-h-11 w-full items-center gap-2 rounded-[2px] px-4 py-3 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
                     >
+                      <IconArrowRight className="h-4 w-4" />
                       {signingOut ? "Signing out…" : "Sign out"}
                     </button>
                   </>

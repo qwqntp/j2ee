@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "libphonenumber-js": "^1.13.17",
     "next": "^16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"

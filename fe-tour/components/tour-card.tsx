@@ -13,7 +13,7 @@ export function TourCard({ tour }: { tour: TourSummary }) {
   return (
     <article className="group">
       <Link href={`/tours/${tour.id}`} className="block">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[3px] bg-sage/20">
+        <div className="tour-card-image relative aspect-[4/3] overflow-hidden rounded-[3px] bg-sage/20">
           <TourImage
             src={tour.imageUrl}
             alt={tour.name}
@@ -34,7 +34,7 @@ export function TourCard({ tour }: { tour: TourSummary }) {
           ) : null}
         </div>
 
-        <div className="pt-5">
+        <div className="tour-card-content pt-5">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
             Vietnam · Small group
           </p>
@@ -48,7 +48,7 @@ export function TourCard({ tour }: { tour: TourSummary }) {
             {tour.description ?? "A small-group journey through Vietnam, planned with care."}
           </p>
 
-          <div className="mt-5 flex items-end justify-between gap-4 border-t border-line pt-4">
+          <div className="tour-card-details mt-5 flex items-end justify-between gap-4 border-t border-line pt-4">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                 Next departure
@@ -62,7 +62,7 @@ export function TourCard({ tour }: { tour: TourSummary }) {
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                 From
               </p>
-              <p className="mt-1 text-base font-semibold text-forest">
+              <p className="tour-card-price mt-1 text-base font-semibold text-forest">
                 {formatPrice(tour.priceFrom)}
               </p>
             </div>

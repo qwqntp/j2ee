@@ -27,34 +27,17 @@ type Props = { searchParams: Promise<TourSearchParams> };
 
 export default function ToursPage({ searchParams }: Props) {
   return (
-    <>
-      <section className="border-b border-line bg-white/50">
-        <div className="shell py-14 sm:py-20">
-          <div className="grid gap-8 lg:grid-cols-[1fr_0.8fr] lg:items-end">
-            <div>
-              <p className="eyebrow text-terracotta">The collection</p>
-              <h1 className="mt-3 font-display text-5xl leading-[0.98] tracking-tight text-charcoal sm:text-6xl">
-                Journeys
-              </h1>
-              <p className="mt-5 max-w-2xl text-lg leading-8 text-muted">
-                A small collection of routes we know well. Search by place or mood, narrow the
-                dates and budget, then pick a departure that leaves a little room to wander.
-              </p>
-            </div>
-            <p className="max-w-sm text-sm leading-6 text-muted lg:justify-self-end">
-              Every journey is run by our own guides in Vietnam. If you cannot find the right fit,
-              write to us and we will help you plan.
-            </p>
-          </div>
-        </div>
+    <div className="catalogue-page">
+      <section className="shell catalogue-intro">
+        <h1>Journeys</h1>
+        <p>A small collection of routes we know well, with room to wander.</p>
       </section>
-
-      <section className="shell py-12 sm:py-16">
+      <section className="shell catalogue-results">
         <Suspense fallback={<TourGridSkeleton count={6} />}>
           <TourResults searchParams={searchParams} />
         </Suspense>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -66,10 +49,9 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
 
   await connection();
 
-  const destinations = await loadTourDestinations();
-
   let result: Awaited<ReturnType<typeof loadTours>> | null = null;
   let backendError: string | null = null;
+  const destinations = await loadTourDestinations();
 
   try {
     result = await loadTours(filters, page);
@@ -84,7 +66,7 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
   if (!result) {
     return (
       <>
-        <TourFiltersForm filters={filters} destinations={destinations} />
+        <TourFiltersForm key={buildTourHref(filters)} filters={filters} destinations={destinations} />
         <div
           role="alert"
           className="mt-8 rounded-[4px] border border-terracotta/40 bg-terracotta/10 p-5"
@@ -106,19 +88,7 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
 
   return (
     <>
-      <TourFiltersForm filters={filters} destinations={destinations} />
-
-      <div className="mt-10 flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <p className="text-sm text-muted" aria-live="polite">
-          {countLabel}
-          {active ? " match your filters" : ""}
-        </p>
-        {active ? (
-          <Link href="/tours" className="text-sm font-medium text-forest hover:underline">
-            View the full collection
-          </Link>
-        ) : null}
-      </div>
+      <TourFiltersForm key={buildTourHref(filters)} filters={filters} destinations={destinations} countLabel={countLabel} />
 
       {result.content.length === 0 ? (
         <div className="mt-8">
@@ -143,7 +113,7 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
           />
         </div>
       ) : (
-        <div className="mt-10 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="catalogue-grid mt-8 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
           {result.content.map((tour) => (
             <TourCard key={tour.id} tour={tour} />
           ))}

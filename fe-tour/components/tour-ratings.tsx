@@ -10,9 +10,10 @@ import type { TourRatingPage } from "@/lib/types";
 type Props = {
   tourId: number;
   bookingId?: number;
+  detailPage?: boolean;
 };
 
-export function TourRatings({ tourId, bookingId }: Props) {
+export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
   const [page, setPage] = useState<TourRatingPage | null>(null);
   const [pageNumber, setPageNumber] = useState(0);
   const [rating, setRating] = useState(5);
@@ -106,7 +107,7 @@ export function TourRatings({ tourId, bookingId }: Props) {
         </p>
       )}
 
-      {controls ? (
+      {controls && (!detailPage || (page?.totalPages ?? 0) > 1) ? (
         <nav aria-label="Review pages" className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <p className="text-xs text-muted">{controls.label}</p>
           <div className="flex items-center gap-2">

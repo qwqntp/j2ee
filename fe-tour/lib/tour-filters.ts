@@ -129,6 +129,16 @@ export function buildTourHref(filters: TourFilters, page = 0): string {
   return search ? `/tours?${search}` : "/tours";
 }
 
+/** Change only the sort in the current URL, returning to the first page. */
+export function buildTourSortHref(currentSearch: string, nextSort: TourSort | ""): string {
+  const params = new URLSearchParams(currentSearch);
+  params.delete("page");
+  if (nextSort) params.set("sort", nextSort);
+  else params.delete("sort");
+  const search = params.toString();
+  return search ? `/tours?${search}` : "/tours";
+}
+
 /** API query, including paging; keeps the backend parameter names exactly. */
 export function buildTourApiQuery(filters: TourFilters, page: number, size: number): string {
   const params = buildTourSearchParams(filters, page);

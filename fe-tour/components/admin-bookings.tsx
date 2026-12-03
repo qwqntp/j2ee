@@ -1,4 +1,6 @@
 "use client";
+import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
+import { publishFlash } from "@/lib/flash";
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -126,7 +128,6 @@ export function AdminBookings() {
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [creating, setCreating] = useState(false);
   const [createForm, setCreateForm] = useState({
@@ -136,8 +137,12 @@ export function AdminBookings() {
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [departures, setDepartures] = useState<TourDeparture[]>([]);
   const [createBusy, setCreateBusy] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState<Record<number, boolean>>({});
+  const [phonesSubmitted, setPhonesSubmitted] = useState(false);
 
   async function openCreate() {
+    setPhoneTouched({});
+    setPhonesSubmitted(false);
     setCreateForm({ departureId: "", guestCount: "1", accountId: "", note: "",
       travelers: [{ fullName: "", phone: "" }] });
     setCreating(true);
@@ -157,6 +162,8 @@ export function AdminBookings() {
 
   async function submitCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setPhonesSubmitted(true);
+    if (createForm.travelers.some((traveler) => !isValidOptionalPhone(traveler.phone))) return;
     setCreateBusy(true);
     setError(null);
     try {
@@ -174,7 +181,7 @@ export function AdminBookings() {
         Number(createForm.departureId), Number(createForm.guestCount), Number(createForm.accountId),
         createForm.note.trim() || undefined, travelers,
       ));
-      setNotice(`Booking ${created.bookingCode} created.`);
+      publishFlash(`Booking ${created.bookingCode} created.`);
       setCreating(false);
       setReloadKey((key) => key + 1);
     } catch (err) {
@@ -395,14 +402,13 @@ export function AdminBookings() {
   ) {
     setBusyId(booking.id);
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
       await action(session.accessToken);
       invalidatePayments(booking.id);
       invalidateDetail(booking.id);
-      setNotice(message);
+      publishFlash(message);
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The action failed. Try again.");
@@ -492,13 +498,17 @@ export function AdminBookings() {
                     <label htmlFor={`admin-traveler-phone-${index}`} className="label">
                       Phone (optional)
                     </label>
-                    <input id={`admin-traveler-phone-${index}`} maxLength={20} className="field"
+                    <input id={`admin-traveler-phone-${index}`} type="tel" inputMode="tel" autoComplete="tel" maxLength={20} className="field"
                       value={traveler.phone ?? ""}
+                      onBlur={() => setPhoneTouched((current) => ({ ...current, [index]: true }))}
+                      aria-invalid={(phonesSubmitted || phoneTouched[index]) && !isValidOptionalPhone(traveler.phone)}
+                      aria-describedby={(phonesSubmitted || phoneTouched[index]) && !isValidOptionalPhone(traveler.phone) ? `admin-traveler-phone-error-${index}` : undefined}
                       onChange={(event) => setCreateForm((current) => ({
                         ...current,
                         travelers: current.travelers.map((row, rowIndex) =>
                           rowIndex === index ? { ...row, phone: event.target.value } : row),
                       }))} />
+                    {(phonesSubmitted || phoneTouched[index]) && !isValidOptionalPhone(traveler.phone) && <p id={`admin-traveler-phone-error-${index}`} className="mt-1 text-sm text-red-700">{PHONE_ERROR}</p>}
                   </div>
                 </div>
               ))}
@@ -626,14 +636,6 @@ export function AdminBookings() {
             Try again
           </button>
         </div>
-      ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className="admin-success mt-5"
-        >
-          {notice}
-        </p>
       ) : null}
 
       {bookings.length === 0 ? (

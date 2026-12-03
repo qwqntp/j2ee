@@ -51,6 +51,7 @@ export type TourDetail = {
   id: number;
   name: string;
   description: string | null;
+  durationDays?: number | null;
   status: string;
   accommodationName: string | null;
   accommodationRating: number | null;

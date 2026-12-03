@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
 import {
   TOUR_SORT_OPTIONS,
   buildTourHref,
+  buildTourSortHref,
   hasActiveTourFilters,
-  tourFiltersFromFormData,
+  readTourFilters,
   validateTourFilters,
   type TourFilters,
+  type TourSort,
 } from "@/lib/tour-filters";
 import type { TourDestinationOption } from "@/lib/types";
 import { IconSearch } from "./icons";
@@ -17,215 +19,146 @@ import { IconSearch } from "./icons";
 type Props = {
   filters: TourFilters;
   destinations: TourDestinationOption[];
+  countLabel?: string;
 };
 
-export function TourFiltersForm({ filters, destinations }: Props) {
+type Field = keyof TourFilters;
+
+export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [draft, setDraft] = useState(filters);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const dialog = useRef<HTMLDialogElement>(null);
   const active = hasActiveTourFilters(filters);
 
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function change(field: Field, value: string) {
+    setDraft((current) => ({ ...current, [field]: value }));
+  }
+
+  function apply(event: React.FormEvent) {
     event.preventDefault();
-    const next = tourFiltersFromFormData(new FormData(event.currentTarget));
+    const next = readTourFilters({ ...draft });
     const message = validateTourFilters(next);
     if (message) {
       setError(message);
       return;
     }
     setError(null);
+    dialog.current?.close();
     startTransition(() => router.push(buildTourHref(next)));
   }
 
-  return (
-    <form
-      onSubmit={onSubmit}
-      method="get"
-      action="/tours"
-      aria-label="Filter journeys"
-      className="rounded-[4px] border border-line bg-white p-5 sm:p-6"
-    >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow text-terracotta">Refine the collection</p>
-          <h2 className="mt-2 font-display text-2xl tracking-tight">Find your kind of journey.</h2>
-        </div>
-        {active ? (
-          <Link href="/tours" className="btn-secondary min-h-10 px-4 py-2 text-xs">
-            Clear all
-          </Link>
-        ) : null}
-      </div>
+  function changeSort(value: TourSort | "") {
+    if (value === filters.sort) return;
+    change("sort", value);
+    startTransition(() => router.push(buildTourSortHref(searchParams.toString(), value), { scroll: false }));
+  }
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2">
-          <label htmlFor="filter-keyword" className="label">
-            Search
-          </label>
-          <div className="relative">
-            <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-            <input
-              id="filter-keyword"
-              name="keyword"
-              type="search"
-              maxLength={100}
-              defaultValue={filters.keyword}
-              placeholder="A place or a mood"
-              className="field pl-11"
-            />
+  const groups: { label: string; fields: Field[]; value: string }[] = [
+    { label: "Search", fields: ["keyword"], value: filters.keyword },
+    { label: "Destination", fields: ["destinationId"], value: destinations.find((d) => String(d.id) === filters.destinationId)?.name ?? filters.destinationId },
+    { label: "Min price", fields: ["minPrice"], value: filters.minPrice && `₫${filters.minPrice}` },
+    { label: "Max price", fields: ["maxPrice"], value: filters.maxPrice && `₫${filters.maxPrice}` },
+    { label: "From", fields: ["startFrom"], value: filters.startFrom },
+    { label: "Until", fields: ["startTo"], value: filters.startTo },
+    { label: "Min days", fields: ["minDays"], value: filters.minDays },
+    { label: "Max days", fields: ["maxDays"], value: filters.maxDays },
+  ];
+
+  function fields(prefix: string) {
+    return (
+      <>
+        <details className="catalogue-filter-group">
+          <summary>Destination</summary>
+          <div className="catalogue-filter-popover">
+            <label htmlFor={`${prefix}-destination`}>Destination</label>
+            <select id={`${prefix}-destination`} value={draft.destinationId} onChange={(e) => change("destinationId", e.target.value)}>
+              <option value="">Anywhere</option>
+              {destinations.map((destination) => <option key={destination.id} value={destination.id}>{destination.name}</option>)}
+            </select>
           </div>
-        </div>
+        </details>
+        <details className="catalogue-filter-group">
+          <summary>Budget</summary>
+          <div className="catalogue-filter-popover">
+            <label htmlFor={`${prefix}-min-price`}>Min price (₫)</label>
+            <input id={`${prefix}-min-price`} type="number" min="0" step="any" inputMode="decimal" value={draft.minPrice} onChange={(e) => change("minPrice", e.target.value)} />
+            <label htmlFor={`${prefix}-max-price`}>Max price (₫)</label>
+            <input id={`${prefix}-max-price`} type="number" min="0" step="any" inputMode="decimal" value={draft.maxPrice} onChange={(e) => change("maxPrice", e.target.value)} />
+          </div>
+        </details>
+        <details className="catalogue-filter-group">
+          <summary>Duration</summary>
+          <div className="catalogue-filter-popover">
+            <label htmlFor={`${prefix}-min-days`}>Min days</label>
+            <input id={`${prefix}-min-days`} type="number" min="1" step="1" value={draft.minDays} onChange={(e) => change("minDays", e.target.value)} />
+            <label htmlFor={`${prefix}-max-days`}>Max days</label>
+            <input id={`${prefix}-max-days`} type="number" min="1" step="1" value={draft.maxDays} onChange={(e) => change("maxDays", e.target.value)} />
+          </div>
+        </details>
+        <details className="catalogue-filter-group">
+          <summary>Departure dates</summary>
+          <div className="catalogue-filter-popover">
+            <label htmlFor={`${prefix}-from`}>Departing from</label>
+            <input id={`${prefix}-from`} type="date" value={draft.startFrom} onChange={(e) => change("startFrom", e.target.value)} />
+            <label htmlFor={`${prefix}-to`}>Departing until</label>
+            <input id={`${prefix}-to`} type="date" value={draft.startTo} onChange={(e) => change("startTo", e.target.value)} />
+          </div>
+        </details>
+      </>
+    );
+  }
 
-        <div>
-          <label htmlFor="filter-destination" className="label">
-            Destination
+  return (
+    <div className="catalogue-controls">
+      <form onSubmit={apply} aria-label="Filter journeys">
+        <div className="catalogue-filter-bar">
+          <label className="catalogue-search">
+            <IconSearch className="h-4 w-4" />
+            <span className="sr-only">Search journeys</span>
+            <input type="search" maxLength={100} value={draft.keyword} onChange={(e) => change("keyword", e.target.value)} placeholder="Search a place or a mood" />
           </label>
-          <select
-            id="filter-destination"
-            name="destinationId"
-            defaultValue={filters.destinationId}
-            className="field"
-          >
-            <option value="">Anywhere</option>
-            {destinations.map((destination) => (
-              <option key={destination.id} value={destination.id}>
-                {destination.name}
-              </option>
-            ))}
-          </select>
+          <div className="catalogue-desktop-filters">{fields("desktop")}</div>
+          <button type="button" className="catalogue-mobile-trigger" onClick={() => dialog.current?.showModal()}>Filters</button>
+          <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Filtering…" : "Apply filters"}</button>
         </div>
-
-        <div>
-          <label htmlFor="filter-sort" className="label">
-            Sort by
+        <p className="catalogue-filter-note">Price and date filters match the same upcoming departure.</p>
+        {error ? <p role="alert" className="catalogue-filter-error">{error}</p> : null}
+        <div className="catalogue-result-bar">
+          <p aria-live="polite">{countLabel}{active && countLabel ? " match your filters" : ""}</p>
+          <label>Sort by
+            <select value={draft.sort} onChange={(e) => changeSort(e.target.value as TourSort | "")} disabled={pending}>
+              <option value="">Default order</option>
+              {TOUR_SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
           </label>
-          <select
-            id="filter-sort"
-            name="sort"
-            defaultValue={filters.sort}
-            className="field"
-          >
-            <option value="">Default order</option>
-            {TOUR_SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
         </div>
-
-        <div>
-          <label htmlFor="filter-min-price" className="label">
-            Min price (₫)
-          </label>
-          <input
-            id="filter-min-price"
-            name="minPrice"
-            type="number"
-            min={0}
-            step={1000}
-            inputMode="numeric"
-            defaultValue={filters.minPrice}
-            placeholder="0"
-            className="field"
-          />
+      </form>
+      {active ? (
+        <div className="catalogue-chips" aria-label="Applied filters">
+          {groups.filter((group) => group.value).map((group) => (
+            <Link key={group.label} href={buildTourHref({ ...filters, [group.fields[0]]: "" })} aria-label={`Remove ${group.label} filter`}>
+              {group.label}: {group.value}<span aria-hidden="true"> ×</span>
+            </Link>
+          ))}
+          {filters.sort ? <Link href={buildTourHref({ ...filters, sort: "" })} aria-label="Remove sort">Sort: {TOUR_SORT_OPTIONS.find((option) => option.value === filters.sort)?.label}<span aria-hidden="true"> ×</span></Link> : null}
+          <Link href="/tours" className="catalogue-clear">Clear all</Link>
         </div>
-
-        <div>
-          <label htmlFor="filter-max-price" className="label">
-            Max price (₫)
-          </label>
-          <input
-            id="filter-max-price"
-            name="maxPrice"
-            type="number"
-            min={0}
-            step={1000}
-            inputMode="numeric"
-            defaultValue={filters.maxPrice}
-            placeholder="No limit"
-            className="field"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="filter-min-days" className="label">
-            Min days
-          </label>
-          <input
-            id="filter-min-days"
-            name="minDays"
-            type="number"
-            min={1}
-            step={1}
-            inputMode="numeric"
-            defaultValue={filters.minDays}
-            placeholder="1"
-            className="field"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="filter-max-days" className="label">
-            Max days
-          </label>
-          <input
-            id="filter-max-days"
-            name="maxDays"
-            type="number"
-            min={1}
-            step={1}
-            inputMode="numeric"
-            defaultValue={filters.maxDays}
-            placeholder="Any length"
-            className="field"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="filter-start-from" className="label">
-            Departing from
-          </label>
-          <input
-            id="filter-start-from"
-            name="startFrom"
-            type="date"
-            defaultValue={filters.startFrom}
-            className="field"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="filter-start-to" className="label">
-            Departing until
-          </label>
-          <input
-            id="filter-start-to"
-            name="startTo"
-            type="date"
-            defaultValue={filters.startTo}
-            className="field"
-          />
-        </div>
-      </div>
-
-      {error ? (
-        <p
-          role="alert"
-          className="mt-4 rounded-[3px] border border-terracotta/40 bg-terracotta/10 p-3 text-sm text-terracotta"
-        >
-          {error}
-        </p>
       ) : null}
-
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="text-xs leading-5 text-muted">
-          All supplied price and date filters must match the same upcoming departure.
-        </p>
-        <button type="submit" disabled={pending} className="btn-primary">
-          {pending ? "Filtering…" : "Apply filters"}
-        </button>
-      </div>
-    </form>
+      <dialog ref={dialog} className="catalogue-drawer" aria-labelledby="catalogue-drawer-title">
+        <form onSubmit={apply}>
+          <div className="catalogue-drawer-heading">
+            <h2 id="catalogue-drawer-title">Filter journeys</h2>
+            <button type="button" onClick={() => dialog.current?.close()} aria-label="Close filters">×</button>
+          </div>
+          <div className="catalogue-drawer-fields">{fields("mobile")}</div>
+          <p className="catalogue-filter-note">Price and date filters match the same upcoming departure.</p>
+          {error ? <p role="alert" className="catalogue-filter-error">{error}</p> : null}
+          <button type="submit" className="btn-primary" disabled={pending}>Apply filters</button>
+        </form>
+      </dialog>
+    </div>
   );
 }

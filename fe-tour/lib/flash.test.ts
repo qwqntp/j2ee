@@ -19,6 +19,16 @@ function memoryStorage(seed: Record<string, string> = {}): StorageLike & {
 }
 
 describe("createFlashStore", () => {
+  it("stacks distinct notifications and dismisses only the selected one", () => {
+    const store = createFlashStore(memoryStorage());
+    store.publish("First");
+    store.publish("Second", { variant: "error", description: "Try again" });
+    const messages = store.getAll();
+    expect(messages.map((item) => item.message)).toEqual(["First", "Second"]);
+    expect(messages[1].variant).toBe("error");
+    store.dismiss(messages[0].id);
+    expect(store.getAll().map((item) => item.message)).toEqual(["Second"]);
+  });
   it("publishes a flash and notifies subscribers", () => {
     const storage = memoryStorage();
     const store = createFlashStore(storage);

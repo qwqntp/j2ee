@@ -8,6 +8,7 @@ import { AdminIcon } from "@/components/admin/admin-icons";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 import { AdminEmptyState, AdminListPanel, AdminPageHeading, AdminTableRegion } from "@/components/admin/admin-ui";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import { filterAccounts, isFinalActiveAdmin, type AdminAccountFilter } from "@/lib/admin-accounts";
 import { ApiError, deleteAdminAccount, listAccountRoles, listAdminAccounts } from "@/lib/api";
 import { useAdminQueryState } from "@/lib/use-admin-query-state";
@@ -45,7 +46,6 @@ export function AdminAccounts() {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const filter = useMemo<AdminAccountFilter>(() => ({ query: search, roleName, status }), [search, roleName, status]);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -96,7 +96,7 @@ export function AdminAccounts() {
 
   function accountSaved(message: string) {
     setError(null);
-    setNotice(message);
+    publishFlash(message);
     setReloadKey((key) => key + 1);
   }
 
@@ -104,7 +104,6 @@ export function AdminAccounts() {
     if (deleting || isFinalActiveAdmin(accounts, account.id)) return;
     setDeleting(true);
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
@@ -126,12 +125,11 @@ export function AdminAccounts() {
       <AdminPageHeading title="Accounts"
         description="Review account status, roles, and email verification. Search and filters apply to the current page."
         action={<button type="button" className="btn-primary" disabled={roles.length === 0}
-          onClick={() => { setNotice(null); setEditor({ mode: "add" }); }}>
+          onClick={() => { setEditor({ mode: "add" }); }}>
           <AdminIcon name="plus" className="size-4" /> Add user
         </button>}
       />
       {error && <p role="alert" className="admin-notice mt-5">{error}</p>}
-      {notice && <p role="status" className="admin-success mt-5">{notice}</p>}
 
       <AdminListPanel busy={loading}>
         <div className="admin-filter-bar admin-toolbar">
@@ -169,7 +167,7 @@ export function AdminAccounts() {
                 {visibleAccounts.map((account) => <AdminAccountRow key={account.id} account={account}
                   protectedAdmin={isFinalActiveAdmin(accounts, account.id)} deleting={deleting}
                   onDetails={() => setAccountDetails(account)}
-                  onEdit={() => { setNotice(null); setEditor({ mode: "edit", account }); }}
+                  onEdit={() => { setEditor({ mode: "edit", account }); }}
                   onDelete={() => setAccountToDelete(account)} />)}
               </tbody>
             </table>

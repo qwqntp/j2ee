@@ -1,3 +1,5 @@
+import { isValidOptionalPhone, PHONE_ERROR } from "./phone";
+
 export type ProfileFormValues = {
   name: string;
   email: string;
@@ -63,6 +65,7 @@ export function validateProfile(values: ProfileFormValues, now: Date = new Date(
   }
 
   if (values.phone.trim().length > 20) return "Phone must be at most 20 characters.";
+  if (!isValidOptionalPhone(values.phone)) return `Phone: ${PHONE_ERROR}`;
   if (values.address.trim().length > 255) return "Address must be at most 255 characters.";
 
   if (values.dateOfBirth) {

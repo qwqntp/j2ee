@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import { AdminEmptyState, AdminListPanel, AdminPageHeading, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
 import { AdminIcon } from "@/components/admin/admin-icons";
 import { adminActionStyles } from "@/components/admin/admin-action-styles";
@@ -104,7 +105,7 @@ export function AdminPayments() {
   async function copyTransaction(value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setNotice("Transaction ID copied.");
+      publishFlash("Transaction ID copied.");
     } catch {
       setNotice(`Could not copy the transaction ID: ${value}`);
     }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import {
   AdminEmptyState,
   AdminListPanel,
@@ -27,7 +28,6 @@ export function AdminRefunds() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -56,12 +56,11 @@ export function AdminRefunds() {
   async function change(refund: Refund, status: "APPROVED" | "REJECTED" | "DONE") {
     setBusyId(refund.id);
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
       await updateAdminRefund(session.accessToken, refund.id, { status });
-      setNotice(`Refund ${refund.id} is now ${status}.`);
+      publishFlash(`Refund ${refund.id} is now ${status}.`);
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not update the refund. Try again.");
@@ -80,7 +79,6 @@ export function AdminRefunds() {
       />
 
       {error ? <p role="alert" className="admin-notice mt-5 text-sm text-terracotta">{error}</p> : null}
-      {notice ? <p role="status" className="admin-notice mt-5 text-sm text-forest">{notice}</p> : null}
 
       <AdminListPanel busy={loading}>
         {!loading && refunds.length === 0 ? (

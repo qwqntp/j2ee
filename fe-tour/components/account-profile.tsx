@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { clearSession, ensureSession, saveSession, useSession } from "@/lib/auth";
 import { publishFlash } from "@/lib/flash";
+import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
 import { registerUserRequest } from "@/lib/user-state";
 import {
   profilePayload,
@@ -20,6 +21,8 @@ import {
 } from "@/lib/profile";
 import type { Profile } from "@/lib/types";
 import { ProfileSkeleton } from "./skeleton";
+import { hasProfileChanges, profileInitials } from "./account-profile-helpers";
+import styles from "./account-profile.module.css";
 
 const PROFILE_PATH = "/account/profile";
 const loginHref = `/login?next=${encodeURIComponent(PROFILE_PATH)}`;
@@ -48,6 +51,7 @@ export function AccountProfile() {
   const accountId = session?.account.id ?? null;
   const [ready, setReady] = useState(false);
   const [accountProfile, setAccountProfile] = useState<Profile | null>(null);
+  const [section, setSection] = useState<"details" | "security" | "connected">("details");
 
   useEffect(() => {
     let active = true;
@@ -73,10 +77,66 @@ export function AccountProfile() {
   if (!ready) return <ProfileSkeleton />;
 
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-start">
-      <ProfileForm onLoaded={setAccountProfile} />
-      <ChangePasswordForm profile={accountProfile} />
+    <div className="grid min-w-0 gap-6 md:grid-cols-[15rem_minmax(0,1fr)] md:items-start lg:gap-10">
+      <aside>
+        {accountProfile ? (
+          <div className="mb-5 flex items-center gap-4 px-1 md:mb-7">
+            <div aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-forest font-display text-xl text-white">
+              {profileInitials(accountProfile.name ?? "", accountProfile.username)}
+            </div>
+            <div className="min-w-0">
+              <p className="break-words font-semibold">{accountProfile.name || accountProfile.username}</p>
+              <p className="break-all text-sm text-muted">@{accountProfile.username}</p>
+              <p className="mt-1 text-xs font-medium text-forest">{accountProfile.emailVerified === 1 ? "Email verified" : "Email not verified"}</p>
+            </div>
+          </div>
+        ) : <div className="mb-5 h-16 animate-pulse rounded-xl bg-sage/20" aria-hidden="true" />}
+        <nav aria-label="Account settings sections" className="flex gap-1 overflow-x-auto border-b border-line pb-2 md:flex-col md:overflow-visible md:border-0">
+          {([
+            ["details", "Personal details"],
+            ["security", "Security"],
+            ["connected", "Connected accounts"],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" disabled={!accountProfile && id !== "details"} aria-current={section === id ? "page" : undefined}
+              onClick={() => setSection(id)}
+              className={`min-h-11 shrink-0 rounded-lg px-4 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${section === id ? "bg-forest text-white" : "text-charcoal hover:bg-sage/20"}`}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-w-0">
+        <div className={styles.panel} hidden={section !== "details"}><ProfileForm onLoaded={setAccountProfile} /></div>
+        <div className={styles.panel} hidden={section !== "security"}>{accountProfile && <ChangePasswordForm profile={accountProfile} />}</div>
+        <div className={styles.panel} hidden={section !== "connected"}>{accountProfile && <ConnectedAccounts profile={accountProfile} />}</div>
+      </div>
     </div>
+  );
+}
+
+function ConnectedAccounts({ profile }: { profile: Profile }) {
+  return (
+    <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
+      <h2 className="font-display text-2xl">Connected accounts</h2>
+      <p className="mt-2 border-b border-line pb-6 text-sm leading-6 text-muted">Review the sign-in methods and verification status for your account.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4 py-6">
+        <div className="flex items-center gap-4">
+          <svg aria-hidden="true" className="size-8 shrink-0" viewBox="0 0 48 48">
+            <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4H24v7.6h11a9.4 9.4 0 0 1-4.1 6.2v5h6.6c3.9-3.6 6.1-8.8 6.1-14.8Z" />
+            <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.5H5.8v5.2A20.4 20.4 0 0 0 24 44Z" />
+            <path fill="#FBBC05" d="M12.6 27.7a12.2 12.2 0 0 1 0-7.4v-5.2H5.8a20 20 0 0 0 0 17.8l6.8-5.2Z" />
+            <path fill="#EA4335" d="M24 11.8c3 0 5.6 1 7.7 3l5.8-5.8A19.4 19.4 0 0 0 24 4 20.4 20.4 0 0 0 5.8 15.1l6.8 5.2c1.6-4.9 6.1-8.5 11.4-8.5Z" />
+          </svg>
+          <div><h3 className="font-semibold">Google</h3><p className="text-sm text-muted">{profile.googleLinked ? "Google sign-in is connected." : "Google sign-in is not connected."}</p></div>
+        </div>
+        <span className="rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest">{profile.googleLinked ? "Connected" : "Not connected"}</span>
+      </div>
+      <div className="border-t border-line pt-6">
+        <h3 className="font-semibold">Email verification</h3>
+        <p className="mt-1 break-all text-sm text-muted">{profile.email || "No email address"}</p>
+        <p className="mt-2 text-sm font-medium text-forest">{profile.emailVerified === 1 ? "Verified" : "Not verified"}</p>
+      </div>
+    </section>
   );
 }
 
@@ -91,6 +151,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [touched, setTouched] = useState<Partial<Record<keyof ProfileFormValues, boolean>>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,6 +199,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
   function update<K extends keyof ProfileFormValues>(field: K, value: ProfileFormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }));
     setNotice(null);
+    setError(null);
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -147,6 +209,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
     const validation = validateProfile(values);
     if (validation) {
       setError(validation);
+      setTouched({ name: true, email: true, phone: true, address: true, dateOfBirth: true });
       setNotice(null);
       return;
     }
@@ -171,11 +234,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
       setProfile(updated);
       onLoaded(updated);
       setValues(valuesFromProfile(updated));
-      setNotice(
-        emailChanged
-          ? "Profile saved. We sent a verification link to the new email address."
-          : "Profile saved.",
-      );
+      setNotice(emailChanged ? "Profile saved. We sent a verification link to the new email address." : null);
       publishFlash("Your profile has been saved.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -191,8 +250,9 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="rounded-[4px] border border-line bg-white p-6">
-        <p className="text-sm text-muted">Loading your profile…</p>
+      <div role="status" aria-live="polite" className="rounded-2xl border border-line bg-white p-8">
+        <span className="sr-only">Loading your profile…</span>
+        <div aria-hidden="true" className="space-y-6"><div className="h-7 w-48 animate-pulse rounded bg-sage/20" /><div className="h-4 w-2/3 animate-pulse rounded bg-sage/20" /><div className="grid gap-5 sm:grid-cols-2">{Array.from({length: 5}, (_, i) => <div key={i} className="h-20 animate-pulse rounded-lg bg-sage/20" />)}</div></div>
       </div>
     );
   }
@@ -214,16 +274,19 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
   }
 
   const verified = profile.emailVerified === 1;
+  const validation = validateProfile(values);
+  const validationField = validation?.startsWith("Name") ? "name" : validation?.startsWith("Email") ? "email" : validation?.startsWith("Phone") ? "phone" : validation?.startsWith("Address") ? "address" : validation?.startsWith("Date") ? "dateOfBirth" : null;
+  const inlineError = (field: keyof ProfileFormValues) => {
+    if (field === "phone" && touched.phone && !isValidOptionalPhone(values.phone)) return `Phone: ${PHONE_ERROR}`;
+    return validationField === field && touched[field] ? validation : null;
+  };
 
   return (
-    <section className="rounded-[4px] border border-line bg-white p-6 sm:p-8">
+    <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
         <div>
-          <p className="eyebrow text-terracotta">Account details</p>
-          <h2 className="mt-2 font-display text-2xl tracking-tight">Your profile</h2>
-          <p className="mt-1 text-sm text-muted">
-            Username <span className="font-medium text-charcoal">{profile.username}</span>
-          </p>
+          <h2 className="font-display text-2xl tracking-tight">Personal details</h2>
+          <p className="mt-2 text-sm text-muted">Keep your contact information up to date for your journeys.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {profile.googleLinked ? (
@@ -252,7 +315,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
         </p>
       ) : null}
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-5">
+      <form onSubmit={onSubmit} noValidate className="mt-6 space-y-5">
         <div className="grid min-w-0 gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="profile-name" className="label">
@@ -265,9 +328,13 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               maxLength={255}
               value={values.name}
               onChange={(event) => update("name", event.target.value)}
+              onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+              aria-invalid={!!inlineError("name")}
+              aria-describedby={inlineError("name") ? "profile-name-error" : undefined}
               className="field"
               placeholder="Your name"
             />
+            {inlineError("name") && <p id="profile-name-error" className="mt-1 text-sm text-red-700">{inlineError("name")}</p>}
           </div>
 
           <div>
@@ -281,11 +348,15 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               maxLength={255}
               value={values.email}
               onChange={(event) => update("email", event.target.value)}
+              onBlur={() => setTouched((current) => ({ ...current, email: true }))}
+              aria-invalid={!!inlineError("email")}
+              aria-describedby={inlineError("email") ? "profile-email-error profile-email-help" : "profile-email-help"}
               className="field"
               placeholder="you@example.com"
             />
-            <p className="mt-1.5 text-xs leading-5 text-muted">
-              Changing this address requires re-verification.
+            {inlineError("email") && <p id="profile-email-error" className="mt-1 text-sm text-red-700">{inlineError("email")}</p>}
+            <p id="profile-email-help" className="mt-1.5 text-xs leading-5 text-muted">
+              Changing this address signs you out and requires re-verification.
             </p>
           </div>
 
@@ -296,13 +367,18 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
             <input
               id="profile-phone"
               type="tel"
+              inputMode="tel"
               autoComplete="tel"
               maxLength={20}
               value={values.phone}
               onChange={(event) => update("phone", event.target.value)}
+              onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
+              aria-invalid={!!inlineError("phone")}
+              aria-describedby={inlineError("phone") ? "profile-phone-error" : undefined}
               className="field"
               placeholder="+84 ..."
             />
+            {inlineError("phone") && <p id="profile-phone-error" className="mt-1 text-sm text-red-700">{inlineError("phone")}</p>}
           </div>
 
           <div>
@@ -314,8 +390,12 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               type="date"
               value={values.dateOfBirth}
               onChange={(event) => update("dateOfBirth", event.target.value)}
+              onBlur={() => setTouched((current) => ({ ...current, dateOfBirth: true }))}
+              aria-invalid={!!inlineError("dateOfBirth")}
+              aria-describedby={inlineError("dateOfBirth") ? "profile-birth-error" : undefined}
               className="field"
             />
+            {inlineError("dateOfBirth") && <p id="profile-birth-error" className="mt-1 text-sm text-red-700">{inlineError("dateOfBirth")}</p>}
           </div>
 
           <div className="sm:col-span-2">
@@ -356,8 +436,8 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
           <p className="text-xs leading-5 text-muted">
             Your name is required. Other details help us prepare your journey.
           </p>
-          <button type="submit" disabled={pending} className="btn-primary">
-            {pending ? "Saving…" : "Save profile"}
+          <button type="submit" disabled={pending || !hasProfileChanges(valuesFromProfile(profile), values)} className="btn-primary">
+            {pending ? "Saving…" : "Save changes"}
           </button>
         </div>
       </form>
@@ -373,6 +453,17 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [visible, setVisible] = useState({ current: false, next: false, confirmation: false });
+  const [passwordTouched, setPasswordTouched] = useState({ next: false, confirmation: false });
+  const nextError = passwordTouched.next && newPassword
+    ? newPassword.length < 8 || newPassword.length > 100
+      ? "Password must be between 8 and 100 characters."
+      : new TextEncoder().encode(newPassword).length > 72
+        ? "Password must be at most 72 bytes."
+        : newPassword === currentPassword ? "New password must be different from the current password." : null
+    : null;
+  const confirmationError = passwordTouched.confirmation && confirmation && confirmation !== newPassword
+    ? "New passwords do not match." : null;
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -405,8 +496,7 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmation("");
-      setNotice("Password changed. Your current session stays signed in.");
-      publishFlash("Your password has been changed.");
+      publishFlash("Your password has been changed.", { description: "Your current session stays signed in." });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearSession();
@@ -422,9 +512,8 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
 
   if (profile && !profile.passwordSet) {
     return (
-      <section className="rounded-[4px] border border-line bg-white p-6 sm:p-8">
-        <p className="eyebrow text-terracotta">Security</p>
-        <h2 className="mt-2 font-display text-2xl tracking-tight">Password</h2>
+      <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
+        <h2 className="font-display text-2xl tracking-tight">Password</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           This account signs in with Google, so it does not have a password yet. To add one, use
           the password reset link and we will email you a secure way to set it.
@@ -440,12 +529,10 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
   }
 
   return (
-    <section className="rounded-[4px] border border-line bg-white p-6 sm:p-8">
-      <p className="eyebrow text-terracotta">Security</p>
-      <h2 className="mt-2 font-display text-2xl tracking-tight">Change password</h2>
+    <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
+      <h2 className="font-display text-2xl tracking-tight">Change password</h2>
       <p className="mt-2 border-b border-line pb-5 text-sm leading-6 text-muted">
-        Use at least 8 characters. Changing your password signs other devices out once their
-        current access token expires.
+        Changing your password signs out other sessions immediately. Your current session stays signed in.
       </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-5">
@@ -453,53 +540,71 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
           <label htmlFor="current-password" className="label">
             Current password
           </label>
+          <div className="relative">
           <input
             id="current-password"
-            type="password"
+            type={visible.current ? "text" : "password"}
             autoComplete="current-password"
             required
             maxLength={100}
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
-            className="field"
+            className="field pr-20"
             placeholder="Your current password"
           />
+          <button type="button" aria-label={visible.current ? "Hide current password" : "Show current password"} aria-pressed={visible.current} onClick={() => setVisible((v) => ({ ...v, current: !v.current }))} className="absolute right-2 top-2 min-h-11 rounded px-3 text-sm font-medium text-forest">{visible.current ? "Hide" : "Show"}</button>
+          </div>
         </div>
 
         <div>
           <label htmlFor="new-password" className="label">
             New password
           </label>
+          <div className="relative">
           <input
             id="new-password"
-            type="password"
+            type={visible.next ? "text" : "password"}
             autoComplete="new-password"
             required
             minLength={8}
             maxLength={100}
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
-            className="field"
+            onBlur={() => setPasswordTouched((v) => ({ ...v, next: true }))}
+            aria-invalid={!!nextError}
+            aria-describedby={nextError ? "new-password-help new-password-error" : "new-password-help"}
+            className="field pr-20"
             placeholder="At least 8 characters"
           />
+          <button type="button" aria-label={visible.next ? "Hide new password" : "Show new password"} aria-pressed={visible.next} onClick={() => setVisible((v) => ({ ...v, next: !v.next }))} className="absolute right-2 top-2 min-h-11 rounded px-3 text-sm font-medium text-forest">{visible.next ? "Hide" : "Show"}</button>
+          </div>
+          <p id="new-password-help" className="mt-1.5 text-xs leading-5 text-muted">Use 8–100 characters, with a maximum of 72 bytes. Choose a different password from your current one.</p>
+          {nextError && <p id="new-password-error" className="mt-1 text-sm text-red-700">{nextError}</p>}
         </div>
 
         <div>
           <label htmlFor="confirm-password" className="label">
             Confirm new password
           </label>
+          <div className="relative">
           <input
             id="confirm-password"
-            type="password"
+            type={visible.confirmation ? "text" : "password"}
             autoComplete="new-password"
             required
             minLength={8}
             maxLength={100}
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
-            className="field"
+            onBlur={() => setPasswordTouched((v) => ({ ...v, confirmation: true }))}
+            aria-invalid={!!confirmationError}
+            aria-describedby={confirmationError ? "confirm-password-error" : undefined}
+            className="field pr-20"
             placeholder="Repeat the new password"
           />
+          <button type="button" aria-label={visible.confirmation ? "Hide password confirmation" : "Show password confirmation"} aria-pressed={visible.confirmation} onClick={() => setVisible((v) => ({ ...v, confirmation: !v.confirmation }))} className="absolute right-2 top-2 min-h-11 rounded px-3 text-sm font-medium text-forest">{visible.confirmation ? "Hide" : "Show"}</button>
+          </div>
+          {confirmationError && <p id="confirm-password-error" className="mt-1 text-sm text-red-700">{confirmationError}</p>}
         </div>
 
         {error ? (

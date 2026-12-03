@@ -12,6 +12,7 @@ import {
   type TravelerDraft,
 } from "@/lib/booking-form";
 import { publishFlash } from "@/lib/flash";
+import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
 import { formatDateRange, formatDuration, formatPrice } from "@/lib/format";
 import type { TourDeparture } from "@/lib/types";
 import { checkoutWithBooking, openVnpayCheckout, vnpayCheckoutEnabled } from "@/lib/vnpay";
@@ -38,6 +39,8 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
   const [note, setNote] = useState("");
   const [promotionCode, setPromotionCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [phoneTouched, setPhoneTouched] = useState<Record<number, boolean>>({});
+  const [phonesSubmitted, setPhonesSubmitted] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -94,6 +97,7 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
 
     setError(null);
     setConflict(null);
+    setPhonesSubmitted(true);
 
     const validation = validateTravelerDrafts(travelers);
     if (validation) {
@@ -306,13 +310,18 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
                     <input
                       id={`traveler-${index}-phone`}
                       type="tel"
+                      inputMode="tel"
                       maxLength={20}
                       autoComplete={index === 0 ? "tel" : "off"}
                       value={traveler.phone}
                       onChange={(event) => updateTraveler(index, "phone", event.target.value)}
+                      onBlur={() => setPhoneTouched((current) => ({ ...current, [index]: true }))}
+                      aria-invalid={(phonesSubmitted || phoneTouched[index]) && !isValidOptionalPhone(traveler.phone)}
+                      aria-describedby={(phonesSubmitted || phoneTouched[index]) && !isValidOptionalPhone(traveler.phone) ? `traveler-${index}-phone-error` : undefined}
                       className="field"
                       placeholder="+84 ..."
                     />
+                    {(phonesSubmitted || phoneTouched[index]) && !isValidOptionalPhone(traveler.phone) && <p id={`traveler-${index}-phone-error`} className="mt-1 text-sm text-red-700">{PHONE_ERROR}</p>}
                   </div>
 
                   <div>

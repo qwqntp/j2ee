@@ -5,7 +5,7 @@ import { ReservationLink } from "./reservation-link";
 
 export function SiteFooter() {
   return (
-    <footer id="contact" className="mt-20 bg-forest text-ivory">
+    <footer id="contact" className="site-footer mt-20 bg-forest text-ivory">
       <div className="shell grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
           <p className="font-display text-3xl tracking-tight">Hành Trình</p>
@@ -54,11 +54,6 @@ export function SiteFooter() {
             <li>
               <a href="/images/CREDITS.md" className="transition-colors hover:text-white">
                 Photography credits
-              </a>
-            </li>
-            <li>
-              <a href="mailto:hello@hanhtrinh.example" className="transition-colors hover:text-white">
-                hello@hanhtrinh.example
               </a>
             </li>
           </ul>

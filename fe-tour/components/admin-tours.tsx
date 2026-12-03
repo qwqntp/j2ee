@@ -10,6 +10,7 @@ import {
   uploadImage,
 } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin-gate";
+import { publishFlash } from "@/lib/flash";
 import { TourDeparturesDialog } from "@/components/admin/tour-departures-dialog";
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
 import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminPagination, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
@@ -73,7 +74,6 @@ export function AdminTours() {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const [tourForm, setTourForm] = useState<TourForm | null>(null);
@@ -153,7 +153,6 @@ export function AdminTours() {
     setEditingTourId(null);
     setTourForm({ ...EMPTY_TOUR });
     setImageError(null);
-    setNotice(null);
   }
 
   function startEdit(tour: AdminTour) {
@@ -171,7 +170,6 @@ export function AdminTours() {
       destinationIds: tour.destinationIds,
       vehicleIds: tour.vehicleIds,
     });
-    setNotice(null);
   }
 
   async function saveTour(event: React.FormEvent<HTMLFormElement>) {
@@ -180,7 +178,6 @@ export function AdminTours() {
     setSavingTour(true);
     let createdTourId: number | null = null;
     setError(null);
-    setNotice(null);
     try {
       const session = await getSession();
       if (!session) return;
@@ -198,11 +195,11 @@ export function AdminTours() {
       if (editingTourId === null) {
         const created = await createAdminTour(session.accessToken, input);
         createdTourId = created.id;
-        setNotice(`Tour "${created.name}" created.`);
+        publishFlash(`Tour "${created.name}" created.`);
         setSelectedTourId(created.id);
       } else {
         const updated = await updateAdminTour(session.accessToken, editingTourId, input);
-        setNotice(`Tour "${updated.name}" saved.`);
+        publishFlash(`Tour "${updated.name}" saved.`);
       }
       try {
         await revalidateAdminCache(editingTourId ?? createdTourId ?? undefined);
@@ -255,11 +252,6 @@ export function AdminTours() {
           className="admin-notice mt-5"
         >
           {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className="admin-success mt-5">
-          {notice}
         </p>
       ) : null}
 

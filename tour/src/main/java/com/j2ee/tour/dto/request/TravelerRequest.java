@@ -1,4 +1,6 @@
 package com.j2ee.tour.dto.request;
+import com.j2ee.tour.common.ValidPhone;
+import com.j2ee.tour.common.PhoneNumbers;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -14,9 +16,10 @@ public record TravelerRequest(
         LocalDate dateOfBirth,
         @Pattern(regexp = "MALE|FEMALE|OTHER") String gender,
         @Size(max = 64) String idDocument,
-        @Size(max = 20) String phone,
+        @ValidPhone String phone,
         @Email @Size(max = 255) String email
 ) {
+    public TravelerRequest { phone = PhoneNumbers.normalize(phone); }
     public TravelerRequest(Long bookingId, String name, LocalDate dateOfBirth,
                            String gender, String idDocument) {
         this(bookingId, name, dateOfBirth, gender, idDocument, null, null);
