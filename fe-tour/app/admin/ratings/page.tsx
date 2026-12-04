@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Review and moderate tour ratings.",
 };
 
+
+export const instant = false;
 export default function AdminRatingsPage() {
   return <AdminRatings />;
 }

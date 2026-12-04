@@ -71,7 +71,12 @@ export function AdminStatusBadge({ children, tone = "neutral" }: {
   children: ReactNode;
   tone?: "neutral" | "positive" | "warning" | "danger";
 }) {
-  return <span className={`admin-status admin-status-${tone}`}>{children}</span>;
+  return (
+    <span className={`admin-status admin-status-${tone}`}>
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current opacity-70" />
+      {children}
+    </span>
+  );
 }
 
 export function AdminEmptyState({ title, description, icon = "search" }: { title: string; description?: string; icon?: "search" | "history" }) {

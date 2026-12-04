@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Review and update refund requests.",
 };
 
+
+export const instant = false;
 export default function AdminRefundsPage() {
   return <AdminRefunds />;
 }

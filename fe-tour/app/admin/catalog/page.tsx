@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Manage destinations, accommodations, vehicles, guides and tour images.",
 };
 
+
+export const instant = false;
 export default function AdminCatalogPage() {
   return <AdminCatalog />;
 }

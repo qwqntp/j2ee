@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Look up and print customer invoices.",
 };
 
+
+export const instant = false;
 export default function AdminInvoicesPage() {
   return <AdminInvoices />;
 }

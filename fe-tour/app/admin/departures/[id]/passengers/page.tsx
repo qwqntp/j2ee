@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminPassengers } from "@/components/admin-passengers";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 
+
+export const instant = false;
 export default function PassengerPage({ params }: { params: Promise<{ id: string }> }) {
   return <Suspense fallback={<AdminTableSkeleton label="Loading passengers…" />}><PassengerRoute params={params} /></Suspense>;
 }

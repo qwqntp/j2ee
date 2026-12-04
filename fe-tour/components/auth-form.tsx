@@ -86,7 +86,7 @@ export function AuthForm({ mode }: Props) {
               minLength={3}
               maxLength={50}
               className="field min-h-12 focus:ring-2 focus:ring-forest/30"
-              placeholder="your-handle"
+              placeholder="username"
             />
           </div>
 

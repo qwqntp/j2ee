@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: "Manage tours and their dated departures.",
 };
 
+
+export const instant = false;
 export default function AdminToursPage() {
   return <Suspense fallback={null}><AdminTours /></Suspense>;
 }
