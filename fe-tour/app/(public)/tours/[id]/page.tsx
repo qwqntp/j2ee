@@ -58,7 +58,7 @@ async function TourDetailContent({ params }: Props) {
           <Link href="/tours">Journeys</Link><span aria-hidden="true">/</span>
           <span aria-current="page">{tour.name}</span>
         </nav>
-        <div className={styles.intro}>
+        <div className={`${styles.intro} page-intro`}>
           <h1>{tour.name}</h1>
           {description && <p>{description}</p>}
           <div className={styles.meta}>
@@ -74,13 +74,13 @@ async function TourDetailContent({ params }: Props) {
           {tour.itinerary.length > 0 && <section className={styles.section}>
             <h2>Your itinerary</h2>
             <ol className={styles.timeline}>
-              {tour.itinerary.map((item, index) => <li key={`${index}-${item}`}>
+              {tour.itinerary.map((item, index) => <li key={`${index}-${item}`} className="reveal">
                 <span className={styles.day}>{String(index + 1).padStart(2, "0")}</span>
                 <div><h3>Day {index + 1}</h3><p>{item}</p></div>
               </li>)}
             </ol>
           </section>}
-          <section className={styles.section}>
+          <section className={`${styles.section} reveal`}>
             <h2>Journey details</h2>
             <dl className={styles.details}>
               {tour.accommodationName && <div><dt><IconStar /> Accommodation</dt><dd>{tour.accommodationName}{tour.accommodationType ? ` · ${tour.accommodationType}` : ""}{tour.accommodationRating != null ? ` · ${tour.accommodationRating} / 5` : ""}</dd></div>}
@@ -90,7 +90,7 @@ async function TourDetailContent({ params }: Props) {
               {!tour.accommodationName && !tour.guideName && !tour.destinationNames.length && !tour.vehicleTypes.length && <div><dd>Details will be confirmed when available.</dd></div>}
             </dl>
           </section>
-          <section className={styles.reviews}><TourRatings tourId={tour.id} detailPage /></section>
+          <section className={`${styles.reviews} reveal`}><TourRatings tourId={tour.id} detailPage /></section>
         </div>
         <aside className={styles.aside} aria-label="Booking summary">
           <div className={styles.booking}>
@@ -115,7 +115,7 @@ async function TourDetailContent({ params }: Props) {
           {tour.departures.length === 0 ? <div className={styles.empty}><h3>No dates open just yet</h3><p>There are no scheduled departures available for this journey.</p></div> :
             <ul className={styles.departureList}>{tour.departures.map((departure) => {
               const state = departureAvailability(departure.status, departure.seatsAvailable);
-              return <li key={departure.id} className={styles.departure}>
+              return <li key={departure.id} className={`${styles.departure} reveal`}>
                 <div><h3>{formatDateRange(departure.startDate, departure.endDate)}</h3><p>{formatDuration(departure.startDate, departure.endDate)}{departure.meetingPoint ? ` · ${departure.meetingPoint}` : ""}</p></div>
                 <div><span className={styles.departurePrice}>{formatPrice(departure.price)}</span><p>per traveller</p></div>
                 <div className={state === "available" ? styles.available : styles.unavailable}>{state === "available" ? seatsLabel(departure.seatsAvailable) : state === "sold out" ? "Sold out" : state === "cancelled" ? "Cancelled" : "Unavailable"}</div>

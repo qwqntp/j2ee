@@ -318,12 +318,8 @@
   box-shadow: 0 18px 40px -24px rgb(23 58 51 / 35%);
 }
 
-.storefront {
-  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .storefront :is(.btn-primary, .btn-secondary, .btn-light, .btn-ghost-light) {
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 150ms var(--motion-ease);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 150ms var(--ease-editorial);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -337,16 +333,16 @@
 }
 
 .storefront-dropdown .dropdown-chevron {
-  transition-timing-function: var(--motion-ease);
+  transition-timing-function: var(--ease-editorial);
 }
 
 @supports selector(details::details-content) {
   .storefront-dropdown::details-content {
-    transition: opacity 160ms var(--motion-ease), content-visibility 160ms allow-discrete;
+    transition: opacity 160ms var(--ease-editorial), content-visibility 160ms allow-discrete;
   }
   .storefront-dropdown .dropdown-panel {
     transform: translateY(-4px);
-    transition: transform 160ms var(--motion-ease);
+    transition: transform 160ms var(--ease-editorial);
   }
   .storefront-dropdown[open] .dropdown-panel {
     transform: translateY(0);
@@ -354,21 +350,6 @@
   @starting-style {
     .storefront-dropdown[open] .dropdown-panel { transform: translateY(-4px); }
   }
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .home-editorial :is(.home-destination-grid > a, .home-tour-grid > article, .home-stories .grid > a) {
-      animation: home-reveal var(--motion-ease) both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 30%;
-    }
-  }
-}
-
-@keyframes home-reveal {
-  from { opacity: 0.82; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 .site-footer > .shell {

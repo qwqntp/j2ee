@@ -62,7 +62,7 @@ export function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className="text-muted transition-colors hover:text-forest"
+              className="nav-link text-muted transition-colors hover:text-forest"
             >
               {link.label}
             </Link>

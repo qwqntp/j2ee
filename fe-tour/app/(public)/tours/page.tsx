@@ -28,7 +28,7 @@ type Props = { searchParams: Promise<TourSearchParams> };
 export default function ToursPage({ searchParams }: Props) {
   return (
     <div className="catalogue-page">
-      <section className="shell catalogue-intro">
+      <section className="shell catalogue-intro page-intro">
         <h1>Journeys</h1>
         <p>A small collection of routes we know well, with room to wander.</p>
       </section>

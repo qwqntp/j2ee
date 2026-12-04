@@ -17,13 +17,13 @@ export default function HomePage() {
         <Photo
           src="/images/hero-lan-ha.jpg"
           alt="Limestone islands rising from the green water of Lan Ha Bay"
-          className="absolute inset-0 h-full w-full"
+          className="absolute inset-0 h-full w-full home-hero-photo"
           eager
         />
         <div className="home-hero-shade absolute inset-0" aria-hidden="true" />
 
         <div className="home-hero-content shell relative flex min-h-[620px] flex-col justify-end py-16 sm:min-h-[680px] sm:py-20 lg:min-h-[740px]">
-          <div className="max-w-3xl">
+          <div className="home-hero-copy max-w-3xl">
             <h1 className="mt-6 font-display text-5xl leading-[0.98] tracking-tight text-white sm:text-6xl lg:text-7xl">
               Travel deeper than the guidebook.
             </h1>
@@ -65,7 +65,7 @@ export default function HomePage() {
             </ul>
           </div>
 
-          <p className="mt-16 text-xs text-ivory/60 sm:mt-20">
+          <p className="home-hero-caption mt-16 text-xs text-ivory/60 sm:mt-20">
             Lan Ha Bay, Quảng Ninh · A quieter half of the bay
           </p>
         </div>
@@ -77,6 +77,7 @@ export default function HomePage() {
           title="Four places worth slowing down for."
           description="Start with the landscape. Each of these regions rewards a little more time than the guidebook allows."
           action={{ href: "/tours", label: "See all journeys" }}
+          className="reveal"
         />
 
         <div className="home-destination-grid mt-10 grid gap-6 md:grid-cols-12">
@@ -84,13 +85,13 @@ export default function HomePage() {
             <Link
               key={destination.name}
               href="/tours"
-              className={`group block ${index === 0 || index === 3 ? "md:col-span-7" : "md:col-span-5"}`}
+              className={`group block reveal ${index === 0 || index === 3 ? "md:col-span-7" : "md:col-span-5"}`}
             >
-              <div className="home-destination-image relative h-[280px] overflow-hidden rounded-[3px] bg-sage/20 sm:h-[340px] lg:h-[380px]">
+              <div className="home-destination-image parallax relative h-[280px] overflow-hidden rounded-[3px] bg-sage/20 sm:h-[340px] lg:h-[380px]">
                 <Photo
                   src={destination.image}
                   alt={destination.alt}
-                  className="absolute inset-0 h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
+                  className="absolute inset-0 h-full w-full"
                 />
               </div>
               <div className="mt-4 flex items-start justify-between gap-4">
@@ -116,6 +117,7 @@ export default function HomePage() {
           title="Journeys we know by heart."
           description="A small collection of routes we run ourselves, each with room left in the schedule."
           action={{ href: "/tours", label: "View all journeys" }}
+          className="reveal"
         />
 
         <div className="mt-10">
@@ -132,11 +134,12 @@ export default function HomePage() {
             title="Notes from the road."
             description="A few things we have learned about moving slowly through Vietnam."
             action={{ href: "/tours", label: "Explore the collection" }}
+            className="reveal"
           />
 
           <div className="mt-10 grid gap-8 md:grid-cols-3">
             {travelNotes.map((note) => (
-              <Link key={note.title} href="/tours" className="group flex h-full flex-col">
+              <Link key={note.title} href="/tours" className="group flex h-full flex-col reveal">
                 <div className="relative aspect-[3/2] overflow-hidden rounded-[3px] bg-sage/20">
                   <Photo
                     src={note.image}
@@ -163,7 +166,7 @@ export default function HomePage() {
 
       <section id="why" className="home-why bg-white/50">
         <div className="shell py-20 sm:py-24">
-          <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+          <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 reveal">
             <div>
               <p className="eyebrow text-forest">Why Hành Trình</p>
               <h2 className="mt-3 font-display text-4xl leading-[1.05] tracking-tight text-charcoal sm:text-5xl">
@@ -195,7 +198,7 @@ export default function HomePage() {
       </section>
 
       <section className="shell py-20 sm:py-28">
-        <figure className="mx-auto max-w-4xl text-center">
+        <figure className="mx-auto max-w-4xl text-center reveal">
           <div className="mx-auto h-px w-16 bg-terracotta" />
           <blockquote className="mt-8 text-balance font-display text-3xl leading-[1.15] tracking-tight text-charcoal sm:text-5xl">
             “The best moments in Vietnam are the ones no itinerary can schedule.”
@@ -207,7 +210,7 @@ export default function HomePage() {
       </section>
 
       <section className="shell pb-20 sm:pb-24">
-        <div className="relative isolate overflow-hidden rounded-[4px] bg-forest">
+        <div className="relative isolate overflow-hidden rounded-[4px] bg-forest reveal">
           <Photo
             src="/images/cta-phu-quoc.jpg"
             alt="Aerial view of the pale sand and turquoise water at Kem Beach, Phú Quốc"

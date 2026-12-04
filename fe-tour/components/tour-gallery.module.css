@@ -20,3 +20,25 @@
 @media (max-width: 639px) { .grid { display: block; height: 23rem; } .imageButton:not(:first-child) { display: none; } .viewerContent { gap: .25rem; } .viewerImage { max-width: calc(100% - 6rem); } }
 @media (prefers-reduced-motion: reduce) { .viewer, .image { transition: none; } }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-gallery-scope .imageButton { animation: gallery-in 800ms var(--ease-editorial) both; }
+  .tour-gallery-scope .imageButton:nth-child(2) { animation-delay: 90ms; }
+  .tour-gallery-scope .imageButton:nth-child(3) { animation-delay: 180ms; }
+  .tour-gallery-scope .viewerImage { animation: viewer-in 280ms var(--ease-editorial); }
+}
+
+@keyframes gallery-in {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; clip-path: inset(0); }
+}
+
+@keyframes viewer-in {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-gallery-scope .imageButton,
+  .tour-gallery-scope .viewerImage { animation: none; }
+}

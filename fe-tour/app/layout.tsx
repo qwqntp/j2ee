@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import { FlashToast } from "@/components/flash-toast";
 import "./globals.css";
+import "./motion.css";
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],

@@ -1,0 +1,173 @@
+/* Storefront motion system. Scoped so the admin console keeps its own behavior. */
+.storefront {
+  --motion-instant: 150ms;
+  --motion-fast: 250ms;
+  --motion-normal: 400ms;
+  --motion-editorial: 650ms;
+  --motion-cinematic: 900ms;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Hero: one cinematic entrance, then the page settles. */
+@media (prefers-reduced-motion: no-preference) {
+  .storefront .home-hero-photo {
+    animation: motion-hero-photo-in 1200ms var(--ease-editorial) both;
+  }
+
+  .storefront .home-hero-copy > * {
+    animation: motion-hero-copy-in 700ms var(--ease-editorial) both;
+  }
+
+  .storefront .home-hero-copy > *:nth-child(1) { animation-delay: 120ms; }
+  .storefront .home-hero-copy > *:nth-child(2) { animation-delay: 200ms; }
+  .storefront .home-hero-copy > *:nth-child(3) { animation-delay: 280ms; }
+  .storefront .home-hero-copy > *:nth-child(4) { animation-delay: 360ms; }
+
+  .storefront .home-hero-caption {
+    animation: motion-hero-copy-in 700ms var(--ease-editorial) 520ms both;
+  }
+
+  .storefront .page-intro > * {
+    animation: motion-page-intro-in 650ms var(--ease-editorial) both;
+  }
+
+  .storefront .page-intro > *:nth-child(2) { animation-delay: 90ms; }
+  .storefront .page-intro > *:nth-child(3) { animation-delay: 160ms; }
+}
+
+@keyframes motion-hero-photo-in {
+  from { opacity: 0.65; transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes motion-hero-copy-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes motion-page-intro-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Scroll reveals. Unsupported browsers keep content static and visible. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .storefront .reveal {
+      animation: motion-reveal-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+
+@keyframes motion-reveal-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Destination photography drifts a little as it passes the viewport. */
+.storefront .parallax img {
+  transform: scale(1.06);
+  transition: transform 700ms var(--ease-editorial);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .storefront .parallax:hover img {
+    transform: scale(1.09);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+    .storefront .parallax img {
+      animation: motion-parallax-shift linear both;
+      animation-timeline: view();
+      animation-range: cover;
+    }
+  }
+}
+
+@keyframes motion-parallax-shift {
+  from { translate: 0 -3%; }
+  to { translate: 0 3%; }
+}
+
+/* Navigation underline. */
+.storefront .nav-link {
+  position: relative;
+}
+
+.storefront .nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.3rem;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-fast) var(--ease-editorial);
+}
+
+.storefront .nav-link:hover::after,
+.storefront .nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Filter drawer. */
+@media (prefers-reduced-motion: no-preference) {
+  .storefront .catalogue-drawer {
+    opacity: 0;
+    transform: translateX(1.5rem);
+    transition:
+      opacity var(--motion-fast) var(--ease-editorial),
+      transform var(--motion-fast) var(--ease-editorial),
+      overlay var(--motion-fast) allow-discrete,
+      display var(--motion-fast) allow-discrete;
+  }
+
+  .storefront .catalogue-drawer[open] {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  @starting-style {
+    .storefront .catalogue-drawer[open] {
+      opacity: 0;
+      transform: translateX(1.5rem);
+    }
+  }
+
+  .storefront .catalogue-drawer::backdrop {
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-editorial);
+  }
+
+  .storefront .catalogue-drawer[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .storefront .catalogue-drawer[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+/* Explicit stop for users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .storefront .home-hero-photo,
+  .storefront .home-hero-copy > *,
+  .storefront .home-hero-caption,
+  .storefront .page-intro > *,
+  .storefront .reveal,
+  .storefront .parallax img {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+  }
+}

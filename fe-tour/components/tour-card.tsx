@@ -11,7 +11,7 @@ export function TourCard({ tour }: { tour: TourSummary }) {
   const status = noDates ? "New dates soon" : soldOut ? "Sold out" : seatsLabel(tour.seatsAvailable);
 
   return (
-    <article className="group">
+    <article className="group reveal">
       <Link href={`/tours/${tour.id}`} className="block">
         <div className="tour-card-image relative aspect-[4/3] overflow-hidden rounded-[3px] bg-sage/20">
           <TourImage
