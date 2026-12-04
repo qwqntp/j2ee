@@ -13,6 +13,7 @@ import {
 } from "@/lib/booking-form";
 import { publishFlash } from "@/lib/flash";
 import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
+import { announceSeatReservation } from "@/lib/realtime";
 import { formatDateRange, formatDuration, formatPrice } from "@/lib/format";
 import type { TourDeparture } from "@/lib/types";
 import { checkoutWithBooking, openVnpayCheckout, vnpayCheckoutEnabled } from "@/lib/vnpay";
@@ -128,6 +129,13 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
       );
 
       bookingCreated.current = true;
+      // Broadcast after the write succeeds, without holding up checkout navigation.
+      void announceSeatReservation(
+        tourId,
+        departure.id,
+        guests,
+        { seatsAvailable: departure.seatsAvailable, capacity: departure.capacity },
+      ).catch(() => {});
       if (payment === "vnpay") {
         try {
           // Persist only the owned booking link, before the separate payment request can time out.
