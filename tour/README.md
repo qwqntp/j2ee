@@ -202,6 +202,61 @@ Tests must **not** use that shared database. Redis Cloud currently has TLS and C
 disabled, which is demo-only: secure transport and access restrictions before production.
 Never put a real connection string, password or token in this README.
 
+### RabbitMQ foundation (optional)
+
+RabbitMQ is **disabled by default**, even when `RABBITMQ_URL` is present. Enable it with
+`RABBITMQ_ENABLED=true` and supply the CloudAMQP **AMQPS** URI in `RABBITMQ_URL` through
+the environment or the existing local configuration mechanism. Example placeholder only:
+
+```properties
+RABBITMQ_ENABLED=false
+RABBITMQ_URL=amqps://change-me-user:change-me-password@broker.example.invalid:5671/change-me-vhost
+```
+
+Percent-encode reserved characters in credentials and the vhost (`%2f` for `/`).
+Plain `amqp://`, query parameters and fragments are rejected. TLS uses the JVM CA trust
+store with hostname verification; never use trust-all certificates or disable hostname checks.
+If a private CA is needed, install it in a dedicated JVM trust store rather than bypassing checks.
+The AMQP auto-configuration fallback is excluded, so disabled mode creates no RabbitMQ
+connection factory, admin, template, publisher or listener infrastructure.
+
+The enabled configuration defines these durable, non-auto-delete resources:
+
+| Resource | Name | Routing |
+|---|---|---|
+| Direct exchange | `tour.notifications` | `email` → email queue |
+| Email queue | `tour.notifications.email` | Rejected messages → dead exchange with `email.dead` |
+| Direct dead-letter exchange | `tour.notifications.dead` | `email.dead` → DLQ |
+| Dead-letter queue | `tour.notifications.email.dead` | No automatic replay |
+
+`JsonMessagePublisher.publish(routingKey, payload)` sends persistent UTF-8 JSON with a
+message ID, mandatory routing and correlated publisher confirms. It waits up to 5 seconds
+for a confirm (in addition to connection/send time). Nacks, returned messages and timeouts
+throw `AmqpException`. It sends **once**: an uncertain outcome must not trigger a blind
+republish. Connection, TLS handshake and channel RPC timeouts are 5 seconds.
+
+For a future handler, construct `JsonMessageConsumer<T>` with a fixed payload class and
+`Consumer<T>`, then attach it as the raw message listener of a container created by
+`notificationListenerContainerFactory`. That factory uses AUTO acknowledgments, prefetch 10,
+one consumer, at most **3 handler attempts** (initial attempt plus 2 retries, backoff
+250/500 ms), and rejection without requeue after exhaustion. The queue's DLX routes rejected
+messages to the DLQ. Malformed/non-JSON/null payloads fail closed; no sender-supplied Java
+type headers are trusted. Future handlers must validate their domain payloads and be idempotent.
+
+**MQ1 registers no active listener and does not call the publisher from existing services.**
+Current SMTP/email, booking, payment and authentication flows remain unchanged. Declaration is
+lazy on the first broker connection; merely starting the application does not verify connectivity.
+Do not treat publisher confirmation as proof an email was delivered. Classic-queue dead-lettering
+and broker outages are not an exactly-once guarantee; there is no outbox or DLQ replay in MQ1.
+
+Broker-free focused verification (does not import `.env` or start a database context):
+
+```powershell
+.\mvnw.cmd "-Dtest=RabbitFoundationTest" "-Dspring.config.import=" test
+```
+
+See [MQ1 results and manual connection verification](../docs/admin/task-mq1-result.md).
+
 ## Tests
 
 ```bash

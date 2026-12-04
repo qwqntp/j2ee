@@ -15,4 +15,12 @@ describe("console action notifications", () => {
     expect(source).toContain('from "@/lib/flash"');
     expect(source).toMatch(new RegExp(`publishFlash\\([^\\n]*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   });
+
+  it("uses toasts for ordinary departure actions but keeps important outcomes persistent", () => {
+    const source = readFileSync(resolve(process.cwd(), "components/admin/tour-departures-dialog.tsx"), "utf8");
+    expect(source).toContain("else publishFlash(savedNotice)");
+    expect(source).toContain('publishFlash("Departure deleted.")');
+    expect(source).toContain('if (form.status === "CANCELLED") setNotice(savedNotice)');
+    expect(source).toContain("public cache was not refreshed");
+  });
 });
