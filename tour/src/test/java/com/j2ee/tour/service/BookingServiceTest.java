@@ -204,6 +204,7 @@ class BookingServiceTest {
     @Test
     void staffCanConfirmAndCompleteAnotherCustomersBooking() {
         booking.setBookingStatus("PAID");
+        departure.setDepartureEndDate(LocalDateTime.of(2026, 11, 4, 0, 0));
         assertEquals("CONFIRMED", bookingService.confirm(30L, principal(99, "ROLE_STAFF")).status());
         assertEquals("COMPLETED", bookingService.complete(30L, principal(99, "ROLE_STAFF")).status());
     }
@@ -810,6 +811,7 @@ class BookingServiceTest {
     @Test
     void completeMovesConfirmedBookingToCompleted() {
         booking.setBookingStatus("CONFIRMED");
+        departure.setDepartureEndDate(LocalDateTime.of(2026, 11, 4, 0, 0));
 
         var response = bookingService.complete(30L, principal(10L, "ROLE_USER"));
 
@@ -827,6 +829,27 @@ class BookingServiceTest {
         assertEquals(HttpStatus.CONFLICT, exception.getStatus());
         assertEquals("Only confirmed bookings can be completed", exception.getMessage());
         assertEquals("PAID", booking.getBookingStatus());
+    }
+
+    @Test
+    void completeRejectsTripBeforeDepartureEnds() {
+        booking.setBookingStatus("CONFIRMED");
+        departure.setDepartureEndDate(LocalDateTime.of(2026, 11, 6, 0, 0));
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.complete(30L, principal(10L, "ROLE_USER")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertEquals("Trip has not finished yet", exception.getMessage());
+        assertEquals("CONFIRMED", booking.getBookingStatus());
+    }
+
+    @Test
+    void completeAllowsTripAfterDepartureEnds() {
+        booking.setBookingStatus("CONFIRMED");
+        departure.setDepartureEndDate(LocalDateTime.of(2026, 11, 4, 0, 0));
+
+        assertEquals("COMPLETED", bookingService.complete(30L, principal(10L, "ROLE_USER")).status());
     }
 
     @Test

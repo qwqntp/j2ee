@@ -372,6 +372,11 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Only confirmed bookings can be completed");
         }
+        LocalDateTime tripEnd = booking.getDeparture() == null
+                ? null : booking.getDeparture().getDepartureEndDate();
+        if (tripEnd == null || LocalDateTime.now(clock).isBefore(tripEnd)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Trip has not finished yet");
+        }
         booking.setBookingStatus("COMPLETED");
         return BookingResponse.from(bookingRepository.save(booking));
     }

@@ -15,6 +15,7 @@ import {
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
 import {
   canCancelBooking,
+  canCompleteBooking,
   canViewInvoice,
   statusDescription,
   statusLabel,
@@ -636,15 +637,22 @@ export function TripDetail({
                 </p>
               ) : null}
               <div className="mt-4 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleLifecycle("complete")}
-                  disabled={advancing}
-                  className="btn-primary w-full"
-                >
-                  {advancing ? "Completing…" : "Mark trip completed"}
-                  <IconArrowRight className="h-4 w-4" />
-                </button>
+                {canCompleteBooking(booking) ? (
+                  <button
+                    type="button"
+                    onClick={() => handleLifecycle("complete")}
+                    disabled={advancing}
+                    className="btn-primary w-full"
+                  >
+                    {advancing ? "Completing…" : "Mark trip completed"}
+                    <IconArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <p className="text-sm leading-6 text-muted">
+                    You can mark the trip completed after it ends
+                    {booking.tour?.endDate ? ` on ${formatDate(booking.tour.endDate)}` : ""}.
+                  </p>
+                )}
                 {canViewInvoice(booking) ? (
                   <Link href={`/invoices/${booking.id}`} className="btn-secondary w-full text-center">
                     View invoice

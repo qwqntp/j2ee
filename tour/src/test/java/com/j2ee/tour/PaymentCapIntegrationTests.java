@@ -60,7 +60,7 @@ class PaymentCapIntegrationTests {
     @BeforeEach
     void setUp() {
         AccountRole role = new AccountRole();
-        role.setRoleName("USER");
+        role.setRoleName("ROLE_USER");
         role = accountRoleRepository.save(role);
 
         Account account = new Account();
@@ -95,8 +95,8 @@ class PaymentCapIntegrationTests {
 
         TourDeparture departure = new TourDeparture();
         departure.setTour(tour);
-        departure.setDepartureStartDate(LocalDateTime.now().plusDays(1));
-        departure.setDepartureEndDate(LocalDateTime.now().plusDays(3));
+        departure.setDepartureStartDate(LocalDateTime.now().plusDays(7));
+        departure.setDepartureEndDate(LocalDateTime.now().plusDays(9));
         departure.setDepartureCapacity(4);
         departure.setDepartureBookedSlots(0);
         departure.setDeparturePrice(new BigDecimal("500.00"));

@@ -82,8 +82,8 @@ class CrudIntegrationTests {
     private TourDeparture makeDeparture(Tour tour) {
         TourDeparture d = new TourDeparture();
         d.setTour(tour);
-        d.setDepartureStartDate(LocalDateTime.now().plusDays(1));
-        d.setDepartureEndDate(LocalDateTime.now().plusDays(3));
+        d.setDepartureStartDate(LocalDateTime.now().plusDays(7));
+        d.setDepartureEndDate(LocalDateTime.now().plusDays(9));
         d.setDepartureCapacity(5);
         d.setDepartureBookedSlots(0);
         d.setDeparturePrice(new BigDecimal("500.00"));
@@ -93,7 +93,7 @@ class CrudIntegrationTests {
     }
 
     private AuthPrincipal principal() {
-        AccountRole role = accountRoleRepository.save(makeRole("T" + System.nanoTime()));
+        AccountRole role = accountRoleRepository.save(makeRole("ROLE_USER"));
         Account account = accountRepository.save(makeAccount(role));
         return new AuthPrincipal(account.getAccountId(), account.getUsername(), role.getRoleName());
     }

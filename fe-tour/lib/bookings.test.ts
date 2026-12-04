@@ -151,7 +151,9 @@ describe("canCompleteBooking", () => {
   it("allows completion only for confirmed bookings", () => {
     expect(canCompleteBooking(booking({ id: 1, status: "PAID" }))).toBe(false);
     expect(canCompleteBooking(booking({ id: 2, status: "CONFIRMED" }))).toBe(true);
-    expect(canCompleteBooking(booking({ id: 3, status: "COMPLETED" }))).toBe(false);
+    expect(canCompleteBooking(booking({ id: 3, status: "CONFIRMED",
+      tour: { ...baseTour, endDate: "2099-01-01T18:00:00" } }))).toBe(false);
+    expect(canCompleteBooking(booking({ id: 4, status: "COMPLETED" }))).toBe(false);
   });
 });
 

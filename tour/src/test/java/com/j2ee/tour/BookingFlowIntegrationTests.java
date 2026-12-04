@@ -170,6 +170,12 @@ class BookingFlowIntegrationTests {
         return tourDepartureRepository.save(other);
     }
 
+    private void finishTrip(TourDeparture trip) {
+        trip.setDepartureStartDate(LocalDateTime.now().minusDays(3));
+        trip.setDepartureEndDate(LocalDateTime.now().minusDays(1));
+        tourDepartureRepository.save(trip);
+    }
+
     @Test
     void bookingReservesSeatsAndMarksDepartureFull() {
         bookingService.create(new CreateBookingRequest(departure.getDepartureId(), 2, "note"), principal);
@@ -278,6 +284,7 @@ class BookingFlowIntegrationTests {
                 new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
         paymentService.handleCallback(booking.id(),
                 callback(booking.id(), "txn-rating-1", "500.00", "CARD", true), principal);
+        finishTrip(departure);
         bookingService.confirm(booking.id(), principal);
         bookingService.complete(booking.id(), principal);
 
@@ -303,6 +310,7 @@ class BookingFlowIntegrationTests {
                 callback(first.id(), "txn-rating-2", "500.00", "CARD", true), principal);
         paymentService.handleCallback(second.id(),
                 callback(second.id(), "txn-rating-3", "500.00", "CARD", true), principal);
+        finishTrip(wide);
         bookingService.confirm(first.id(), principal);
         bookingService.complete(first.id(), principal);
         bookingService.confirm(second.id(), principal);
@@ -337,6 +345,7 @@ class BookingFlowIntegrationTests {
                 new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
         paymentService.handleCallback(booking.id(),
                 callback(booking.id(), "txn-rating-4", "500.00", "CARD", true), principal);
+        finishTrip(departure);
         bookingService.confirm(booking.id(), principal);
         bookingService.complete(booking.id(), principal);
         tourRatingService.create(departure.getTour().getTourId(),
@@ -355,6 +364,7 @@ class BookingFlowIntegrationTests {
                 new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
         paymentService.handleCallback(booking.id(),
                 callback(booking.id(), "txn-rating-5", "500.00", "CARD", true), principal);
+        finishTrip(departure);
         bookingService.confirm(booking.id(), principal);
         bookingService.complete(booking.id(), principal);
         Account other = createAccount("other-rating");
