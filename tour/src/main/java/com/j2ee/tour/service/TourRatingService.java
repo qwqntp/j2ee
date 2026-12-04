@@ -56,10 +56,9 @@ public class TourRatingService {
                 || !principal.id().equals(booking.getAccount().getAccountId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Booking not found");
         }
-        if (!"PAID".equals(booking.getBookingStatus())
-                && !"COMPLETED".equals(booking.getBookingStatus())) {
+        if (!"COMPLETED".equals(booking.getBookingStatus())) {
             throw new ApiException(HttpStatus.FORBIDDEN,
-                    "Only paid or completed bookings can be rated");
+                    "Only completed bookings can be rated");
         }
         if (booking.getDeparture() == null
                 || booking.getDeparture().getTour() == null
@@ -78,7 +77,7 @@ public class TourRatingService {
         rating.setBooking(booking);
         rating.setRatingValue(request.rating());
         rating.setRatingComment(request.comment());
-        rating.setRatingStatus("PENDING");
+        rating.setRatingStatus("APPROVED");
         rating.setRatingCreatedAt(LocalDateTime.now(clock));
         return TourRatingResponse.from(ratingRepository.save(rating));
     }
@@ -128,18 +127,6 @@ public class TourRatingService {
                         ? ratingRepository.findByRatingStatus(normalized, pageable)
                         : ratingRepository.findAll(pageable);
         return PageResponse.from(page, AdminTourRatingResponse::from);
-    }
-
-    @Transactional
-    public AdminTourRatingResponse moderate(Long id, String status) {
-        if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "Status must be APPROVED or REJECTED");
-        }
-        TourRating rating = ratingRepository.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Rating not found"));
-        rating.setRatingStatus(status);
-        return AdminTourRatingResponse.from(ratingRepository.save(rating));
     }
 
     @Transactional

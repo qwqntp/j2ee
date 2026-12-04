@@ -4,7 +4,6 @@ import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.dto.request.BookingTravelerRequest;
 import com.j2ee.tour.dto.request.BookingUpdateRequest;
 import com.j2ee.tour.dto.request.CreateBookingRequest;
-import com.j2ee.tour.dto.request.CreateRefundRequest;
 import com.j2ee.tour.dto.request.PaymentCallbackRequest;
 import com.j2ee.tour.dto.request.TourRatingRequest;
 import com.j2ee.tour.model.Account;
@@ -29,7 +28,6 @@ import com.j2ee.tour.service.BookingService;
 import com.j2ee.tour.service.InvoiceService;
 import com.j2ee.tour.service.PaymentService;
 import com.j2ee.tour.service.PaymentSignatureService;
-import com.j2ee.tour.service.RefundService;
 import com.j2ee.tour.service.TourRatingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +54,6 @@ class BookingFlowIntegrationTests {
 
     @Autowired private BookingService bookingService;
     @Autowired private PaymentService paymentService;
-    @Autowired private RefundService refundService;
     @Autowired private PaymentSignatureService paymentSignatureService;
     @Autowired private TourRatingService tourRatingService;
     @Autowired private InvoiceService invoiceService;
@@ -78,7 +75,7 @@ class BookingFlowIntegrationTests {
     @BeforeEach
     void setUp() {
         AccountRole role = new AccountRole();
-        role.setRoleName("USER");
+        role.setRoleName("ROLE_USER");
         role = accountRoleRepository.save(role);
 
         account = new Account();
@@ -112,8 +109,8 @@ class BookingFlowIntegrationTests {
 
         departure = new TourDeparture();
         departure.setTour(tour);
-        departure.setDepartureStartDate(LocalDateTime.now().plusDays(1));
-        departure.setDepartureEndDate(LocalDateTime.now().plusDays(3));
+        departure.setDepartureStartDate(LocalDateTime.now().plusDays(7));
+        departure.setDepartureEndDate(LocalDateTime.now().plusDays(9));
         departure.setDepartureCapacity(2);
         departure.setDepartureBookedSlots(0);
         departure.setDeparturePrice(new BigDecimal("500.00"));
@@ -163,8 +160,8 @@ class BookingFlowIntegrationTests {
     private TourDeparture createDeparture(int capacity) {
         TourDeparture other = new TourDeparture();
         other.setTour(departure.getTour());
-        other.setDepartureStartDate(LocalDateTime.now().plusDays(5));
-        other.setDepartureEndDate(LocalDateTime.now().plusDays(7));
+        other.setDepartureStartDate(LocalDateTime.now().plusDays(10));
+        other.setDepartureEndDate(LocalDateTime.now().plusDays(12));
         other.setDepartureCapacity(capacity);
         other.setDepartureBookedSlots(0);
         other.setDeparturePrice(new BigDecimal("500.00"));
@@ -276,18 +273,19 @@ class BookingFlowIntegrationTests {
     }
 
     @Test
-    void ownerCanRatePaidBookingAndAverageIsPublic() {
+    void ownerCanRateCompletedBookingAndAverageIsPublic() {
         var booking = bookingService.create(
                 new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
         paymentService.handleCallback(booking.id(),
                 callback(booking.id(), "txn-rating-1", "500.00", "CARD", true), principal);
+        bookingService.confirm(booking.id(), principal);
+        bookingService.complete(booking.id(), principal);
 
         var rating = tourRatingService.create(departure.getTour().getTourId(),
                 new TourRatingRequest(booking.id(), 5, "Great"),
                 principal);
 
         assertEquals(5, rating.rating());
-        tourRatingService.moderate(rating.id(), "APPROVED");
         var page = tourRatingService.list(departure.getTour().getTourId(),
                 PageRequest.of(0, 10));
         assertEquals(new BigDecimal("5.00"), page.averageRating());
@@ -305,13 +303,15 @@ class BookingFlowIntegrationTests {
                 callback(first.id(), "txn-rating-2", "500.00", "CARD", true), principal);
         paymentService.handleCallback(second.id(),
                 callback(second.id(), "txn-rating-3", "500.00", "CARD", true), principal);
+        bookingService.confirm(first.id(), principal);
+        bookingService.complete(first.id(), principal);
+        bookingService.confirm(second.id(), principal);
+        bookingService.complete(second.id(), principal);
 
-        var firstRating = tourRatingService.create(departure.getTour().getTourId(),
+        tourRatingService.create(departure.getTour().getTourId(),
                 new TourRatingRequest(first.id(), 5, null), principal);
-        var secondRating = tourRatingService.create(departure.getTour().getTourId(),
+        tourRatingService.create(departure.getTour().getTourId(),
                 new TourRatingRequest(second.id(), 3, null), principal);
-        tourRatingService.moderate(firstRating.id(), "APPROVED");
-        tourRatingService.moderate(secondRating.id(), "APPROVED");
 
         var page = tourRatingService.list(departure.getTour().getTourId(),
                 PageRequest.of(0, 10));
@@ -337,6 +337,8 @@ class BookingFlowIntegrationTests {
                 new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
         paymentService.handleCallback(booking.id(),
                 callback(booking.id(), "txn-rating-4", "500.00", "CARD", true), principal);
+        bookingService.confirm(booking.id(), principal);
+        bookingService.complete(booking.id(), principal);
         tourRatingService.create(departure.getTour().getTourId(),
                 new TourRatingRequest(booking.id(), 5, null), principal);
 
@@ -353,6 +355,8 @@ class BookingFlowIntegrationTests {
                 new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
         paymentService.handleCallback(booking.id(),
                 callback(booking.id(), "txn-rating-5", "500.00", "CARD", true), principal);
+        bookingService.confirm(booking.id(), principal);
+        bookingService.complete(booking.id(), principal);
         Account other = createAccount("other-rating");
         AuthPrincipal otherPrincipal = new AuthPrincipal(
                 other.getAccountId(), other.getUsername(), "ROLE_USER");
@@ -365,15 +369,18 @@ class BookingFlowIntegrationTests {
     }
 
     @Test
-    void refundRejectsAmountExceedingPayment() {
-        var booking = bookingService.create(new CreateBookingRequest(departure.getDepartureId(), 2, "note"), principal);
-        var payment = paymentService.handleCallback(booking.id(),
-                callback(booking.id(), "txn-2", "1000.00", "CARD", true), principal);
+    void paidBookingCannotBeCancelledAfterRefundSupportRemoved() {
+        var booking = bookingService.create(
+                new CreateBookingRequest(departure.getDepartureId(), 1, "note"), principal);
+        paymentService.handleCallback(booking.id(),
+                callback(booking.id(), "txn-cancel-blocked", "500.00", "CARD", true), principal);
 
-        refundService.request(payment.id(), new CreateRefundRequest(new BigDecimal("600.00"), "r1"));
+        ApiException exception = assertThrows(ApiException.class,
+                () -> bookingService.cancel(booking.id(), principal));
 
-        assertThrows(IllegalStateException.class,
-                () -> refundService.request(payment.id(), new CreateRefundRequest(new BigDecimal("500.00"), "r2")));
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertTrue(exception.getMessage().contains("Refund support was removed"));
+        assertEquals("PAID", bookingService.get(booking.id(), principal).status());
     }
 
     @Test

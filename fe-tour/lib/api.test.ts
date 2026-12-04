@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   apiRequest, cancelBooking, createAdminAccount, deleteAdminAccount, forgotPassword, getBooking,
   getInvoiceByBooking, getVnpayStatus, googleSignIn, listAdminBookings, listInvoices,
-  getRevenueCsv, reconcileVnpayBooking, requestBookingRefund, resetPassword, startVnpay,
-  updateAdminRefund, uploadImage, verifyVnpayReturn,
+  getRevenueCsv, reconcileVnpayBooking, resetPassword, startVnpay,
+  uploadImage, verifyVnpayReturn,
 } from "./api";
 
 afterEach(() => {
@@ -153,34 +153,6 @@ describe("getRevenueCsv", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url.endsWith("/api/admin/reports/revenue.csv?from=2026-11-01&to=2026-11-30")).toBe(true);
     expect(init.headers).toEqual({ Accept: "application/json, text/csv" });
-  });
-});
-
-describe("refund requests", () => {
-  it("posts a customer refund request without an Authorization header", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 7, status: "CANCELLED" }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await requestBookingRefund("access-token", 7);
-
-    expect(result.status).toBe("CANCELLED");
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url.endsWith("/api/bookings/7/refund-request")).toBe(true);
-    expect(init.method).toBe("POST");
-    expect(init.headers).toEqual({ Accept: "application/json" });
-  });
-
-  it("puts a refund status update without an Authorization header", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 3, status: "DONE" }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const result = await updateAdminRefund("access-token", 3, { status: "DONE" });
-
-    expect(result.status).toBe("DONE");
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url.endsWith("/api/refunds/3")).toBe(true);
-    expect(init.method).toBe("PUT");
-    expect(init.headers).not.toHaveProperty("Authorization");
   });
 });
 

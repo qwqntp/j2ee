@@ -39,7 +39,6 @@ class CrudIntegrationTests {
     @Autowired private InvoiceService invoiceService;
     @Autowired private PaymentService paymentService;
     @Autowired private PaymentSignatureService paymentSignatureService;
-    @Autowired private RefundService refundService;
     @Autowired private BookingService bookingService;
 
     @Autowired private AccountRoleRepository accountRoleRepository;
@@ -270,18 +269,4 @@ class CrudIntegrationTests {
         assertThrows(Exception.class, () -> paymentService.get(created.id()));
     }
 
-    @Test
-    void refundUpdateAndDelete() {
-        Tour tour = tourRepository.save(makeTour());
-        TourDeparture dep = tourDepartureRepository.save(makeDeparture(tour));
-        AuthPrincipal principal = principal();
-        var booking = bookingService.create(new CreateBookingRequest(dep.getDepartureId(), 1, "n"), principal);
-        var payment = paymentService.handleCallback(booking.id(),
-                callback(booking.id(), "txn-r", "500.00", "CASH", true), principal);
-        var refund = refundService.request(payment.id(), new CreateRefundRequest(new BigDecimal("100.00"), "r"));
-        refundService.update(refund.id(), new RefundUpdateRequest("APPROVED", "ok"));
-        assertEquals("APPROVED", refundService.get(refund.id()).status());
-        refundService.delete(refund.id());
-        assertThrows(Exception.class, () -> refundService.get(refund.id()));
-    }
 }

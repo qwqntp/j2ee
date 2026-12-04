@@ -4,7 +4,7 @@ import { ADMIN_SECTIONS, getAdminLocation, getAdminSections } from "./admin-navi
 describe("admin navigation", () => {
   it("lists each real top-level management route once", () => {
     expect(ADMIN_SECTIONS.map(({ href }) => href)).toEqual([
-      "/admin", "/admin/bookings", "/admin/payments", "/admin/refunds", "/admin/customers",
+      "/admin", "/admin/bookings", "/admin/payments", "/admin/customers",
       "/admin/accounts", "/admin/promotions", "/admin/invoices", "/admin/catalog", "/admin/tours",
       "/admin/departures", "/admin/ratings", "/admin/audit",
     ]);
@@ -16,6 +16,11 @@ describe("admin navigation", () => {
     ]);
     expect(getAdminSections("ROLE_ADMIN")).toEqual(ADMIN_SECTIONS);
     expect(getAdminSections("ROLE_USER")).toEqual([]);
+  });
+
+  it("does not expose the retired refund route", () => {
+    expect(ADMIN_SECTIONS.some(({ href }) => href.startsWith("/admin/refunds"))).toBe(false);
+    expect(getAdminLocation("/admin/refunds").activeHref).toBeNull();
   });
 
   it("highlights Dashboard only on the admin index", () => {

@@ -9,10 +9,10 @@ import java.util.Set;
 
 /**
  * Booking status transitions accepted by the generic update endpoint. The
- * dedicated payment, refund, confirm, complete and cancel endpoints keep
+ * dedicated payment, confirm, complete and cancel endpoints keep
  * their own guards; this validator closes the status-jumping loophole in PUT.
- * Paid/confirmed bookings must be cancelled through the refund-request
- * endpoint, which reserves refunds for their successful payments.
+ * Paid and confirmed bookings cannot be cancelled because refund support
+ * was removed.
  */
 public final class BookingStateMachine {
 

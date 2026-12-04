@@ -30,7 +30,7 @@ describe("workspace authorization", () => {
     }
     for (const path of ["/admin", "/admin/tours", "/admin/catalog", "/admin/accounts", "/admin/promotions",
       "/admin/reports", "/admin/future", "/admin/bookings-export", "/admin/departures/9/edit",
-      "/admin/customers/7/edit", "/admin/invoices/8/refund", "/admin/payments/7/refunds"]) {
+      "/admin/customers/7/edit", "/admin/invoices/8/export", "/admin/payments/7/receipts"]) {
       expect(canAccessAdminPage("ROLE_STAFF", path)).toBe(false);
       expect(canAccessAdminPage("ROLE_ADMIN", path)).toBe(true);
     }

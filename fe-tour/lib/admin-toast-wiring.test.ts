@@ -7,7 +7,6 @@ describe("console action notifications", () => {
     ["admin-bookings.tsx", "Booking "],
     ["admin-accounts.tsx", "message"],
     ["admin-ratings.tsx", "Rating deleted."],
-    ["admin-refunds.tsx", "Refund "],
     ["admin-promotions.tsx", "Promotion saved."],
     ["admin-tours.tsx", "Tour "],
   ])("%s publishes action confirmations through the shared toast", (file, text) => {

@@ -73,7 +73,7 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
       } else {
         await updateDeparture(session.accessToken, form.id, input);
         savedNotice = form.status === "CANCELLED"
-          ? "Departure cancelled. Live bookings were cancelled and refunds reserved."
+          ? "Departure cancelled. Live bookings were cancelled."
           : "Departure saved.";
       }
       try {
@@ -207,7 +207,7 @@ export function TourDeparturesDialog({ tour, loading, loadError, onDismiss, onRe
                     {DEPARTURE_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
                   <p id="departure-status-help" className="mt-2 text-xs leading-5 text-muted">
-                    CANCELLED cancels the departure&apos;s live bookings and reserves refunds for successful payments.
+                    CANCELLED cancels the departure&apos;s live bookings.
                   </p>
                 </div>
               </AdminFormSection>

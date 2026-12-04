@@ -71,7 +71,6 @@ class BookingServiceTest {
     private AccountRepository accountRepository;
     private PromotionRepository promotionRepository;
     private PaymentRepository paymentRepository;
-    private RefundService refundService;
     private InvoiceRepository invoiceRepository;
     private InvoiceService invoiceService;
     private TravelerRepository travelerRepository;
@@ -91,7 +90,6 @@ class BookingServiceTest {
         accountRepository = mock(AccountRepository.class);
         promotionRepository = mock(PromotionRepository.class);
         paymentRepository = mock(PaymentRepository.class);
-        refundService = mock(RefundService.class);
         invoiceRepository = mock(InvoiceRepository.class);
         invoiceService = mock(InvoiceService.class);
         travelerRepository = mock(TravelerRepository.class);
@@ -145,7 +143,7 @@ class BookingServiceTest {
     private BookingService newBookingService(boolean requireEmailVerification,
                                              int maxGuests, int cutoffHours) {
         return new BookingService(bookingRepository, departureRepository, accountRepository,
-                promotionRepository, paymentRepository, refundService, invoiceRepository, invoiceService,
+                promotionRepository, paymentRepository, invoiceRepository, invoiceService,
                 travelerRepository, emailService, mailDispatcher, clock, requireEmailVerification,
                 maxGuests, cutoffHours);
     }
@@ -220,7 +218,8 @@ class BookingServiceTest {
         booking.setBookingStatus("PAID");
         ApiException error = assertThrows(ApiException.class,
                 () -> bookingService.cancel(30L, principal(10, "ROLE_STAFF")));
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertTrue(error.getMessage().contains("Refund support was removed"));
         assertEquals("PAID", booking.getBookingStatus());
         verify(bookingRepository, never()).save(any());
     }
@@ -428,18 +427,16 @@ class BookingServiceTest {
     }
 
     @Test
-    void requestRefundVoidsThePaidBookingsInvoice() {
+    void paidBookingCannotBeCancelledAfterRefundSupportRemoved() {
         booking.setBookingStatus("PAID");
-        Payment payment = new Payment();
-        payment.setPaymentId(41L);
-        payment.setBooking(booking);
-        payment.setPaymentStatus("SUCCESS");
-        when(paymentRepository.findByBookingBookingId(30L)).thenReturn(List.of(payment));
 
-        var response = bookingService.requestRefund(30L, principal(10L, "ROLE_USER"));
+        ApiException exception = assertThrows(ApiException.class,
+                () -> bookingService.cancel(30L, principal(10L, "ROLE_USER")));
 
-        assertEquals("CANCELLED", response.status());
-        verify(invoiceService).voidForBooking(30L);
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertTrue(exception.getMessage().contains("Refund support was removed"));
+        assertEquals("PAID", booking.getBookingStatus());
+        verify(invoiceService, never()).voidForBooking(30L);
     }
 
     @Test
@@ -464,10 +461,8 @@ class BookingServiceTest {
     }
 
     @Test
-    void adminCannotCancelPaidBookingViaGenericUpdateWithoutRefund() {
+    void adminCannotCancelPaidBookingViaGenericUpdateAfterRefundRemoval() {
         booking.setBookingStatus("PAID");
-        when(paymentRepository.sumSuccessfulPayments(30L))
-                .thenReturn(new BigDecimal("1000.00"));
 
         ApiException exception = assertThrows(ApiException.class, () ->
                 bookingService.update(30L,
@@ -475,11 +470,10 @@ class BookingServiceTest {
                         principal(99L, "ROLE_ADMIN")));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertTrue(exception.getMessage().contains("Refund support was removed"));
         assertEquals("PAID", booking.getBookingStatus());
-        assertEquals(new BigDecimal("1000.00"), paymentRepository.sumSuccessfulPayments(30L));
         verify(bookingRepository, never()).save(any());
         verify(departureRepository, never()).findByIdForUpdate(20L);
-        verifyNoInteractions(refundService);
         assertEquals(0, departure.getDepartureBookedSlots());
     }
 
@@ -499,11 +493,10 @@ class BookingServiceTest {
                         principal(99L, "ROLE_ADMIN")));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatus());
-        assertEquals("Partially paid bookings must be cancelled through the refund-request endpoint",
+        assertEquals("Partially paid bookings cannot be cancelled because refund support was removed",
                 exception.getMessage());
         assertEquals("PENDING", booking.getBookingStatus());
         verify(bookingRepository, never()).save(any());
-        verifyNoInteractions(refundService);
         assertEquals(2, departure.getDepartureBookedSlots());
         assertEquals(1, promotion.getPromotionUsedCount());
     }
@@ -767,8 +760,20 @@ class BookingServiceTest {
                 bookingService.cancel(30L, principal(10L, "ROLE_USER")));
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatus());
-        assertEquals("Only pending unpaid bookings can be cancelled", exception.getMessage());
+        assertTrue(exception.getMessage().contains("Refund support was removed"));
         assertEquals("PAID", booking.getBookingStatus());
+    }
+
+    @Test
+    void cancelRejectsConfirmedBookingAfterRefundSupportRemoved() {
+        booking.setBookingStatus("CONFIRMED");
+
+        ApiException exception = assertThrows(ApiException.class, () ->
+                bookingService.cancel(30L, principal(10L, "ROLE_USER")));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        assertTrue(exception.getMessage().contains("Refund support was removed"));
+        assertEquals("CONFIRMED", booking.getBookingStatus());
     }
 
     @Test

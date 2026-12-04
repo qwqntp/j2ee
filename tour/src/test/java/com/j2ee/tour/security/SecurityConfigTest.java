@@ -259,7 +259,6 @@ class SecurityConfigTest {
             "/api/tour-departures",
             "/api/promotions",
             "/api/payments",
-            "/api/refunds",
             "/api/invoices",
             "/api/customers",
             "/api/travelers",
