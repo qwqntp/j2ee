@@ -5,6 +5,7 @@ import com.j2ee.tour.model.Booking;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.time.LocalDateTime;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.framework.ProxyFactory;
@@ -136,6 +137,44 @@ class OutboxTransactionBoundaryTest {
         })).isInstanceOf(IllegalStateException.class);
         verify(connection).prepareStatement(org.mockito.ArgumentMatchers.contains("INSERT INTO business_email_outbox"));
         verify(statement).executeUpdate();
+        verify(connection).rollback();
+        verify(connection, never()).commit();
+        verify(source, times(1)).getConnection();
+    }
+
+    @Test
+    void departureReminderWritesBothChannelsInsideOneRollbackBoundary() throws Exception {
+        DataSource source = mock(DataSource.class);
+        Connection connection = mock(Connection.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+        when(source.getConnection()).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+        when(statement.executeUpdate()).thenReturn(1);
+        var manager = new DataSourceTransactionManager(source);
+        var inAppFactory = new ProxyFactory(new InAppEventOutbox(new JdbcTemplate(source)));
+        inAppFactory.addAdvice(new TransactionInterceptor(manager, new AnnotationTransactionAttributeSource()));
+        var inApp = (InAppEventOutbox) inAppFactory.getProxy();
+        var emailFactory = new ProxyFactory(new BusinessEmailOutbox(new JdbcTemplate(source), inApp));
+        emailFactory.addAdvice(new TransactionInterceptor(manager, new AnnotationTransactionAttributeSource()));
+        var outbox = (BusinessEmailOutbox) emailFactory.getProxy();
+        var booking = new Booking();
+        booking.setBookingId(42L);
+        booking.setBookingCode("BK-42");
+        booking.setBookingTotalAmount(BigDecimal.TEN);
+        var account = new Account();
+        account.setAccountId(7L);
+        account.setAccountEmail("guest@example.invalid");
+        booking.setAccount(account);
+
+        assertThatThrownBy(() -> outbox.enqueueDepartureReminder(booking,
+                LocalDateTime.of(2026, 12, 6, 9, 0)))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> new TransactionTemplate(manager).executeWithoutResult(status -> {
+            outbox.enqueueDepartureReminder(booking, LocalDateTime.of(2026, 12, 6, 9, 0));
+            throw new IllegalStateException("business failure");
+        })).isInstanceOf(IllegalStateException.class);
+        verify(statement, times(2)).executeUpdate();
         verify(connection).rollback();
         verify(connection, never()).commit();
         verify(source, times(1)).getConnection();

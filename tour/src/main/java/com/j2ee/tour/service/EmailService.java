@@ -145,6 +145,11 @@ public class EmailService {
                 body = "The departure for booking " + code
                         + " has been rescheduled. Please check your booking for the updated dates.";
             }
+            case "DEPARTURE_REMINDER" -> {
+                subject = "Upcoming tour departure - " + code;
+                body = "Your confirmed tour departure for booking " + code
+                        + " is coming up. Please review your booking for the latest details.";
+            }
             default -> throw new IllegalArgumentException("Unsupported business email");
         }
         if (to == null || to.isBlank()) throw new IllegalArgumentException("Recipient missing");

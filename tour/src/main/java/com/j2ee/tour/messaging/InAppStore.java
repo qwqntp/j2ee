@@ -1,5 +1,7 @@
 package com.j2ee.tour.messaging;
 
+import com.j2ee.tour.service.BookingReminderEligibility;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,9 +11,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class InAppStore {
+    record ReminderTarget(String type, Long bookingId, Long recipientId, LocalDateTime referenceAt) {}
     private final JdbcTemplate jdbc;
+    private final BookingReminderEligibility reminderEligibility;
 
-    public InAppStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public InAppStore(JdbcTemplate jdbc, BookingReminderEligibility reminderEligibility) {
+        this.jdbc = jdbc;
+        this.reminderEligibility = reminderEligibility;
+    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<UUID> claim(UUID lease) {
@@ -49,6 +56,15 @@ public class InAppStore {
 
     @Transactional
     public void consume(UUID id) {
+        List<ReminderTarget> targets = jdbc.query("""
+                SELECT event_type, resource_id, recipient_id, reminder_reference_at
+                FROM inapp_notification_outbox WHERE delivery_id=?
+                """, (row, n) -> new ReminderTarget(row.getString(1), row.getObject(2, Long.class),
+                row.getLong(3), row.getObject(4, LocalDateTime.class)), id);
+        if (targets.isEmpty()) return;
+        ReminderTarget target = targets.get(0);
+        if (isReminder(target.type()) && !reminderEligibility.isEligibleForInApp(
+                target.type(), target.bookingId(), target.recipientId(), target.referenceAt())) return;
         jdbc.update("""
                 INSERT INTO inapp_notifications(recipient_id,event_id,event_type,title,message,resource_type,resource_id,recipient_scope)
                 SELECT o.recipient_id,o.event_id,o.event_type,o.title,o.message,o.resource_type,o.resource_id,o.recipient_scope
@@ -58,5 +74,9 @@ public class InAppStore {
                       WHERE a.account_id=o.recipient_id AND a.status=1 AND r.role_name IN ('ROLE_ADMIN','ROLE_STAFF')))
                 ON CONFLICT (event_id, recipient_id) DO NOTHING
                 """, id);
+    }
+
+    private static boolean isReminder(String type) {
+        return "PAYMENT_DEADLINE_REMINDER".equals(type) || "DEPARTURE_REMINDER".equals(type);
     }
 }

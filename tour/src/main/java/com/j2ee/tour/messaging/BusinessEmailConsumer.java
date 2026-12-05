@@ -32,6 +32,7 @@ public class BusinessEmailConsumer {
         if (event.version() != 1 || event.eventId() == null) {
             throw new AmqpRejectAndDontRequeueException("Invalid business email event");
         }
+        if (!store.isReminderEligible(event.eventId())) return;
         sender.ensureAvailable();
         var delivery = store.beginDelivery(event.eventId());
         if (delivery == null) return;

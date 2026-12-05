@@ -38,6 +38,7 @@ class BusinessEmailWorkersTest {
         when(store.claim(secondLease)).thenReturn(List.of(id));
         doThrow(new AmqpException("offline")).doNothing().when(publisher).publish("email", event);
         when(store.beginDelivery(id)).thenReturn(delivery).thenReturn(null);
+        when(store.isReminderEligible(id)).thenReturn(true);
         var worker = new BusinessEmailWorkers(store, publisher);
         worker.relay(firstLease);
         worker.relay(secondLease);
@@ -57,6 +58,7 @@ class BusinessEmailWorkersTest {
         BusinessEmailSender sender = mock(BusinessEmailSender.class);
         UUID id = UUID.randomUUID();
         when(store.beginDelivery(id)).thenReturn(null);
+        when(store.isReminderEligible(id)).thenReturn(true);
         new BusinessEmailConsumer(store, sender).handle(new BusinessEmailWorkers.EmailEvent(1, id));
         verify(sender).ensureAvailable();
         verifyNoMoreInteractions(sender);
@@ -69,6 +71,7 @@ class BusinessEmailWorkersTest {
         UUID id = UUID.randomUUID();
         var delivery = new BusinessEmailStore.Delivery("BOOKING_CREATED", "x@example.invalid", "BK", null);
         when(store.beginDelivery(id)).thenReturn(delivery);
+        when(store.isReminderEligible(id)).thenReturn(true);
         doThrow(new IllegalStateException("smtp failed")).when(sender).send(delivery);
         new BusinessEmailConsumer(store, sender).handle(new BusinessEmailWorkers.EmailEvent(1, id));
         verify(store).ambiguous(id);
@@ -82,6 +85,7 @@ class BusinessEmailWorkersTest {
         UUID id = UUID.randomUUID();
         var delivery = new BusinessEmailStore.Delivery("BOOKING_CANCELLED", "x@example.invalid", "BK", null);
         when(store.beginDelivery(id)).thenReturn(delivery);
+        when(store.isReminderEligible(id)).thenReturn(true);
         new BusinessEmailConsumer(store, sender).handle(new BusinessEmailWorkers.EmailEvent(1, id));
         verify(sender).send(delivery);
         verify(store).sent(id);
@@ -93,8 +97,22 @@ class BusinessEmailWorkersTest {
         BusinessEmailSender sender = mock(BusinessEmailSender.class);
         UUID id = UUID.randomUUID();
         doThrow(new IllegalStateException("not configured")).when(sender).ensureAvailable();
+        when(store.isReminderEligible(id)).thenReturn(true);
         assertThatThrownBy(() -> new BusinessEmailConsumer(store, sender)
                 .handle(new BusinessEmailWorkers.EmailEvent(1, id))).isInstanceOf(IllegalStateException.class);
+        verify(store, never()).beginDelivery(id);
+    }
+
+    @Test
+    void staleReminderDoesNotReachMailSender() {
+        BusinessEmailStore store = mock(BusinessEmailStore.class);
+        BusinessEmailSender sender = mock(BusinessEmailSender.class);
+        UUID id = UUID.randomUUID();
+        when(store.isReminderEligible(id)).thenReturn(false);
+
+        new BusinessEmailConsumer(store, sender).handle(new BusinessEmailWorkers.EmailEvent(1, id));
+
+        verifyNoInteractions(sender);
         verify(store, never()).beginDelivery(id);
     }
 }

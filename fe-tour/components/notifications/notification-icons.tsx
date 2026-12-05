@@ -44,15 +44,3 @@ export function NotificationIcon({
     </span>
   );
 }
-<<<<<<< Updated upstream
-=======
-
-/** Read-only state marker used when no further action is needed. */
-export function NotificationMutedIcon({ className = "size-10" }: { className?: string }) {
-  return (
-    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full bg-sage/10 text-muted ${className}`}>
-      <IconBell className="size-5" />
-    </span>
-  );
-}
->>>>>>> Stashed changes

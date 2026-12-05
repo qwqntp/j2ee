@@ -36,4 +36,21 @@ class BusinessEmailTemplateTest {
         assertThatThrownBy(() -> service.sendBusinessEmail("BOOKING_CANCELLED", "guest@example.invalid", "BK-1", null))
                 .isInstanceOf(MailSendException.class);
     }
+
+    @Test
+    void departureReminderUsesTheExistingSynchronousBusinessEmailSender() {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.invalid", "sender@example.invalid",
+                "https://example.invalid");
+
+        service.sendBusinessEmail("DEPARTURE_REMINDER", "guest@example.invalid", "BK-2", null);
+
+        var message = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(sender).send(message.capture());
+        assertThat(message.getValue().getSubject()).isEqualTo("Upcoming tour departure - BK-2");
+        assertThat(message.getValue().getText()).contains("confirmed tour departure", "latest details");
+    }
 }

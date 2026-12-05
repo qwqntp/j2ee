@@ -20,19 +20,11 @@ export function NotificationItem({ notification, variant, compact = false, onSel
   const unread = notification.readAt === null;
   const relative = formatRelativeTime(notification.createdAt);
   const classes = [
-<<<<<<< Updated upstream
     "flex w-full items-start gap-3 rounded-md text-left transition-colors",
     compact ? "min-h-14 px-2.5 py-2.5" : "min-h-16 px-3 py-4 sm:px-4",
     unread ? "border-l-2 border-forest bg-sage/15" : "border-l-2 border-transparent bg-transparent",
   ].join(" ");
   const interactive = `${classes} hover:bg-sage/25`;
-=======
-    "flex w-full items-start gap-3 rounded-[3px] text-left transition-colors",
-    compact ? "min-h-14 px-2.5 py-2.5" : "min-h-16 px-3 py-4 sm:px-4",
-    unread ? "border-l-2 border-forest bg-sage/15" : "border-l-2 border-transparent bg-transparent",
-    "hover:bg-sage/25",
-  ].join(" ");
->>>>>>> Stashed changes
 
   const content = (
     <>
@@ -57,22 +49,14 @@ export function NotificationItem({ notification, variant, compact = false, onSel
 
   if (href) {
     return (
-<<<<<<< Updated upstream
       <Link href={href} onClick={() => onSelect?.(notification)} className={interactive}>
-=======
-      <Link href={href} onClick={() => onSelect?.(notification)} className={classes}>
->>>>>>> Stashed changes
         {content}
       </Link>
     );
   }
   if (unread) {
     return (
-<<<<<<< Updated upstream
       <button type="button" onClick={() => onSelect?.(notification)} className={`${interactive} cursor-pointer`}>
-=======
-      <button type="button" onClick={() => onSelect?.(notification)} className={`${classes} cursor-pointer`}>
->>>>>>> Stashed changes
         {content}
       </button>
     );

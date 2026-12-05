@@ -48,12 +48,8 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   const timestamp = Date.parse(iso);
   if (!Number.isFinite(timestamp) || !Number.isFinite(now)) return "";
   const elapsed = now - timestamp;
-<<<<<<< Updated upstream
   // Future timestamps (clock skew) and the first 45 seconds both read as now.
   if (elapsed <= 0 || elapsed < 45 * SECOND) return "Just now";
-=======
-  if (elapsed < 45 * SECOND) return "Just now";
->>>>>>> Stashed changes
   if (elapsed < HOUR) return `${Math.max(1, Math.floor(elapsed / MINUTE))}m ago`;
   if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)}h ago`;
   if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)}d ago`;

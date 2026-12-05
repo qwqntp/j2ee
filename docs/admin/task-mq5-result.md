@@ -40,7 +40,9 @@
 - `npx.cmd tsc --noEmit` → exit 0, no diagnostics.
 - `npm.cmd run lint` → exit 0, no warnings or errors.
 - `npm.cmd` was used because PowerShell blocks `npm.ps1` on this machine.
-- No `npm run build`, backend tests, Git commands or `.env` reads were performed.
+- No `npm run build`, backend tests or `.env` reads were performed. After an accidental
+  branch switch committed stash conflict markers into seven MQ5 files, those files were restored
+  from the clean parent commit `ce4874a`; nothing was committed or pushed.
 
 ## Limitations / manual checks
 - No backend, broker or database was available, so live endpoints, real unread counts, CSRF

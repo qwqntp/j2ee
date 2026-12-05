@@ -1,6 +1,8 @@
 package com.j2ee.tour.messaging;
 
+import com.j2ee.tour.service.BookingReminderEligibility;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,9 +13,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class BusinessEmailStore {
     public record Delivery(String type, String recipient, String bookingCode, BigDecimal total) {}
+    private record ReminderTarget(String type, Long bookingId, String recipient, LocalDateTime referenceAt) {}
     private final JdbcTemplate jdbc;
+    private final BookingReminderEligibility reminderEligibility;
 
-    public BusinessEmailStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public BusinessEmailStore(JdbcTemplate jdbc, BookingReminderEligibility reminderEligibility) {
+        this.jdbc = jdbc;
+        this.reminderEligibility = reminderEligibility;
+    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public List<UUID> claim(UUID token) {
@@ -52,6 +59,7 @@ public class BusinessEmailStore {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Delivery beginDelivery(UUID id) {
+        if (!isReminderEligible(id)) return null;
         int inserted = jdbc.update("""
                 INSERT INTO business_email_delivery(event_id,status,attempts)
                 SELECT event_id, 'SENDING', 1 FROM business_email_outbox WHERE event_id=?
@@ -63,6 +71,21 @@ public class BusinessEmailStore {
                 FROM business_email_outbox WHERE event_id=?
                 """, (row, n) -> new Delivery(row.getString(1), row.getString(2),
                 row.getString(3), row.getBigDecimal(4)), id);
+    }
+
+    @Transactional
+    public boolean isReminderEligible(UUID id) {
+        List<ReminderTarget> targets = jdbc.query("""
+                SELECT event_type, booking_id, recipient, reminder_reference_at
+                FROM business_email_outbox WHERE event_id=?
+                """, (row, n) -> new ReminderTarget(row.getString(1), row.getObject(2, Long.class),
+                row.getString(3), row.getObject(4, LocalDateTime.class)), id);
+        if (targets.isEmpty()) return false;
+        ReminderTarget target = targets.get(0);
+        if (!"DEPARTURE_REMINDER".equals(target.type())) return true;
+        return target.bookingId() != null
+                && reminderEligibility.isEligibleForEmail(target.type(), target.bookingId(),
+                target.recipient(), target.referenceAt());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

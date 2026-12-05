@@ -2,6 +2,7 @@ package com.j2ee.tour.messaging;
 
 import java.util.List;
 import java.util.UUID;
+import com.j2ee.tour.service.BookingReminderEligibility;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,7 +27,25 @@ class InAppWorkersTest {
     void consumptionIsAtomicIdempotentAndUsesOnlyServerSideOutboxData() {
         var jdbc = mock(JdbcTemplate.class);
         UUID id = UUID.randomUUID();
-        new InAppStore(jdbc).consume(id);
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), eq(id)))
+                .thenReturn(List.of(new InAppStore.ReminderTarget("BOOKING_CREATED", 42L, 7L, null)));
+        new InAppStore(jdbc, mock(BookingReminderEligibility.class)).consume(id);
         verify(jdbc).update(contains("ON CONFLICT (event_id, recipient_id) DO NOTHING"), eq(id));
+    }
+
+    @Test
+    void staleReminderIsNotMaterializedAsAnInAppNotification() {
+        var jdbc = mock(JdbcTemplate.class);
+        var eligibility = mock(BookingReminderEligibility.class);
+        UUID id = UUID.randomUUID();
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), eq(id)))
+                .thenReturn(List.of(new InAppStore.ReminderTarget("DEPARTURE_REMINDER", 42L, 7L,
+                        java.time.LocalDateTime.of(2026, 12, 6, 9, 0))));
+        when(eligibility.isEligibleForInApp(eq("DEPARTURE_REMINDER"), eq(42L), eq(7L), any()))
+                .thenReturn(false);
+
+        new InAppStore(jdbc, eligibility).consume(id);
+
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
     }
 }

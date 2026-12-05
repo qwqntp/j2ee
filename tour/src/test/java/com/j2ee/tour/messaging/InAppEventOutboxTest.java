@@ -66,6 +66,27 @@ class InAppEventOutboxTest {
         new InAppEventOutbox(jdbc).enqueueBooking(booking, "BOOKING_CONFIRMED", "BOOKING_CONFIRMED:42");
         verify(jdbc, never()).query(anyString(), any(RowMapper.class));
         verify(jdbc).update(contains("INSERT INTO inapp_notification_outbox"), any(), any(), any(),
-                eq(7L), eq("BOOKING_CONFIRMED"), anyString(), anyString(), eq("BOOKING"), eq(42L), eq("OWNER"));
+                eq(7L), eq("BOOKING_CONFIRMED"), anyString(), anyString(), eq("BOOKING"), eq(42L),
+                eq("OWNER"));
+    }
+
+    @Test
+    void paymentReminderIsOwnerOnlyAndUsesTheDeterministicReminderKey() {
+        var jdbc = mock(JdbcTemplate.class);
+        var booking = new Booking();
+        booking.setBookingId(42L);
+        var owner = new Account();
+        owner.setAccountId(7L);
+        booking.setAccount(owner);
+
+        new InAppEventOutbox(jdbc).enqueueBooking(booking, "PAYMENT_DEADLINE_REMINDER",
+                "PAYMENT_DEADLINE_REMINDER:42");
+
+        verify(jdbc, never()).query(anyString(), any(RowMapper.class));
+        verify(jdbc).update(contains("ON CONFLICT (event_key, recipient_id) DO NOTHING"),
+                any(), any(), eq("PAYMENT_DEADLINE_REMINDER:42"), eq(7L),
+                eq("PAYMENT_DEADLINE_REMINDER"), eq("Payment due soon"),
+                eq("Your booking payment deadline is approaching."), eq("BOOKING"), eq(42L),
+                eq("OWNER"));
     }
 }
