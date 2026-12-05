@@ -12,6 +12,7 @@ import com.j2ee.tour.controller.InAppNotificationController;
 import com.j2ee.tour.controller.MockPaymentController;
 import com.j2ee.tour.controller.ProfileController;
 import com.j2ee.tour.controller.PspPaymentCallbackController;
+import com.j2ee.tour.controller.SupportChatController;
 import com.j2ee.tour.dto.request.AdminBookingFilter;
 import com.j2ee.tour.dto.request.PaymentCallbackRequest;
 import com.j2ee.tour.dto.request.ChangePasswordRequest;
@@ -23,6 +24,7 @@ import com.j2ee.tour.dto.response.AdminInvoiceListItem;
 import com.j2ee.tour.dto.response.InvoiceResponse;
 import com.j2ee.tour.dto.response.PaymentResponse;
 import com.j2ee.tour.dto.response.ProfileResponse;
+import com.j2ee.tour.dto.response.SupportChatResponse;
 import com.j2ee.tour.service.AdminBookingQueryService;
 import com.j2ee.tour.service.AdminService;
 import com.j2ee.tour.service.AdminStatsService;
@@ -33,6 +35,7 @@ import com.j2ee.tour.service.InvoiceService;
 import com.j2ee.tour.service.InAppNotificationService;
 import com.j2ee.tour.service.PaymentService;
 import com.j2ee.tour.service.ProfileService;
+import com.j2ee.tour.service.SupportChatService;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -77,7 +80,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {AuthController.class, AdminController.class,
         AdminBookingController.class, BookingController.class, InvoiceController.class,
         MockPaymentController.class, ProfileController.class, InAppNotificationController.class,
-        PspPaymentCallbackController.class})
+        PspPaymentCallbackController.class, SupportChatController.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
@@ -134,6 +137,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private FixedWindowRateLimiter fixedWindowRateLimiter;
+
+    @MockitoBean
+    private SupportChatService supportChatService;
 
     @BeforeEach
     void dbBackedPrincipals() {
@@ -662,6 +668,41 @@ class SecurityConfigTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));
         verify(paymentService).handlePublicCallback(eq(30L), any(PaymentCallbackRequest.class));
+    }
+
+    @Test
+    void supportChatRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/support/chat")
+                        .contentType("application/json")
+                        .content("{\"message\":\"Hello?\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void supportChatForbiddenForAdmin() throws Exception {
+        when(jwtService.parse("admin-token"))
+                .thenReturn(new AuthPrincipal(2L, "admin", "ROLE_ADMIN"));
+
+        mockMvc.perform(post("/api/support/chat")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType("application/json")
+                        .content("{\"message\":\"Hello?\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void supportChatAllowsUser() throws Exception {
+        when(jwtService.parse("user-token"))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(supportChatService.chat(any(String.class), any(AuthPrincipal.class)))
+                .thenReturn(new SupportChatResponse("Hello", "POLICY", false));
+
+        mockMvc.perform(post("/api/support/chat")
+                        .header("Authorization", "Bearer user-token")
+                        .contentType("application/json")
+                        .content("{\"message\":\"Hello?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.answer").value("Hello"));
     }
 
     @Test

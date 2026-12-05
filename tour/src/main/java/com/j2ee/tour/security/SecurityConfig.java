@@ -178,6 +178,8 @@ public class SecurityConfig {
                                 "/api/tourist-destinations/**",
                                 "/api/bookings/*/payments/**")
                         .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/support/chat")
+                        .hasRole("USER")
                         .anyRequest().authenticated();
                 })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

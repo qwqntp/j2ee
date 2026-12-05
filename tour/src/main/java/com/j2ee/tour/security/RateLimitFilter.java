@@ -45,6 +45,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 case "refresh" -> 30;
                 case "forgot-password", "resend-verification" -> 5;
                 case "vnpay-return" -> 30;
+                case "support-chat" -> 20;
                 default -> 10;
             };
             long retryAfter = rateLimiter.acquire(clientIp(request) + "|" + bucket, limit);
@@ -73,6 +74,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case "/api/bookings" -> "bookings";
             case "/api/payments" -> "payments";
             case "/api/payments/vnpay/return" -> "vnpay-return";
+            case "/api/support/chat" -> "support-chat";
             // Mock, signed callback, VNPay create and reconcile share one payment-attempt bucket.
             default -> BOOKING_PAYMENT_POST.matches(request) ? "vnpay" : null;
         };
