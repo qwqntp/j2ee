@@ -23,6 +23,6 @@ describe("read-only departures", () => {
     expect(html).toContain("2 Dec 2026");
     expect(html).toContain('href="/admin/departures/7/passengers"');
     expect(html).toContain("FULL");
-    expect(html).not.toMatch(/Cancel|Edit|Delete|Refund/);
+    expect(html).not.toMatch(/Cancel|Edit|Delete/);
   });
 });

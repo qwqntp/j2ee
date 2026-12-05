@@ -1,5 +1,10 @@
 export const PUBLIC_RATING_PAGE_SIZE = 5;
 
+/** Only a completed booking proves the traveller actually took the tour. */
+export function canRateBooking(status: string): boolean {
+  return status === "COMPLETED";
+}
+
 /** Zero-based page request for the public ratings list. */
 export function ratingsPageRequest(pageNumber: number): { page: number; size: number } {
   return { page: Math.max(0, pageNumber), size: PUBLIC_RATING_PAGE_SIZE };

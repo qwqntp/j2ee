@@ -134,8 +134,7 @@ public class SecurityConfig {
                                 "/api/payments/vnpay/ipn", "/api/payments/vnpay/ipn/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/status/*").authenticated()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/invoices/me", "/api/invoices/me/by-booking/*",
-                                "/api/refunds/me").authenticated()
+                                "/api/invoices/me", "/api/invoices/me/by-booking/*").authenticated()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/bookings/*/payments/mock", "/api/bookings/*/payments/vnpay",
                                 "/api/bookings/*/payments/vnpay/reconcile",
@@ -169,7 +168,6 @@ public class SecurityConfig {
                                 "/api/tour-departures/**",
                                 "/api/promotions/**",
                                 "/api/payments/**",
-                                "/api/refunds/**",
                                 "/api/invoices/**",
                                 "/api/customers/**",
                                 "/api/travelers/**",

@@ -24,6 +24,9 @@ public interface TourDepartureRepository extends JpaRepository<TourDeparture, Lo
     List<TourDeparture> findByTourTourIdAndDepartureStatusInAndDepartureStartDateAfterOrderByDepartureStartDateAsc(
             Long tourId, Collection<String> statuses, LocalDateTime now);
 
+    Page<TourDeparture> findByDepartureStatusAndDepartureStartDateBefore(
+            String status, LocalDateTime now, Pageable pageable);
+
     @Query("""
             select d.tour.tourId as tourId,
                    min(d.departurePrice) as priceFrom,

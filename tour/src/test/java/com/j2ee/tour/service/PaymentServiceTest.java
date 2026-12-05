@@ -9,7 +9,6 @@ import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.model.Payment;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.PaymentRepository;
-import com.j2ee.tour.repository.RefundRepository;
 import com.j2ee.tour.security.AuthPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,11 +57,10 @@ class PaymentServiceTest {
     void setUp() {
         bookingRepository = mock(BookingRepository.class);
         paymentRepository = mock(PaymentRepository.class);
-        RefundRepository refundRepository = mock(RefundRepository.class);
         invoiceService = mock(InvoiceService.class);
         Clock clock = Clock.fixed(Instant.parse("2026-11-05T03:30:00Z"),
                 ZoneId.of("Asia/Ho_Chi_Minh"));
-        paymentService = new PaymentService(bookingRepository, paymentRepository, refundRepository,
+        paymentService = new PaymentService(bookingRepository, paymentRepository,
                 new PaymentSignatureService(SECRET), invoiceService, clock);
 
         account = new Account();

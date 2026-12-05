@@ -27,15 +27,12 @@ import type {
   Profile,
   Promotion,
   PromotionInput,
-  Refund,
-  RefundUpdateInput,
   TourDestinationOption,
   TourDetail,
   TourDeparture,
   TourInput,
   TourRating,
   TourRatingPage,
-  RatingModerationInput,
   TourSummary,
   VehicleInput,
   VehicleRow,
@@ -255,18 +252,6 @@ export function listAdminRatings(
   );
 }
 
-export function moderateRating(
-  token: string,
-  id: number,
-  input: RatingModerationInput,
-): Promise<AdminTourRating> {
-  return apiRequest<AdminTourRating>(`/api/admin/ratings/${id}`, {
-    method: "PUT",
-    token,
-    body: input,
-  });
-}
-
 export function deleteRating(token: string, id: number): Promise<void> {
   return apiRequest<void>(`/api/admin/ratings/${id}`, {
     method: "DELETE",
@@ -410,43 +395,6 @@ export function listBookingPayments(token: string, bookingId: number): Promise<P
 
 export function cancelBooking(token: string, id: number): Promise<Booking> {
   return apiRequest<Booking>(`/api/bookings/${id}/cancel`, { method: "POST", token });
-}
-
-export function requestBookingRefund(token: string, id: number): Promise<Booking> {
-  return apiRequest<Booking>(`/api/bookings/${id}/refund-request`, { method: "POST", token });
-}
-
-export function getMyRefunds(
-  token: string,
-  bookingId?: number,
-  signal?: AbortSignal,
-): Promise<Refund[]> {
-  const query = bookingId === undefined ? "" : `?bookingId=${bookingId}`;
-  return apiRequest<Refund[]>(`/api/refunds/me${query}`, {
-    token,
-    signal,
-    cache: "no-store",
-  });
-}
-
-export function listAdminRefunds(
-  token: string,
-  page = 0,
-  size = 20,
-): Promise<PageData<Refund>> {
-  return apiRequest<PageData<Refund>>(`/api/refunds?page=${page}&size=${size}`, { token });
-}
-
-export function updateAdminRefund(
-  token: string,
-  id: number,
-  input: RefundUpdateInput,
-): Promise<Refund> {
-  return apiRequest<Refund>(`/api/refunds/${id}`, {
-    method: "PUT",
-    token,
-    body: input,
-  });
 }
 
 export function payBooking(token: string, id: number): Promise<Payment> {

@@ -10,19 +10,6 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 
 describe("customer reads", () => {
-  it("getMyRefunds scopes the request to the signed-in account", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const { getMyRefunds } = await import("./api");
-    await getMyRefunds("legacy-token", 30);
-
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-      expect.stringMatching(/\/api\/refunds\/me\?bookingId=30$/),
-      expect.objectContaining({ method: "GET", credentials: "include" }),
-    );
-  });
-
   it("getMyInvoiceByBooking uses the owner-scoped lookup", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 5, bookingId: 30 }));
     vi.stubGlobal("fetch", fetchMock);

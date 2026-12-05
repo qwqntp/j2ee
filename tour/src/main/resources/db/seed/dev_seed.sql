@@ -204,20 +204,6 @@ FROM bookings b
 WHERE b.booking_code LIKE 'BK-20261101-%'
   AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id = b.booking_id);
 
--- refunds (~20, from successful payments)
-INSERT INTO refunds (payment_id, booking_id, refund_amount, refund_reason, refund_status, refund_requested_at)
-SELECT
-  p.payment_id,
-  p.booking_id,
-  (p.payment_amount * 0.5)::numeric,
-  'Seed refund',
-  'REQUESTED',
-  NOW()
-FROM payments p
-WHERE p.payment_status = 'SUCCESS'
-  AND p.booking_id IN (SELECT booking_id FROM bookings WHERE booking_code LIKE 'BK-20261101-%')
-  AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.payment_id);
-
 -- ============================================================
 -- Demo catalogue + sign-in-able demo accounts (idempotent).
 -- All demo accounts use password: demo1234 (bcrypt, cost 10).
@@ -504,19 +490,6 @@ SELECT
 FROM bookings b
 WHERE b.booking_code LIKE 'BK-DEMO-%'
   AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id = b.booking_id);
-
--- demo refunds: one REQUESTED, one DONE, for the two cancelled paid bookings
-INSERT INTO refunds (payment_id, booking_id, refund_amount, refund_reason, refund_status, refund_requested_at)
-SELECT p.payment_id, p.booking_id, (p.payment_amount * 0.5)::numeric, 'Khách hủy do đổi lịch', 'REQUESTED', NOW() - interval '9 days'
-FROM payments p
-WHERE p.booking_id = (SELECT booking_id FROM bookings WHERE booking_code = 'BK-DEMO-0008')
-  AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.payment_id);
-
-INSERT INTO refunds (payment_id, booking_id, refund_amount, refund_reason, refund_status, refund_requested_at)
-SELECT p.payment_id, p.booking_id, p.payment_amount, 'Khách hủy do thời tiết', 'DONE', NOW() - interval '19 days'
-FROM payments p
-WHERE p.booking_id = (SELECT booking_id FROM bookings WHERE booking_code = 'BK-DEMO-0009')
-  AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.payment_id);
 
 -- demo ratings for the three COMPLETED bookings
 INSERT INTO tour_ratings (tour_id, account_id, booking_id, rating_value, rating_comment, rating_created_at)

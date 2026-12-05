@@ -9,14 +9,13 @@ import {
   completeBooking,
   confirmBooking,
   getBooking,
-  getMyRefunds,
   reconcileVnpayBooking,
-  requestBookingRefund,
   startVnpay,
 } from "@/lib/api";
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
 import {
   canCancelBooking,
+  canCompleteBooking,
   canViewInvoice,
   statusDescription,
   statusLabel,
@@ -26,7 +25,7 @@ import { formatDate, formatDateRange, formatDuration, formatPrice } from "@/lib/
 import { publishFlash } from "@/lib/flash";
 import { registerUserRequest } from "@/lib/user-state";
 import { tourFallbackImage } from "@/lib/tour-images";
-import type { Booking, Refund } from "@/lib/types";
+import type { Booking } from "@/lib/types";
 import { openVnpayCheckout, vnpayCheckoutEnabled, vnpayReconcileError, vnpayReconcileNotice } from "@/lib/vnpay";
 import type { VnpayReconcileNotice } from "@/lib/vnpay";
 import { EmptyState } from "./empty-state";
@@ -34,6 +33,7 @@ import { IconArrowRight, IconCalendar, IconClock, IconMapPin, IconUsers } from "
 import { TripDetailSkeleton } from "./skeleton";
 import { TourImage } from "./tour-image";
 import { TourRatings } from "./tour-ratings";
+import { canRateBooking } from "@/lib/tour-ratings";
 
 export function TripDetail({
   bookingId,
@@ -45,7 +45,6 @@ export function TripDetail({
   const router = useRouter();
   const session = useSession();
   const [booking, setBooking] = useState<Booking | null>(null);
-  const [refunds, setRefunds] = useState<Refund[]>([]);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,9 +53,6 @@ export function TripDetail({
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelConflict, setCancelConflict] = useState<string | null>(null);
-  const [refundConfirming, setRefundConfirming] = useState(false);
-  const [refunding, setRefunding] = useState(false);
-  const [refundError, setRefundError] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
@@ -92,7 +88,6 @@ export function TripDetail({
         const result = await getBooking(current.accessToken, bookingId, controller.signal);
         if (!active || controller.signal.aborted) return;
         setBooking(result);
-        setRefunds(await getMyRefunds(current.accessToken, bookingId, controller.signal));
         setError(null);
         setLoading(false);
       } catch (err) {
@@ -273,36 +268,6 @@ export function TripDetail({
       );
     } finally {
       setCancelling(false);
-    }
-  }
-
-  async function handleRefundRequest() {
-    if (!booking || refunding) return;
-    setRefunding(true);
-    setRefundError(null);
-
-    try {
-      const current = await ensureSession();
-      if (!current) {
-        router.replace(loginHref);
-        return;
-      }
-      const updated = await requestBookingRefund(current.accessToken, booking.id);
-      setBooking(updated);
-      setRefunds(await getMyRefunds(current.accessToken, bookingId));
-      setRefundConfirming(false);
-      publishFlash("Refund requested. Your seats have been released.");
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearSession();
-        router.replace(loginHref);
-        return;
-      }
-      setRefundError(
-        err instanceof ApiError ? err.message : "Could not request a refund. Try again.",
-      );
-    } finally {
-      setRefunding(false);
     }
   }
 
@@ -519,7 +484,7 @@ export function TripDetail({
             </section>
           ) : null}
 
-          {tour && (booking.status === "PAID" || booking.status === "COMPLETED") ? (
+          {tour && canRateBooking(booking.status) ? (
             <TourRatings tourId={tour.tourId} bookingId={booking.id} />
           ) : null}
         </div>
@@ -672,15 +637,22 @@ export function TripDetail({
                 </p>
               ) : null}
               <div className="mt-4 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleLifecycle("complete")}
-                  disabled={advancing}
-                  className="btn-primary w-full"
-                >
-                  {advancing ? "Completing…" : "Mark trip completed"}
-                  <IconArrowRight className="h-4 w-4" />
-                </button>
+                {canCompleteBooking(booking) ? (
+                  <button
+                    type="button"
+                    onClick={() => handleLifecycle("complete")}
+                    disabled={advancing}
+                    className="btn-primary w-full"
+                  >
+                    {advancing ? "Completing…" : "Mark trip completed"}
+                    <IconArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <p className="text-sm leading-6 text-muted">
+                    You can mark the trip completed after it ends
+                    {booking.tour?.endDate ? ` on ${formatDate(booking.tour.endDate)}` : ""}.
+                  </p>
+                )}
                 {canViewInvoice(booking) ? (
                   <Link href={`/invoices/${booking.id}`} className="btn-secondary w-full text-center">
                     View invoice
@@ -752,53 +724,11 @@ export function TripDetail({
               )}
             </section>
           ) : booking.status === "PAID" || booking.status === "CONFIRMED" ? (
-            <section className="rounded-[4px] border border-terracotta/30 bg-white p-6">
-              <p className="eyebrow text-terracotta">Need to cancel?</p>
-              {refundConfirming ? (
-                <div role="alert">
-                  <p className="mt-2 text-sm leading-6 text-muted">
-                    Cancel this booking and request a refund? Refunds are reviewed by the
-                    tour team; the {booking.guestCount} {seatLabel} will be released now.
-                  </p>
-                  {refundError ? (
-                    <p className="mt-2 text-sm text-terracotta">{refundError}</p>
-                  ) : null}
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleRefundRequest()}
-                      disabled={refunding}
-                      className="inline-flex min-h-11 items-center justify-center rounded-[3px] bg-terracotta px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-terracotta/90 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {refunding ? "Requesting…" : "Yes, request refund"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRefundConfirming(false);
-                        setRefundError(null);
-                      }}
-                      disabled={refunding}
-                      className="btn-secondary"
-                    >
-                      Keep booking
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <p className="mt-2 text-sm leading-6 text-muted">
-                    Cancelling a paid booking requests a refund and releases your seats.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setRefundConfirming(true)}
-                    className="mt-4 inline-flex min-h-11 items-center justify-center rounded-[3px] border border-terracotta/40 px-5 py-2 text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10"
-                  >
-                    Request refund
-                  </button>
-                </>
-              )}
+            <section className="rounded-[4px] border border-line bg-white p-6">
+              <p className="eyebrow text-muted">Cancellation unavailable</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Paid and confirmed bookings cannot be cancelled because refunds are not supported.
+              </p>
             </section>
           ) : booking.status === "CANCELLED" ? (
             <section className="rounded-[4px] border border-line bg-white p-6">
@@ -826,22 +756,6 @@ export function TripDetail({
               </a>
             </section>
           )}
-
-          {refunds.length ? (
-            <section className="rounded-[4px] border border-line bg-white p-6">
-              <p className="eyebrow text-forest">Refund status</p>
-              <ul className="mt-3 space-y-3 text-sm">
-                {refunds.map((refund) => (
-                  <li key={refund.id} className="flex justify-between gap-3 border-b border-line pb-2 last:border-0 last:pb-0">
-                    <span className="font-medium">{refund.status}</span>
-                    <span className="text-muted">
-                      {refund.processedAt ? `Processed ${formatDate(refund.processedAt)}` : "Awaiting review"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
 
           <Link href={basePath} className="btn-secondary w-full">
             Back to {backLabel.toLowerCase()}

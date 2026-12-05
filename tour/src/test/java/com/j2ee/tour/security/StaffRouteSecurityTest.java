@@ -69,7 +69,6 @@ class StaffRouteSecurityTest {
                 admin("GET", "/api/promotions"), admin("POST", "/api/promotions"),
                 admin("PUT", "/api/customers/1"), admin("DELETE", "/api/customers/1"),
                 admin("POST", "/api/customers"), admin("POST", "/api/travelers"),
-                admin("GET", "/api/refunds"), admin("POST", "/api/payments/1/refunds"),
                 admin("PUT", "/api/payments/1"), admin("DELETE", "/api/payments/1"),
                 admin("POST", "/api/bookings/1/payments/callback"),
                 admin("POST", "/api/invoices"), admin("PUT", "/api/invoices/1"),
@@ -112,7 +111,7 @@ class StaffRouteSecurityTest {
     static class RouteProbe {
         @RequestMapping({"/api/admin/**", "/api/accounts/**", "/api/account-roles/**",
                 "/api/bookings/**", "/api/payments/**", "/api/customers/**", "/api/invoices/**",
-                "/api/refunds/**", "/api/tour-departures/**", "/api/tour-guides/**",
+"/api/tour-departures/**", "/api/tour-guides/**",
                 "/api/accommodations/**", "/api/travel-vehicles/**", "/api/tourist-destinations/**",
                 "/api/tour-images/**", "/api/promotions/**", "/api/travelers/**"})
         ApiResponse<String> ok() { return ApiResponse.success("allowed"); }

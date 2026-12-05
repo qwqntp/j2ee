@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
     "libphonenumber-js": "^1.13.17",
     "next": "^16.4.5",
     "react": "19.3.0",

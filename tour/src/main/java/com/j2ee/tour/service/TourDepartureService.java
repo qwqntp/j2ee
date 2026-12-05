@@ -5,12 +5,10 @@ import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.dto.request.TourDepartureRequest;
 import com.j2ee.tour.dto.response.TourDepartureResponse;
 import com.j2ee.tour.model.Booking;
-import com.j2ee.tour.model.Payment;
 import com.j2ee.tour.model.Tour;
 import com.j2ee.tour.model.TourDeparture;
 import com.j2ee.tour.model.TourGuide;
 import com.j2ee.tour.repository.BookingRepository;
-import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.repository.TourDepartureRepository;
 import com.j2ee.tour.repository.TourRepository;
 import org.springframework.data.domain.Pageable;
@@ -29,8 +27,6 @@ public class TourDepartureService {
     private final TourDepartureRepository departureRepository;
     private final TourRepository tourRepository;
     private final BookingRepository bookingRepository;
-    private final PaymentRepository paymentRepository;
-    private final RefundService refundService;
     private final InvoiceService invoiceService;
     // shortcut: optional setter keeps legacy constructors and their unit tests intact.
     private AuditLogService auditLogService;
@@ -50,8 +46,6 @@ public class TourDepartureService {
     public TourDepartureService(TourDepartureRepository departureRepository,
                                 TourRepository tourRepository,
                                 BookingRepository bookingRepository,
-                                PaymentRepository paymentRepository,
-                                RefundService refundService,
                                 EmailService emailService,
                                 AfterCommitMailDispatcher mailDispatcher,
                                 GuideOverlapValidator overlapValidator,
@@ -59,8 +53,6 @@ public class TourDepartureService {
         this.departureRepository = departureRepository;
         this.tourRepository = tourRepository;
         this.bookingRepository = bookingRepository;
-        this.paymentRepository = paymentRepository;
-        this.refundService = refundService;
         this.emailService = emailService;
         this.mailDispatcher = mailDispatcher;
         this.overlapValidator = overlapValidator;
@@ -100,30 +92,22 @@ public class TourDepartureService {
     }
 
     /**
-     * Cancelling a departure cancels its live bookings, frees the seats and
-     * reserves a refund for every successful payment that is not fully
-     * refunded yet. Completed trips and already-cancelled bookings are kept.
+     * Cancelling a departure cancels its live bookings and frees the seats.
+     * Completed trips and already-cancelled bookings are kept.
      */
     private void cascadeCancel(TourDeparture departure) {
         for (Long bookingId : bookingRepository.findBookingIdsByDepartureId(departure.getDepartureId())) {
-            // Read after locking so a VNPay settlement that wins the lock is included in refunds.
+            // Read after locking so a concurrent payment settlement that wins the lock is visible here.
             Booking booking = bookingRepository.findByIdForUpdate(bookingId).orElse(null);
             if (booking == null || !CANCELLABLE_BOOKING_STATUSES.contains(booking.getBookingStatus())) {
                 continue;
             }
             booking.setBookingStatus("CANCELLED");
             bookingRepository.save(booking);
-            // Same transaction as the cancellation/refunds: a paid invoice must
+            // Same transaction as the cancellation: a paid invoice must
             // not keep showing PAID after the booking was cancelled. No-op when
             // the booking never had an invoice.
             invoiceService.voidForBooking(booking.getBookingId());
-            for (Payment payment : paymentRepository
-                    .findByBookingBookingId(booking.getBookingId())) {
-                if ("SUCCESS".equals(payment.getPaymentStatus())) {
-                    refundService.requestRemaining(payment.getPaymentId(),
-                            "Departure cancelled");
-                }
-            }
             if (booking.getAccount() != null
                     && booking.getAccount().getAccountEmail() != null) {
                 String to = booking.getAccount().getAccountEmail();

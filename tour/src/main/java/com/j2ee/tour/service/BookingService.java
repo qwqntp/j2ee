@@ -9,7 +9,6 @@ import com.j2ee.tour.dto.request.CreateBookingRequest;
 import com.j2ee.tour.dto.response.BookingResponse;
 import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.Booking;
-import com.j2ee.tour.model.Payment;
 import com.j2ee.tour.model.Promotion;
 import com.j2ee.tour.model.TourDeparture;
 import com.j2ee.tour.model.Traveler;
@@ -47,13 +46,14 @@ public class BookingService {
     private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final String ADMIN_ROLE = "ROLE_ADMIN";
     private static final BigDecimal HUNDRED = new BigDecimal("100");
+    private static final String REFUND_REMOVED_CANCEL_MESSAGE =
+            "Refund support was removed; paid and confirmed bookings cannot be cancelled";
 
     private final BookingRepository bookingRepository;
     private final TourDepartureRepository departureRepository;
     private final AccountRepository accountRepository;
     private final PromotionRepository promotionRepository;
     private final PaymentRepository paymentRepository;
-    private final RefundService refundService;
     private final InvoiceRepository invoiceRepository;
     private final InvoiceService invoiceService;
     private final TravelerRepository travelerRepository;
@@ -69,7 +69,6 @@ public class BookingService {
                           AccountRepository accountRepository,
                           PromotionRepository promotionRepository,
                           PaymentRepository paymentRepository,
-                          RefundService refundService,
                           InvoiceRepository invoiceRepository,
                           InvoiceService invoiceService,
                           TravelerRepository travelerRepository,
@@ -87,7 +86,6 @@ public class BookingService {
         this.accountRepository = accountRepository;
         this.promotionRepository = promotionRepository;
         this.paymentRepository = paymentRepository;
-        this.refundService = refundService;
         this.invoiceRepository = invoiceRepository;
         this.invoiceService = invoiceService;
         this.travelerRepository = travelerRepository;
@@ -252,6 +250,10 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Guest count cannot be changed; cancel and rebook instead");
         }
+        if ("CANCELLED".equals(request.status())
+                && ("PAID".equals(oldStatus) || "CONFIRMED".equals(oldStatus))) {
+            throw new ApiException(HttpStatus.CONFLICT, REFUND_REMOVED_CANCEL_MESSAGE);
+        }
         BookingStateMachine.assertTransition(oldStatus,
                 request.status() == null ? oldStatus : request.status());
         if (request.accountId() != null || request.status() != null || request.guestCount() != null) {
@@ -266,14 +268,14 @@ public class BookingService {
         int newGuestCount = request.guestCount() == null ? oldGuestCount : request.guestCount();
         String newStatus = request.status() == null ? oldStatus : request.status();
 
-        // A booking that already collected successful payments (even a PENDING one) must be
-        // cancelled through the refund-request endpoint, which reserves refunds; a generic status
-        // PUT must never release seats or mutate the booking for such a cancellation.
+        // A PENDING booking that already collected successful payments cannot be cancelled
+        // now that refund support was removed; a generic status PUT must never release seats
+        // or mutate the booking for such a cancellation.
         if ("CANCELLED".equals(newStatus) && !"CANCELLED".equals(oldStatus)) {
             BigDecimal paid = paymentRepository.sumSuccessfulPayments(id);
             if (paid != null && paid.compareTo(BigDecimal.ZERO) > 0) {
                 throw new ApiException(HttpStatus.CONFLICT,
-                        "Partially paid bookings must be cancelled through the refund-request endpoint");
+                        "Partially paid bookings cannot be cancelled because refund support was removed");
             }
         }
 
@@ -370,6 +372,11 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Only confirmed bookings can be completed");
         }
+        LocalDateTime tripEnd = booking.getDeparture() == null
+                ? null : booking.getDeparture().getDepartureEndDate();
+        if (tripEnd == null || LocalDateTime.now(clock).isBefore(tripEnd)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Trip has not finished yet");
+        }
         booking.setBookingStatus("COMPLETED");
         return BookingResponse.from(bookingRepository.save(booking));
     }
@@ -377,10 +384,14 @@ public class BookingService {
     @Transactional
     public BookingResponse cancel(Long id, AuthPrincipal principal) {
         Booking booking = findOwnedForUpdate(id, principal, true);
-        if (isStaff(principal) && !"PENDING".equals(booking.getBookingStatus())) {
+        String status = booking.getBookingStatus();
+        if ("PAID".equals(status) || "CONFIRMED".equals(status)) {
+            throw new ApiException(HttpStatus.CONFLICT, REFUND_REMOVED_CANCEL_MESSAGE);
+        }
+        if (isStaff(principal) && !"PENDING".equals(status)) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Staff can only cancel pending unpaid bookings");
         }
-        if (!"PENDING".equals(booking.getBookingStatus())) {
+        if (!"PENDING".equals(status)) {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Only pending unpaid bookings can be cancelled");
         }
@@ -419,42 +430,6 @@ public class BookingService {
         releasePromotionUsage(booking);
         booking.setBookingStatus("CANCELLED");
         Booking saved = bookingRepository.save(booking);
-        sendBookingCancellation(saved);
-        return BookingResponse.from(saved);
-    }
-
-    /**
-     * Owner (or admin) cancels a paid booking and reserves a refund for each
-     * successful payment. The actual money movement stays with the payment provider.
-     */
-    @Transactional
-    public BookingResponse requestRefund(Long id, AuthPrincipal principal) {
-        Booking booking = findOwnedForUpdate(id, principal);
-        String status = booking.getBookingStatus();
-        if (!"PAID".equals(status) && !"CONFIRMED".equals(status)) {
-            throw new ApiException(HttpStatus.CONFLICT,
-                    "Only paid or confirmed bookings can be refunded");
-        }
-        VnpayPaymentService.requireNoUnresolvedAttempt(paymentRepository, id);
-
-        List<Payment> successful = paymentRepository.findByBookingBookingId(id).stream()
-                .filter(payment -> "SUCCESS".equals(payment.getPaymentStatus()))
-                .toList();
-        if (successful.isEmpty()) {
-            throw new ApiException(HttpStatus.CONFLICT,
-                    "This booking has no successful payment to refund");
-        }
-        successful.forEach(payment -> refundService.requestRemaining(
-                payment.getPaymentId(), "Customer requested cancellation"));
-
-        TourDeparture departure = departureRepository
-                .findByIdForUpdate(booking.getDeparture().getDepartureId())
-                .orElseThrow(() -> new NoSuchElementException("Departure not found"));
-        releaseSeats(departure, booking.getBookingGuestCount());
-        releasePromotionUsage(booking);
-        booking.setBookingStatus("CANCELLED");
-        Booking saved = bookingRepository.save(booking);
-        invoiceService.voidForBooking(id);
         sendBookingCancellation(saved);
         return BookingResponse.from(saved);
     }

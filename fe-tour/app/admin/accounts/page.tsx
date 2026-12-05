@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Manage admin accounts, roles, status and credentials.",
 };
 
+
+export const instant = false;
 export default function AdminAccountsPage() {
   return <AdminAccounts />;
 }

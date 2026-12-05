@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Manage promotions, discounts and usage limits.",
 };
 
+
+export const instant = false;
 export default function AdminPromotionsPage() {
   return <AdminPromotions />;
 }

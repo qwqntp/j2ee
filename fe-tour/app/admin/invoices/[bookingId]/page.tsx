@@ -11,6 +11,8 @@ export const metadata: Metadata = {
 
 type Props = { params: Promise<{ bookingId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
+
+export const instant = false;
 export default function AdminInvoicePage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<AdminInvoiceSkeleton />}>

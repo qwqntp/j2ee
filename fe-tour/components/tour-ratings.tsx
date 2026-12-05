@@ -49,10 +49,10 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
         comment: comment.trim() || null,
       });
       setComment("");
-      setNotice("Thanks — your rating is waiting for review.");
+      setNotice("Thanks — your rating is now public.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setNotice("You have already rated this booking. It is waiting for review.");
+        setNotice("You have already rated this booking.");
       } else {
         setError(err instanceof ApiError ? err.message : "Could not submit your rating. Try again.");
       }
@@ -103,7 +103,7 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
         </ul>
       ) : (
         <p className="mt-4 text-sm leading-6 text-muted">
-          Reviews appear here once approved.
+          Reviews appear here after travellers complete their journey.
         </p>
       )}
 

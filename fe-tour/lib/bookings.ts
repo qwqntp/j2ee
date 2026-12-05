@@ -89,8 +89,10 @@ export function canConfirmBooking(booking: Booking): boolean {
   return booking.status === "PAID";
 }
 
-export function canCompleteBooking(booking: Booking): boolean {
-  return booking.status === "CONFIRMED";
+export function canCompleteBooking(booking: Booking, now: Date = new Date()): boolean {
+  if (booking.status !== "CONFIRMED") return false;
+  const end = booking.tour?.endDate;
+  return !!end && new Date(end).getTime() <= now.getTime();
 }
 
 export function canViewInvoice(booking: Booking): boolean {

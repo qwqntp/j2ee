@@ -11,7 +11,7 @@ import {
   AdminTableRegion,
   AdminPagination,
 } from "@/components/admin/admin-ui";
-import { ApiError, deleteRating, listAdminRatings, moderateRating } from "@/lib/api";
+import { ApiError, deleteRating, listAdminRatings } from "@/lib/api";
 import type { AdminTourRating } from "@/lib/types";
 
 export function AdminRatings() {
@@ -57,24 +57,17 @@ export function AdminRatings() {
     return () => { active = false; };
   }, [reloadKey, page, status, tourId, getSession]);
 
-  async function change(id: number, action: "approve" | "reject" | "delete") {
+  async function remove(id: number) {
     setBusyId(id);
     setError(null);
     try {
       const session = await getSession();
       if (!session) return;
-      if (action === "delete") {
-        await deleteRating(session.accessToken, id);
-        publishFlash("Rating deleted.");
-      } else {
-        await moderateRating(session.accessToken, id, {
-          status: action === "approve" ? "APPROVED" : "REJECTED",
-        });
-        publishFlash(action === "approve" ? "Rating approved." : "Rating rejected.");
-      }
+      await deleteRating(session.accessToken, id);
+      publishFlash("Rating deleted.");
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update the rating. Try again.");
+      setError(err instanceof ApiError ? err.message : "Could not delete the rating. Try again.");
     } finally {
       setBusyId(null);
     }
@@ -84,7 +77,7 @@ export function AdminRatings() {
     <div>
       <AdminPageHeading
         title="Tour ratings"
-        description="Approve reviews before they appear on public tour pages."
+        description="Reviews appear on public tour pages as soon as travellers submit them. Delete a review to remove it."
         action={<button type="button" onClick={() => setReloadKey((key) => key + 1)} className="btn-secondary min-h-0 px-4 py-2 text-xs">Refresh</button>}
       />
 
@@ -144,13 +137,7 @@ export function AdminRatings() {
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={busyId === rating.id}
-                          onClick={() => void change(rating.id, "approve")}
-                          className="btn-secondary min-h-0 px-3 py-1 text-xs">Approve</button>
-                        <button type="button" disabled={busyId === rating.id}
-                          onClick={() => void change(rating.id, "reject")}
-                          className="btn-secondary min-h-0 px-3 py-1 text-xs">Reject</button>
-                        <button type="button" disabled={busyId === rating.id}
-                          onClick={() => void change(rating.id, "delete")}
+                          onClick={() => void remove(rating.id)}
                           className="btn-secondary min-h-0 px-3 py-1 text-xs text-terracotta">Delete</button>
                       </div>
                     </td>

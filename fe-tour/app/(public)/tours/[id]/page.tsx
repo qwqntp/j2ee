@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { IconCalendar, IconClock, IconMapPin, IconPhone, IconStar, IconUsers } from "@/components/icons";
-import { ReservationLink } from "@/components/reservation-link";
 import { TourDetailSkeleton } from "@/components/skeleton";
+import { LiveDepartureSeats } from "@/components/live-departure-seats";
 import { TourGallery } from "@/components/tour-gallery";
 import { TourRatings } from "@/components/tour-ratings";
 import { ApiError } from "@/lib/api";
 import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
-import { formatDate, formatDateRange, formatDuration, formatPrice, seatsLabel } from "@/lib/format";
+import { formatDate, formatDateRange, formatDuration, formatPrice } from "@/lib/format";
 import { departureAvailability, tourDuration } from "@/lib/tour-detail";
 import { tourFallbackImage } from "@/lib/tour-images";
 import { loadTour } from "@/lib/tours";
@@ -114,12 +114,19 @@ async function TourDetailContent({ params }: Props) {
           <p className={styles.departureIntro}>Prices are per traveller. Availability is shown for each date.</p>
           {tour.departures.length === 0 ? <div className={styles.empty}><h3>No dates open just yet</h3><p>There are no scheduled departures available for this journey.</p></div> :
             <ul className={styles.departureList}>{tour.departures.map((departure) => {
-              const state = departureAvailability(departure.status, departure.seatsAvailable);
               return <li key={departure.id} className={`${styles.departure} reveal`}>
                 <div><h3>{formatDateRange(departure.startDate, departure.endDate)}</h3><p>{formatDuration(departure.startDate, departure.endDate)}{departure.meetingPoint ? ` · ${departure.meetingPoint}` : ""}</p></div>
                 <div><span className={styles.departurePrice}>{formatPrice(departure.price)}</span><p>per traveller</p></div>
-                <div className={state === "available" ? styles.available : styles.unavailable}>{state === "available" ? seatsLabel(departure.seatsAvailable) : state === "sold out" ? "Sold out" : state === "cancelled" ? "Cancelled" : "Unavailable"}</div>
-                {state === "available" ? <ReservationLink href={`/payment?tourId=${tour.id}&departureId=${departure.id}`} className="btn-primary" ariaLabel={`Reserve ${tour.name} on ${formatDateRange(departure.startDate, departure.endDate)}`} label="Reserve" /> : <span className={styles.disabled}>Unavailable</span>}
+                <LiveDepartureSeats
+                  key={`${departure.id}-${departure.seatsAvailable}-${departure.status}`}
+                  tourId={tour.id}
+                  tourName={tour.name}
+                  departure={departure}
+                  dateLabel={formatDateRange(departure.startDate, departure.endDate)}
+                  availableClass={styles.available}
+                  unavailableClass={styles.unavailable}
+                  disabledClass={styles.disabled}
+                />
               </li>;
             })}</ul>}
         </div>

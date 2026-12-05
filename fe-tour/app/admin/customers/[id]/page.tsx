@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminCustomerDetail } from "@/components/admin-customer-detail";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 
+
+export const instant = false;
 export default function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   return <Suspense fallback={<AdminTableSkeleton label="Loading customer…" />}><CustomerRoute params={params} /></Suspense>;
 }

@@ -381,6 +381,11 @@ Add the frontend origin to the Google Cloud console's **Authorized JavaScript or
 the Google Identity Services ID-token flow: no client secret, redirect URI or Spring OAuth2 client
 is involved. Blank values hide the button and make `POST /api/auth/google` return `503`.
 
+### Demo accounts
+
+Seeded logins for `ROLE_USER`, `ROLE_STAFF` and `ROLE_ADMIN` are listed in
+[`../docs/demo-accounts.md`](../docs/demo-accounts.md).
+
 ### SMTP / email
 
 Set the `SPRING_MAIL_*` values (or the `MAIL_*` aliases) and `MAIL_FROM`. Email is sent

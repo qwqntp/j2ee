@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   description: "Manage bookings, confirmations and cash payments.",
 };
 
+
+export const instant = false;
 export default function AdminBookingsPage() {
   return <AdminBookings />;
 }

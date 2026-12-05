@@ -3,11 +3,9 @@ package com.j2ee.tour.service;
 import com.j2ee.tour.dto.request.TourDepartureRequest;
 import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.Booking;
-import com.j2ee.tour.model.Payment;
 import com.j2ee.tour.model.Tour;
 import com.j2ee.tour.model.TourDeparture;
 import com.j2ee.tour.repository.BookingRepository;
-import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.repository.TourDepartureRepository;
 import com.j2ee.tour.repository.TourGuideRepository;
 import com.j2ee.tour.repository.TourRepository;
@@ -23,6 +21,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,8 +32,6 @@ class TourDepartureCancelCascadeTest {
     private TourDepartureRepository departureRepository;
     private TourRepository tourRepository;
     private BookingRepository bookingRepository;
-    private PaymentRepository paymentRepository;
-    private RefundService refundService;
     private InvoiceService invoiceService;
     private EmailService emailService;
     private AfterCommitMailDispatcher mailDispatcher;
@@ -48,13 +45,11 @@ class TourDepartureCancelCascadeTest {
         departureRepository = mock(TourDepartureRepository.class);
         tourRepository = mock(TourRepository.class);
         bookingRepository = mock(BookingRepository.class);
-        paymentRepository = mock(PaymentRepository.class);
-        refundService = mock(RefundService.class);
         invoiceService = mock(InvoiceService.class);
         emailService = mock(EmailService.class);
         mailDispatcher = new AfterCommitMailDispatcher();
         departureService = new TourDepartureService(departureRepository, tourRepository,
-                bookingRepository, paymentRepository, refundService, emailService,
+                bookingRepository, emailService,
                 mailDispatcher,
                 new GuideOverlapValidator(departureRepository, mock(TourGuideRepository.class)),
                 invoiceService);
@@ -79,7 +74,7 @@ class TourDepartureCancelCascadeTest {
     }
 
     @Test
-    void cancellingDepartureCancelsLiveBookingsAndReservesRefunds() {
+    void cancellingDepartureCancelsLiveBookingsWithoutReservingRefunds() {
         Account account = new Account();
         account.setAccountEmail("buyer@example.com");
 
@@ -94,15 +89,9 @@ class TourDepartureCancelCascadeTest {
         completed.setBookingCode("BK-2");
         completed.setBookingStatus("COMPLETED");
 
-        Payment successful = new Payment();
-        successful.setPaymentId(11L);
-        successful.setPaymentStatus("SUCCESS");
-
         when(bookingRepository.findBookingIdsByDepartureId(5L)).thenReturn(List.of(1L, 2L));
         when(bookingRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(paid));
         when(bookingRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(completed));
-        when(paymentRepository.findByBookingBookingId(1L))
-                .thenReturn(List.of(successful));
 
         departureService.update(5L, cancelledRequest());
 
@@ -110,9 +99,7 @@ class TourDepartureCancelCascadeTest {
         assertEquals(0, departure.getDepartureBookedSlots());
         assertEquals("CANCELLED", paid.getBookingStatus());
         assertEquals("COMPLETED", completed.getBookingStatus());
-        verify(refundService).requestRemaining(11L, "Departure cancelled");
         verify(emailService).sendBookingCancellation("buyer@example.com", "BK-1");
-        verify(paymentRepository, never()).findByBookingBookingId(2L);
     }
 
     @Test

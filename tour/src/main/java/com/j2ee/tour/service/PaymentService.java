@@ -10,7 +10,6 @@ import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.model.Payment;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.PaymentRepository;
-import com.j2ee.tour.repository.RefundRepository;
 import com.j2ee.tour.security.AuthPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
@@ -32,7 +31,6 @@ public class PaymentService {
 
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
-    private final RefundRepository refundRepository;
     private final PaymentSignatureService paymentSignatureService;
     private final InvoiceService invoiceService;
     private final Clock clock;
@@ -50,13 +48,11 @@ public class PaymentService {
 
     public PaymentService(BookingRepository bookingRepository,
                           PaymentRepository paymentRepository,
-                          RefundRepository refundRepository,
                           PaymentSignatureService paymentSignatureService,
                           InvoiceService invoiceService,
                           Clock clock) {
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
-        this.refundRepository = refundRepository;
         this.paymentSignatureService = paymentSignatureService;
         this.invoiceService = invoiceService;
         this.clock = clock;
@@ -264,9 +260,6 @@ public class PaymentService {
         Payment payment = lockPayment(id);
         rejectManagedReference(payment.getPaymentProviderTxnId());
         protectManagedAttempts(booking, false);
-        if (refundRepository.existsByPaymentPaymentId(id)) {
-            throw new IllegalStateException("Cannot delete a payment that has refunds");
-        }
         paymentRepository.delete(payment);
         recomputeBookingStatus(booking);
     }
