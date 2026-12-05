@@ -17,8 +17,11 @@ type Options = {
   recentSize?: number;
   /** The bell needs the recent list; the history page fetches its own paged list. */
   loadRecent?: boolean;
+<<<<<<< Updated upstream
   /** History sits under the polling header bell, so it only fetches on mount. */
   poll?: boolean;
+=======
+>>>>>>> Stashed changes
 };
 
 function messageOf(error: unknown): string {
@@ -31,7 +34,11 @@ function messageOf(error: unknown): string {
  * One poll/refresh lifecycle per mounted notification surface. Callers key the
  * bell by account id, so every account change starts with empty state.
  */
+<<<<<<< Updated upstream
 export function useNotifications({ accountId, recentSize = 6, loadRecent = true, poll = true }: Options) {
+=======
+export function useNotifications({ accountId, recentSize = 6, loadRecent = true }: Options) {
+>>>>>>> Stashed changes
   const [unreadCount, setUnreadCount] = useState(0);
   const [recent, setRecent] = useState<InAppNotification[]>([]);
   const [recentLoading, setRecentLoading] = useState(true);
@@ -109,16 +116,25 @@ export function useNotifications({ accountId, recentSize = 6, loadRecent = true,
   }, [abortAll, loadRecent]);
 
   useEffect(() => {
+<<<<<<< Updated upstream
     void (async () => {
       reset();
       await refreshUnread();
       await refreshRecent();
     })();
+=======
+    reset();
+    void refreshUnread();
+    void refreshRecent();
+>>>>>>> Stashed changes
     return abortAll;
   }, [accountId, abortAll, refreshRecent, reset, refreshUnread]);
 
   useEffect(() => {
+<<<<<<< Updated upstream
     if (!poll) return;
+=======
+>>>>>>> Stashed changes
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void refreshUnread();
     };
@@ -132,7 +148,11 @@ export function useNotifications({ accountId, recentSize = 6, loadRecent = true,
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
+<<<<<<< Updated upstream
   }, [poll, refreshUnread]);
+=======
+  }, [refreshUnread]);
+>>>>>>> Stashed changes
 
   // Logout and account switches clear module-level per-user state immediately.
   useEffect(() => registerPerUserCleanup(reset), [reset]);
@@ -172,7 +192,11 @@ export function useNotifications({ accountId, recentSize = 6, loadRecent = true,
   }, [decrementUnread, resync, track]);
 
   const markAllRead = useCallback(async () => {
+<<<<<<< Updated upstream
     if (markingAllRef.current || (unreadCount <= 0 && !recent.some((item) => item.readAt === null))) return;
+=======
+    if (markingAllRef.current || unreadCount <= 0) return;
+>>>>>>> Stashed changes
     markingAllRef.current = true;
     setMarkingAll(true);
     const snapshot = recent;

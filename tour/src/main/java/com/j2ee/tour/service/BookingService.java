@@ -12,6 +12,7 @@ import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.model.Promotion;
 import com.j2ee.tour.model.TourDeparture;
 import com.j2ee.tour.model.Traveler;
+import com.j2ee.tour.messaging.BusinessEmailOutbox;
 import com.j2ee.tour.repository.AccountRepository;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.BookingSpecifications;
@@ -57,8 +58,7 @@ public class BookingService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceService invoiceService;
     private final TravelerRepository travelerRepository;
-    private final EmailService emailService;
-    private final AfterCommitMailDispatcher mailDispatcher;
+    private final BusinessEmailOutbox outbox;
     private final Clock clock;
     private final boolean requireEmailVerification;
     private final int maxGuests;
@@ -72,8 +72,7 @@ public class BookingService {
                           InvoiceRepository invoiceRepository,
                           InvoiceService invoiceService,
                           TravelerRepository travelerRepository,
-                          EmailService emailService,
-                          AfterCommitMailDispatcher mailDispatcher,
+                          BusinessEmailOutbox outbox,
                           Clock clock,
                           @Value("${app.auth.require-email-verification:true}")
                           boolean requireEmailVerification,
@@ -89,8 +88,7 @@ public class BookingService {
         this.invoiceRepository = invoiceRepository;
         this.invoiceService = invoiceService;
         this.travelerRepository = travelerRepository;
-        this.emailService = emailService;
-        this.mailDispatcher = mailDispatcher;
+        this.outbox = outbox;
         this.clock = clock;
         this.requireEmailVerification = requireEmailVerification;
         this.maxGuests = maxGuests;
@@ -339,6 +337,10 @@ public class BookingService {
         Booking saved = bookingRepository.save(booking);
         if (!"PAID".equals(oldStatus) && "PAID".equals(newStatus)) {
             invoiceService.createForPaidBooking(saved);
+            outbox.enqueue(saved, "PAYMENT_SUCCEEDED");
+        }
+        if (!"CONFIRMED".equals(oldStatus) && "CONFIRMED".equals(newStatus)) {
+            outbox.enqueue(saved, "BOOKING_CONFIRMED");
         }
         if (!"CANCELLED".equals(oldStatus) && "CANCELLED".equals(newStatus)) {
             sendBookingCancellation(saved);
@@ -359,7 +361,9 @@ public class BookingService {
                     "Only paid bookings can be confirmed");
         }
         booking.setBookingStatus("CONFIRMED");
-        return BookingResponse.from(bookingRepository.save(booking));
+        Booking saved = bookingRepository.save(booking);
+        outbox.enqueue(saved, "BOOKING_CONFIRMED");
+        return BookingResponse.from(saved);
     }
 
     /**
@@ -397,7 +401,7 @@ public class BookingService {
                     "Only pending unpaid bookings can be cancelled");
         }
 
-        return cancelPendingBooking(booking);
+        return cancelPendingBooking(booking, "BOOKING_CANCELLED");
     }
 
     @Transactional
@@ -413,11 +417,11 @@ public class BookingService {
                 .anyMatch(payment -> "PENDING".equals(payment.getPaymentStatus()))) {
             return false;
         }
-        cancelPendingBooking(booking);
+        cancelPendingBooking(booking, "BOOKING_EXPIRED");
         return true;
     }
 
-    private BookingResponse cancelPendingBooking(Booking booking) {
+    private BookingResponse cancelPendingBooking(Booking booking, String eventType) {
         TourDeparture departure = departureRepository
                 .findByIdForUpdate(booking.getDeparture().getDepartureId())
                 .orElseThrow(() -> new NoSuchElementException("Departure not found"));
@@ -425,7 +429,7 @@ public class BookingService {
         releasePromotionUsage(booking);
         booking.setBookingStatus("CANCELLED");
         Booking saved = bookingRepository.save(booking);
-        sendBookingCancellation(saved);
+        outbox.enqueue(saved, eventType);
         return BookingResponse.from(saved);
     }
 
@@ -449,24 +453,11 @@ public class BookingService {
     }
 
     private void sendBookingConfirmation(Booking booking) {
-        if (booking.getAccount() == null) {
-            return;
-        }
-        String to = booking.getAccount().getAccountEmail();
-        String code = booking.getBookingCode();
-        BigDecimal total = booking.getBookingTotalAmount();
-        mailDispatcher.dispatch(() ->
-                emailService.sendBookingConfirmation(to, code, total));
+        outbox.enqueue(booking, "BOOKING_CREATED");
     }
 
     private void sendBookingCancellation(Booking booking) {
-        if (booking.getAccount() == null) {
-            return;
-        }
-        String to = booking.getAccount().getAccountEmail();
-        String code = booking.getBookingCode();
-        mailDispatcher.dispatch(() ->
-                emailService.sendBookingCancellation(to, code));
+        outbox.enqueue(booking, "BOOKING_CANCELLED");
     }
 
     private Traveler toTraveler(Booking booking, BookingTravelerRequest request) {

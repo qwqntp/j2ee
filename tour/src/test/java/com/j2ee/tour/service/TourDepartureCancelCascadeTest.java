@@ -35,6 +35,7 @@ class TourDepartureCancelCascadeTest {
     private InvoiceService invoiceService;
     private EmailService emailService;
     private AfterCommitMailDispatcher mailDispatcher;
+    private com.j2ee.tour.messaging.BusinessEmailOutbox outbox;
     private TourDepartureService departureService;
 
     private TourDeparture departure;
@@ -48,9 +49,9 @@ class TourDepartureCancelCascadeTest {
         invoiceService = mock(InvoiceService.class);
         emailService = mock(EmailService.class);
         mailDispatcher = new AfterCommitMailDispatcher();
+        outbox = mock(com.j2ee.tour.messaging.BusinessEmailOutbox.class);
         departureService = new TourDepartureService(departureRepository, tourRepository,
-                bookingRepository, emailService,
-                mailDispatcher,
+                bookingRepository, outbox,
                 new GuideOverlapValidator(departureRepository, mock(TourGuideRepository.class)),
                 invoiceService);
 
@@ -99,7 +100,7 @@ class TourDepartureCancelCascadeTest {
         assertEquals(0, departure.getDepartureBookedSlots());
         assertEquals("CANCELLED", paid.getBookingStatus());
         assertEquals("COMPLETED", completed.getBookingStatus());
-        verify(emailService).sendBookingCancellation("buyer@example.com", "BK-1");
+        verify(outbox).enqueue(paid, "BOOKING_CANCELLED");
     }
 
     @Test
@@ -129,7 +130,7 @@ class TourDepartureCancelCascadeTest {
     }
 
     @Test
-    void cascadeDefersCancellationEmailsUntilCommit() {
+    void cascadeEnqueuesCancellationWithinTransactionWithoutLegacySend() {
         Account account = new Account();
         account.setAccountEmail("buyer@example.com");
 
@@ -146,10 +147,11 @@ class TourDepartureCancelCascadeTest {
         try {
             departureService.update(5L, cancelledRequest());
 
+            verify(outbox).enqueue(paid, "BOOKING_CANCELLED");
             verify(emailService, never()).sendBookingCancellation(any(), any());
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendBookingCancellation("buyer@example.com", "BK-1");
+            verify(emailService, never()).sendBookingCancellation(any(), any());
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -165,6 +167,26 @@ class TourDepartureCancelCascadeTest {
 
         assertEquals("CLOSED", departure.getDepartureStatus());
         verify(bookingRepository, never()).findBookingIdsByDepartureId(5L);
+    }
+
+    @Test
+    void reschedulingNotifiesLiveBookingsButNotCancelledBookings() {
+        Booking active = new Booking();
+        active.setBookingId(1L);
+        active.setBookingStatus("CONFIRMED");
+        Booking cancelled = new Booking();
+        cancelled.setBookingId(2L);
+        cancelled.setBookingStatus("CANCELLED");
+        when(bookingRepository.findBookingIdsByDepartureId(5L)).thenReturn(List.of(1L, 2L));
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(active));
+        when(bookingRepository.findById(2L)).thenReturn(Optional.of(cancelled));
+        TourDepartureRequest request = new TourDepartureRequest(1L,
+                departure.getDepartureStartDate().plusDays(1), departure.getDepartureEndDate().plusDays(1),
+                departure.getDepartureCapacity(), departure.getDepartureBookedSlots(),
+                departure.getDeparturePrice(), null, "OPEN");
+        departureService.update(5L, request);
+        verify(outbox).enqueueRescheduled(active);
+        verify(outbox, never()).enqueueRescheduled(cancelled);
     }
 
     private TourDepartureRequest cancelledRequest() {

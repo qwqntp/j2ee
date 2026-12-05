@@ -49,19 +49,29 @@ class PaymentServiceTest {
     private PaymentRepository paymentRepository;
     private InvoiceService invoiceService;
     private PaymentService paymentService;
+    private com.j2ee.tour.messaging.BusinessEmailOutbox outbox;
 
     private Booking booking;
     private Account account;
+
+    @Test
+    void paymentTransitionEnqueuesOnceAndRepeatedRecomputationDoesNotEnqueueAgain() {
+        when(paymentRepository.sumSuccessfulPayments(30L)).thenReturn(new BigDecimal("1000.00"));
+        paymentService.recomputeBookingStatus(booking, null);
+        paymentService.recomputeBookingStatus(booking, null);
+        verify(outbox).enqueue(booking, "PAYMENT_SUCCEEDED");
+    }
 
     @BeforeEach
     void setUp() {
         bookingRepository = mock(BookingRepository.class);
         paymentRepository = mock(PaymentRepository.class);
         invoiceService = mock(InvoiceService.class);
+        outbox = mock(com.j2ee.tour.messaging.BusinessEmailOutbox.class);
         Clock clock = Clock.fixed(Instant.parse("2026-11-05T03:30:00Z"),
                 ZoneId.of("Asia/Ho_Chi_Minh"));
         paymentService = new PaymentService(bookingRepository, paymentRepository,
-                new PaymentSignatureService(SECRET), invoiceService, clock);
+                new PaymentSignatureService(SECRET), invoiceService, clock, outbox);
 
         account = new Account();
         account.setAccountId(10L);

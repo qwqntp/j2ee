@@ -8,6 +8,7 @@ import com.j2ee.tour.controller.AdminController;
 import com.j2ee.tour.controller.AuthController;
 import com.j2ee.tour.controller.BookingController;
 import com.j2ee.tour.controller.InvoiceController;
+import com.j2ee.tour.controller.InAppNotificationController;
 import com.j2ee.tour.controller.MockPaymentController;
 import com.j2ee.tour.controller.ProfileController;
 import com.j2ee.tour.controller.PspPaymentCallbackController;
@@ -29,6 +30,7 @@ import com.j2ee.tour.service.AuthService;
 import com.j2ee.tour.service.BookingService;
 import com.j2ee.tour.service.GoogleAuthService;
 import com.j2ee.tour.service.InvoiceService;
+import com.j2ee.tour.service.InAppNotificationService;
 import com.j2ee.tour.service.PaymentService;
 import com.j2ee.tour.service.ProfileService;
 import com.jayway.jsonpath.JsonPath;
@@ -67,13 +69,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {AuthController.class, AdminController.class,
         AdminBookingController.class, BookingController.class, InvoiceController.class,
-        MockPaymentController.class, ProfileController.class,
+        MockPaymentController.class, ProfileController.class, InAppNotificationController.class,
         PspPaymentCallbackController.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -121,6 +124,9 @@ class SecurityConfigTest {
     private PaymentService paymentService;
 
     @MockitoBean
+    private InAppNotificationService notifications;
+
+    @MockitoBean
     private JwtService jwtService;
 
     @MockitoBean
@@ -165,6 +171,20 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Authentication required"));
+    }
+
+    @Test
+    void notificationsRequireAuthenticationAndUseTheJwtRecipient() throws Exception {
+        mockMvc.perform(get("/api/notifications/unread-count")).andExpect(status().isUnauthorized());
+        when(jwtService.parse("user-token")).thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(notifications.unread(1L)).thenReturn(3L);
+        mockMvc.perform(get("/api/notifications/unread-count").header("Authorization", "Bearer user-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(3));
+        org.mockito.Mockito.doThrow(new NoSuchElementException("Notification not found"))
+                .when(notifications).markRead(1L, 99L);
+        mockMvc.perform(patch("/api/notifications/99/read").header("Authorization", "Bearer user-token"))
+                .andExpect(status().isNotFound());
+        verify(notifications).markRead(1L, 99L);
     }
 
     @Test

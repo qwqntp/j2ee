@@ -23,8 +23,7 @@ public class ProfileService {
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
     private final AuthTokenService authTokenService;
-    private final EmailService emailService;
-    private final AfterCommitMailDispatcher mailDispatcher;
+    private final SecurityMailDispatcher securityMail;
     private final RefreshTokenService refreshTokenService;
     private final Clock clock;
 
@@ -82,8 +81,7 @@ public class ProfileService {
 
         if (emailChanged) {
             String token = authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION);
-            mailDispatcher.dispatch(() ->
-                    emailService.sendEmailVerification(account.getAccountEmail(), token));
+            securityMail.dispatch(account, AuthTokenService.EMAIL_VERIFICATION, token);
         }
 
         return toResponse(account, customer);

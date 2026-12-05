@@ -13,6 +13,7 @@ import com.j2ee.tour.integration.VnpayQueryClient.QueryException;
 import com.j2ee.tour.integration.VnpayQueryClient.QueryResult;
 import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.model.Payment;
+import com.j2ee.tour.messaging.InAppEventOutbox;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.security.AuthPrincipal;
@@ -47,11 +48,12 @@ public class VnpayPaymentService {
     private final PaymentService paymentService;
     private final TransactionTemplate transaction;
     private final Clock clock;
+    private final InAppEventOutbox inapp;
 
     public VnpayPaymentService(VnpayGateway gateway, VnpayQueryClient queries,
                                BookingRepository bookings, PaymentRepository payments,
                                PaymentService paymentService, TransactionTemplate transaction,
-                               Clock clock) {
+                               Clock clock, InAppEventOutbox inapp) {
         this.gateway = gateway;
         this.queries = queries;
         this.bookings = bookings;
@@ -59,6 +61,7 @@ public class VnpayPaymentService {
         this.paymentService = paymentService;
         this.transaction = transaction;
         this.clock = clock;
+        this.inapp = inapp;
     }
 
     public VnpayStartResponse start(Long bookingId, AuthPrincipal principal, String clientIp) {
@@ -184,6 +187,7 @@ public class VnpayPaymentService {
         if (success) payment.setPaymentPaidAt(LocalDateTime.now(clock));
         payments.save(payment);
         if (success) paymentService.recomputeBookingStatus(booking, METHOD);
+        else inapp.enqueueBooking(booking, "PAYMENT_FAILED", "PAYMENT_FAILED:" + payment.getPaymentId());
         return IpnCode.APPLIED;
     }
 

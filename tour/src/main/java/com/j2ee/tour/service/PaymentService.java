@@ -8,6 +8,7 @@ import com.j2ee.tour.dto.request.PaymentUpdateRequest;
 import com.j2ee.tour.dto.response.PaymentResponse;
 import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.model.Payment;
+import com.j2ee.tour.messaging.BusinessEmailOutbox;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.security.AuthPrincipal;
@@ -34,6 +35,7 @@ public class PaymentService {
     private final PaymentSignatureService paymentSignatureService;
     private final InvoiceService invoiceService;
     private final Clock clock;
+    private final BusinessEmailOutbox outbox;
     // shortcut: optional setter keeps legacy constructors and their unit tests intact.
     private AuditLogService auditLogService;
 
@@ -50,12 +52,13 @@ public class PaymentService {
                           PaymentRepository paymentRepository,
                           PaymentSignatureService paymentSignatureService,
                           InvoiceService invoiceService,
-                          Clock clock) {
+                          Clock clock, BusinessEmailOutbox outbox) {
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
         this.paymentSignatureService = paymentSignatureService;
         this.invoiceService = invoiceService;
         this.clock = clock;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -307,6 +310,7 @@ public class PaymentService {
                 } else {
                     invoiceService.createForPaidBooking(booking, settlementMethod);
                 }
+                outbox.enqueue(booking, "PAYMENT_SUCCEEDED");
             }
         }
     }
