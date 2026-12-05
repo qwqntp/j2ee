@@ -107,13 +107,12 @@ class EmailServiceTest {
 
         verifyNoInteractions(provider);
         assertTrue(logs().contains("spring.mail.host"));
-        assertTrue(logs().contains(
-                "http://localhost:3000/verify-email?token=verify-token"));
+        assertFalse(logs().contains("verify-token"));
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void missingMailConfigurationLogsPasswordResetLinkForManualUse() {
+    void missingMailConfigurationNeverLogsPasswordResetToken() {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         EmailService service = new EmailService(provider, "", "from@example.com",
                 "http://localhost:3000");
@@ -123,8 +122,7 @@ class EmailServiceTest {
 
         verifyNoInteractions(provider);
         assertTrue(logs().contains("spring.mail.host"));
-        assertTrue(logs().contains(
-                "http://localhost:3000/reset-password?token=reset-token"));
+        assertFalse(logs().contains("reset-token"));
     }
 
     @Test
@@ -158,7 +156,7 @@ class EmailServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void mailSendFailureLogsTheReasonWithoutTheToken() {
+    void mailSendFailureDoesNotLogSensitiveProviderError() {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         JavaMailSender sender = mock(JavaMailSender.class);
         when(provider.getIfAvailable()).thenReturn(sender);
@@ -172,7 +170,7 @@ class EmailServiceTest {
                 "user@example.com", "verify-token"));
 
         assertTrue(logs().contains("Failed to send email"));
-        assertTrue(logs().contains("smtp down"));
+        assertFalse(logs().contains("smtp down"));
         assertFalse(logs().contains("verify-token"));
     }
 
@@ -206,15 +204,14 @@ class EmailServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void trailingSlashFrontendUrlLogsASingleSlashLink() {
+    void trailingSlashFrontendUrlDoesNotLogToken() {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         EmailService service = new EmailService(provider, "", "from@example.com",
                 "http://localhost:3000/");
 
         service.sendEmailVerification("user@example.com", "verify-token");
 
-        assertTrue(logs().contains("http://localhost:3000/verify-email?token=verify-token"));
-        assertFalse(logs().contains("//verify-email"));
+        assertFalse(logs().contains("verify-token"));
     }
 
     @Test

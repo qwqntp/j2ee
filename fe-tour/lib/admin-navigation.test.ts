@@ -4,15 +4,15 @@ import { ADMIN_SECTIONS, getAdminLocation, getAdminSections } from "./admin-navi
 describe("admin navigation", () => {
   it("lists each real top-level management route once", () => {
     expect(ADMIN_SECTIONS.map(({ href }) => href)).toEqual([
-      "/admin", "/admin/bookings", "/admin/payments", "/admin/customers",
+      "/admin", "/admin/bookings", "/admin/notifications", "/admin/payments", "/admin/customers",
       "/admin/accounts", "/admin/promotions", "/admin/invoices", "/admin/catalog", "/admin/tours",
       "/admin/departures", "/admin/ratings", "/admin/audit",
     ]);
   });
 
-  it("shows staff exactly five operations sections and admin every section", () => {
+  it("shows staff exactly six operations sections and admin every section", () => {
     expect(getAdminSections("ROLE_STAFF").map(({ label }) => label)).toEqual([
-      "Bookings", "Payments", "Customers", "Invoices", "Departures",
+      "Bookings", "Notifications", "Payments", "Customers", "Invoices", "Departures",
     ]);
     expect(getAdminSections("ROLE_ADMIN")).toEqual(ADMIN_SECTIONS);
     expect(getAdminSections("ROLE_USER")).toEqual([]);
@@ -26,6 +26,7 @@ describe("admin navigation", () => {
   it("highlights Dashboard only on the admin index", () => {
     expect(getAdminLocation("/admin")).toMatchObject({ activeHref: "/admin", title: "Dashboard" });
     expect(getAdminLocation("/admin/missing").activeHref).toBeNull();
+    expect(getAdminLocation("/admin/notifications").activeHref).toBe("/admin/notifications");
   });
 
   it("keeps Invoices active while naming the nested detail page", () => {

@@ -17,6 +17,9 @@ describe("page permission boundary", () => {
     expect(renderToStaticMarkup(<AdminPageAccess role="ROLE_STAFF" pathname="/admin/departures/7/passengers">
       <p>Manifest</p>
     </AdminPageAccess>)).toBe("<p>Manifest</p>");
+    expect(renderToStaticMarkup(<AdminPageAccess role="ROLE_STAFF" pathname="/admin/notifications">
+      <p>Notifications</p>
+    </AdminPageAccess>)).toBe("<p>Notifications</p>");
     expect(renderToStaticMarkup(<AdminPageAccess role="ROLE_ADMIN" pathname="/admin">
       <p>Dashboard</p>
     </AdminPageAccess>)).toBe("<p>Dashboard</p>");

@@ -34,9 +34,53 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class RabbitFoundationTest {
+    @Test
+    void inAppQueueAndDeadLetterQueueHaveIndependentDurableRouting() {
+        var topology = new RabbitMessagingConfig().notificationTopology();
+        var queues = topology.getDeclarablesByType(Queue.class);
+        var queue = queues.stream().filter(q -> q.getName().equals("tour.notifications.inapp"))
+                .findFirst().orElseThrow();
+        var dead = queues.stream().filter(q -> q.getName().equals("tour.notifications.inapp.dead"))
+                .findFirst().orElseThrow();
+        assertThat(queue.isDurable()).isTrue();
+        assertThat(dead.isDurable()).isTrue();
+        assertThat(queue.getArguments()).containsEntry("x-dead-letter-exchange", "tour.notifications.dead")
+                .containsEntry("x-dead-letter-routing-key", "inapp.dead");
+        assertThat(topology.getDeclarablesByType(Binding.class))
+                .anySatisfy(b -> {
+                    assertThat(b.getDestination()).isEqualTo("tour.notifications.inapp");
+                    assertThat(b.getRoutingKey()).isEqualTo("inapp");
+                }).anySatisfy(b -> {
+                    assertThat(b.getDestination()).isEqualTo("tour.notifications.inapp.dead");
+                    assertThat(b.getRoutingKey()).isEqualTo("inapp.dead");
+                });
+    }
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(RabbitMessagingConfig.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
+
+    @Test
+    void securityHasIndependentDurableQueueAndDeadLetterRoute() {
+        var topology = new RabbitMessagingConfig().notificationTopology();
+        var queues = topology.getDeclarablesByType(Queue.class);
+        var security = queues.stream().filter(q -> q.getName().equals("tour.notifications.security"))
+                .findFirst().orElseThrow();
+        var dead = queues.stream().filter(q -> q.getName().equals("tour.notifications.security.dead"))
+                .findFirst().orElseThrow();
+        assertThat(security.isDurable()).isTrue();
+        assertThat(dead.isDurable()).isTrue();
+        assertThat(security.getArguments()).containsEntry("x-dead-letter-exchange", "tour.notifications.dead")
+                .containsEntry("x-dead-letter-routing-key", "security.dead");
+        assertThat(topology.getDeclarablesByType(Binding.class))
+                .anySatisfy(b -> {
+                    assertThat(b.getDestination()).isEqualTo("tour.notifications.security");
+                    assertThat(b.getRoutingKey()).isEqualTo("security");
+                })
+                .anySatisfy(b -> {
+                    assertThat(b.getDestination()).isEqualTo("tour.notifications.security.dead");
+                    assertThat(b.getRoutingKey()).isEqualTo("security.dead");
+                });
+    }
 
     @Test
     void applicationExcludesAutomaticBrokerFallbackAndMapsEnvironmentPlaceholders() throws Exception {
@@ -154,7 +198,7 @@ class RabbitFoundationTest {
                                 assertThat(exchange.isDurable()).isTrue();
                                 assertThat(exchange.isAutoDelete()).isFalse();
                             });
-                    assertThat(topology.getDeclarablesByType(Queue.class)).hasSize(2)
+                    assertThat(topology.getDeclarablesByType(Queue.class)).hasSize(6)
                             .allSatisfy(queue -> assertThat(queue.isDurable()).isTrue());
                     var email = topology.getDeclarablesByType(Queue.class).stream()
                             .filter(queue -> queue.getName().equals(RabbitMessagingConfig.EMAIL_QUEUE))

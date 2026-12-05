@@ -32,7 +32,7 @@ class AdminVnpayReconcileTest {
         var queries = mock(VnpayQueryClient.class);
         var service = new VnpayPaymentService(mock(VnpayGateway.class), queries,
                 bookings, mock(PaymentRepository.class), mock(PaymentService.class),
-                mock(TransactionTemplate.class), Clock.systemUTC());
+                mock(TransactionTemplate.class), Clock.systemUTC(), mock(com.j2ee.tour.messaging.InAppEventOutbox.class));
         assertThrows(ApiException.class, () -> service.reconcileBooking(77L,
                 new AuthPrincipal(1L, "other", "ROLE_USER"), "127.0.0.1"));
         verifyNoInteractions(queries);
@@ -54,7 +54,7 @@ class AdminVnpayReconcileTest {
         when(payments.findById(3L)).thenReturn(Optional.of(payment));
         var service = new VnpayPaymentService(mock(VnpayGateway.class), queries,
                 mock(BookingRepository.class), payments, mock(PaymentService.class),
-                mock(TransactionTemplate.class), Clock.systemUTC());
+                mock(TransactionTemplate.class), Clock.systemUTC(), mock(com.j2ee.tour.messaging.InAppEventOutbox.class));
 
         var result = service.reconcileAdminPayment(3L, "127.0.0.1");
 
@@ -74,7 +74,7 @@ class AdminVnpayReconcileTest {
         when(payments.findById(3L)).thenReturn(Optional.of(payment));
         var service = new VnpayPaymentService(mock(VnpayGateway.class), queries,
                 mock(BookingRepository.class), payments, mock(PaymentService.class),
-                mock(TransactionTemplate.class), Clock.systemUTC());
+                mock(TransactionTemplate.class), Clock.systemUTC(), mock(com.j2ee.tour.messaging.InAppEventOutbox.class));
         assertThrows(ApiException.class, () -> service.reconcileAdminPayment(3L, "127.0.0.1"));
         verifyNoInteractions(queries);
     }

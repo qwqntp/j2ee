@@ -34,6 +34,11 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     boolean existsByBookingBookingIdAndPaymentStatus(Long bookingId, String status);
 
+    @Query("select case when count(p) > 0 then true else false end from Payment p "
+            + "where p.booking.bookingId = :bookingId and p.paymentStatus = 'PENDING' "
+            + "and p.paymentMethod = 'VNPAY' and p.paymentProviderTxnId like 'VNP%'")
+    boolean existsUnresolvedVnpayAttempt(@Param("bookingId") Long bookingId);
+
     long countByPaymentStatus(String status);
 
     @Query("select coalesce(sum(payment.paymentAmount), 0) from Payment payment "

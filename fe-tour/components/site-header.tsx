@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ensureSession, getStoredSession, signOut, useSession } from "@/lib/auth";
 import { consoleHome, isConsoleRole } from "@/lib/admin-permissions";
 import { accountMenuDestination } from "@/lib/account-menu";
+import { NotificationBell } from "./notifications/notification-bell";
 import { IconArrowRight, IconChevronRight, IconCompass, IconMenu, IconShield, IconUsers } from "./icons";
 
 const links = [
@@ -69,178 +70,181 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-6 xl:flex xl:justify-self-end">
-          {account ? (
-            <details ref={accountMenu} className="storefront-dropdown relative">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-1 pl-1 pr-3 text-sm transition-colors hover:text-forest [&::-webkit-details-marker]:hidden">
-                <span
-                  aria-hidden="true"
-                  className="grid h-8 w-8 place-items-center rounded-full bg-forest text-xs font-semibold text-white"
-                >
-                  {initial}
-                </span>
-                <span className="max-w-32 truncate font-medium text-charcoal">
-                  {account.username}
-                </span>
-                <IconChevronRight className="dropdown-chevron h-3.5 w-3.5 rotate-90 text-muted" />
-              </summary>
-              <div className="dropdown-panel absolute right-0 top-full mt-2 w-72 rounded-[3px] border border-line bg-ivory p-4 shadow-panel">
-                <p className="eyebrow text-terracotta">Signed in</p>
-                <p className="mt-2 truncate font-medium text-charcoal">{account.username}</p>
-                {isConsoleRole(account.roleName) ? <p className="mt-1 text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
-                {account.email ? (
-                  <p className="truncate text-sm text-muted">{account.email}</p>
-                ) : null}
-                {destination ? <Link
-                  href={destination.href}
-                  onClick={() => accountMenu.current?.removeAttribute("open")}
-                  className="mt-4 flex min-h-11 items-center gap-2 rounded-[2px] border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
-                >
-                  <IconCompass className="h-4 w-4 text-forest" />
-                  {destination.label}
-                  <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
-                </Link> : null}
-                <Link
-                  href="/account/profile"
-                  onClick={() => accountMenu.current?.removeAttribute("open")}
-                  className="flex min-h-11 items-center gap-2 rounded-[2px] px-3 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
-                >
-                  <IconUsers className="h-4 w-4 text-forest" />
-                  Profile
-                  <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
-                </Link>
-                {isConsoleRole(account.roleName) ? (
-                  <Link
-                    href={consoleHome(account.roleName)}
-                    onClick={() => accountMenu.current?.removeAttribute("open")}
-                    className="flex min-h-11 items-center gap-2 rounded-[2px] border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+        <div className="flex items-center gap-3 xl:justify-self-end">
+          {account ? <NotificationBell key={account.id} account={account} variant="customer" /> : null}
+          <div className="hidden items-center gap-6 xl:flex">
+            {account ? (
+              <details ref={accountMenu} className="storefront-dropdown relative">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-1 pl-1 pr-3 text-sm transition-colors hover:text-forest [&::-webkit-details-marker]:hidden">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-8 w-8 place-items-center rounded-full bg-forest text-xs font-semibold text-white"
                   >
-                    <IconShield className="h-4 w-4 text-forest" />
-                    Admin console
+                    {initial}
+                  </span>
+                  <span className="max-w-32 truncate font-medium text-charcoal">
+                    {account.username}
+                  </span>
+                  <IconChevronRight className="dropdown-chevron h-3.5 w-3.5 rotate-90 text-muted" />
+                </summary>
+                <div className="dropdown-panel absolute right-0 top-full mt-2 w-72 rounded-[3px] border border-line bg-ivory p-4 shadow-panel">
+                  <p className="eyebrow text-terracotta">Signed in</p>
+                  <p className="mt-2 truncate font-medium text-charcoal">{account.username}</p>
+                  {isConsoleRole(account.roleName) ? <p className="mt-1 text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
+                  {account.email ? (
+                    <p className="truncate text-sm text-muted">{account.email}</p>
+                  ) : null}
+                  {destination ? <Link
+                    href={destination.href}
+                    onClick={() => accountMenu.current?.removeAttribute("open")}
+                    className="mt-4 flex min-h-11 items-center gap-2 rounded-[2px] border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                  >
+                    <IconCompass className="h-4 w-4 text-forest" />
+                    {destination.label}
+                    <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
+                  </Link> : null}
+                  <Link
+                    href="/account/profile"
+                    onClick={() => accountMenu.current?.removeAttribute("open")}
+                    className="flex min-h-11 items-center gap-2 rounded-[2px] px-3 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                  >
+                    <IconUsers className="h-4 w-4 text-forest" />
+                    Profile
                     <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
                   </Link>
-                ) : null}
-                <div className="border-t border-line pt-2">
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    disabled={signingOut}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-[2px] px-3 py-2 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <IconArrowRight className="h-4 w-4" />
-                    {signingOut ? "Signing out…" : "Sign out"}
-                  </button>
-                </div>
-              </div>
-            </details>
-          ) : (
-            <Link
-              href="/login"
-              className="text-sm font-medium text-muted transition-colors hover:text-forest"
-            >
-              Sign in
-            </Link>
-          )}
-
-          <Link href="/tours" className="btn-primary">
-            Find a journey
-            <IconArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <details ref={menu} className="storefront-dropdown relative xl:hidden">
-          <summary className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-[3px] border border-line text-charcoal transition-colors hover:border-forest hover:text-forest [&::-webkit-details-marker]:hidden">
-            <IconMenu />
-            <span className="sr-only">Open menu</span>
-          </summary>
-          <div className="dropdown-panel absolute right-0 top-full mt-2 w-64 rounded-[3px] border border-line bg-ivory p-2 shadow-panel">
-            <nav
-              aria-label="Mobile"
-              className="flex flex-col"
-              onClick={() => menu.current?.removeAttribute("open")}
-            >
-              {links.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className="rounded-[2px] px-4 py-3 text-sm font-medium text-muted transition-colors hover:bg-sage/20 hover:text-forest"
-                >
-                  {link.label}
-                </Link>
-              ))}
-              <Link href="/tours" className="btn-primary mt-2">
-                Find a journey
-                <IconArrowRight className="h-4 w-4" />
-              </Link>
-
-              <div className="mt-2 border-t border-line pt-2">
-                {account ? (
-                  <>
-                    <div className="flex items-center gap-3 px-4 py-3">
-                      <span
-                        aria-hidden="true"
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-forest text-xs font-semibold text-white"
-                      >
-                        {initial}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-charcoal">
-                          {account.username}
-                        </p>
-                        {isConsoleRole(account.roleName) ? <p className="text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
-                        {account.email ? (
-                          <p className="truncate text-xs text-muted">{account.email}</p>
-                        ) : null}
-                      </div>
-                    </div>
-                    {destination ? <Link
-                      href={destination.href}
-                      className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
-                    >
-                      <IconCompass className="h-4 w-4 text-forest" />
-                      {destination.label}
-                      <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
-                    </Link> : null}
+                  {isConsoleRole(account.roleName) ? (
                     <Link
-                      href="/account/profile"
-                      className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                      href={consoleHome(account.roleName)}
+                      onClick={() => accountMenu.current?.removeAttribute("open")}
+                      className="flex min-h-11 items-center gap-2 rounded-[2px] border-t border-line px-3 pt-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
                     >
-                      <IconUsers className="h-4 w-4 text-forest" />
-                      Profile
+                      <IconShield className="h-4 w-4 text-forest" />
+                      Admin console
                       <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
                     </Link>
-                    {isConsoleRole(account.roleName) ? (
-                      <Link
-                        href={consoleHome(account.roleName)}
-                        className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
-                      >
-                        <IconShield className="h-4 w-4 text-forest" />
-                        Admin console
-                        <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
-                      </Link>
-                    ) : null}
+                  ) : null}
+                  <div className="border-t border-line pt-2">
                     <button
                       type="button"
                       onClick={handleSignOut}
                       disabled={signingOut}
-                      className="flex min-h-11 w-full items-center gap-2 rounded-[2px] px-4 py-3 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="flex min-h-11 w-full items-center gap-2 rounded-[2px] px-3 py-2 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <IconArrowRight className="h-4 w-4" />
                       {signingOut ? "Signing out…" : "Sign out"}
                     </button>
-                  </>
-                ) : (
-                  <Link
-                    href="/login"
-                    className="block rounded-[2px] px-4 py-3 text-sm font-medium text-muted transition-colors hover:bg-sage/20 hover:text-forest"
-                  >
-                    Sign in
-                  </Link>
-                )}
-              </div>
-            </nav>
+                  </div>
+                </div>
+              </details>
+            ) : (
+              <Link
+                href="/login"
+                className="text-sm font-medium text-muted transition-colors hover:text-forest"
+              >
+                Sign in
+              </Link>
+            )}
+
+            <Link href="/tours" className="btn-primary">
+              Find a journey
+              <IconArrowRight className="h-4 w-4" />
+            </Link>
           </div>
-        </details>
+
+          <details ref={menu} className="storefront-dropdown relative xl:hidden">
+            <summary className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-[3px] border border-line text-charcoal transition-colors hover:border-forest hover:text-forest [&::-webkit-details-marker]:hidden">
+              <IconMenu />
+              <span className="sr-only">Open menu</span>
+            </summary>
+            <div className="dropdown-panel absolute right-0 top-full mt-2 w-64 rounded-[3px] border border-line bg-ivory p-2 shadow-panel">
+              <nav
+                aria-label="Mobile"
+                className="flex flex-col"
+                onClick={() => menu.current?.removeAttribute("open")}
+              >
+                {links.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className="rounded-[2px] px-4 py-3 text-sm font-medium text-muted transition-colors hover:bg-sage/20 hover:text-forest"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+                <Link href="/tours" className="btn-primary mt-2">
+                  Find a journey
+                  <IconArrowRight className="h-4 w-4" />
+                </Link>
+
+                <div className="mt-2 border-t border-line pt-2">
+                  {account ? (
+                    <>
+                      <div className="flex items-center gap-3 px-4 py-3">
+                        <span
+                          aria-hidden="true"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-forest text-xs font-semibold text-white"
+                        >
+                          {initial}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-charcoal">
+                            {account.username}
+                          </p>
+                          {isConsoleRole(account.roleName) ? <p className="text-xs font-medium text-forest">{account.roleName === "ROLE_STAFF" ? "Staff" : "Administrator"}</p> : null}
+                          {account.email ? (
+                            <p className="truncate text-xs text-muted">{account.email}</p>
+                          ) : null}
+                        </div>
+                      </div>
+                      {destination ? <Link
+                        href={destination.href}
+                        className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                      >
+                        <IconCompass className="h-4 w-4 text-forest" />
+                        {destination.label}
+                        <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
+                      </Link> : null}
+                      <Link
+                        href="/account/profile"
+                        className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                      >
+                        <IconUsers className="h-4 w-4 text-forest" />
+                        Profile
+                        <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
+                      </Link>
+                      {isConsoleRole(account.roleName) ? (
+                        <Link
+                          href={consoleHome(account.roleName)}
+                          className="flex min-h-11 items-center gap-2 rounded-[2px] px-4 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-sage/20 hover:text-forest"
+                        >
+                          <IconShield className="h-4 w-4 text-forest" />
+                          Admin console
+                          <IconChevronRight className="ml-auto h-3.5 w-3.5 text-muted" />
+                        </Link>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        disabled={signingOut}
+                        className="flex min-h-11 w-full items-center gap-2 rounded-[2px] px-4 py-3 text-left text-sm font-medium text-terracotta transition-colors hover:bg-terracotta/10 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <IconArrowRight className="h-4 w-4" />
+                        {signingOut ? "Signing out…" : "Sign out"}
+                      </button>
+                    </>
+                  ) : (
+                    <Link
+                      href="/login"
+                      className="block rounded-[2px] px-4 py-3 text-sm font-medium text-muted transition-colors hover:bg-sage/20 hover:text-forest"
+                    >
+                      Sign in
+                    </Link>
+                  )}
+                </div>
+              </nav>
+            </div>
+          </details>
+        </div>
       </div>
     </header>
   );

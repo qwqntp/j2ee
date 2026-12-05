@@ -38,8 +38,7 @@ public class AuthService {
     private final AccountRoleRepository roleRepository;
     private final RefreshTokenService refreshTokenService;
     private final AuthTokenService authTokenService;
-    private final EmailService emailService;
-    private final AfterCommitMailDispatcher mailDispatcher;
+    private final SecurityMailDispatcher securityMail;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final Clock clock;
@@ -49,8 +48,7 @@ public class AuthService {
                        AccountRoleRepository roleRepository,
                        RefreshTokenService refreshTokenService,
                        AuthTokenService authTokenService,
-                       EmailService emailService,
-                       AfterCommitMailDispatcher mailDispatcher,
+                       SecurityMailDispatcher securityMail,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        Clock clock,
@@ -60,8 +58,7 @@ public class AuthService {
         this.roleRepository = roleRepository;
         this.refreshTokenService = refreshTokenService;
         this.authTokenService = authTokenService;
-        this.emailService = emailService;
-        this.mailDispatcher = mailDispatcher;
+        this.securityMail = securityMail;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.clock = clock;
@@ -100,8 +97,7 @@ public class AuthService {
         accountRepository.save(account);
 
         String verificationToken = authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION);
-        mailDispatcher.dispatch(() ->
-                emailService.sendEmailVerification(account.getAccountEmail(), verificationToken));
+        securityMail.dispatch(account, AuthTokenService.EMAIL_VERIFICATION, verificationToken);
         if (!requireEmailVerification) {
             return issue(account, refreshTokenService.issue(account));
         }
@@ -154,8 +150,7 @@ public class AuthService {
         accountRepository.findByAccountEmailIgnoreCase(email.trim())
                 .ifPresent(account -> {
                     String token = authTokenService.issue(account, AuthTokenService.PASSWORD_RESET);
-                    mailDispatcher.dispatch(() ->
-                            emailService.sendPasswordReset(account.getAccountEmail(), token));
+                    securityMail.dispatch(account, AuthTokenService.PASSWORD_RESET, token);
                 });
     }
 
@@ -170,8 +165,7 @@ public class AuthService {
                 .ifPresent(account -> {
                     String token = authTokenService.issue(
                             account, AuthTokenService.EMAIL_VERIFICATION);
-                    mailDispatcher.dispatch(() ->
-                            emailService.sendEmailVerification(account.getAccountEmail(), token));
+                    securityMail.dispatch(account, AuthTokenService.EMAIL_VERIFICATION, token);
                 });
     }
 
@@ -190,6 +184,7 @@ public class AuthService {
         account.setAccountUpdatedAt(LocalDateTime.now(clock));
         accountRepository.save(account);
         refreshTokenService.revokeAllForAccount(account.getAccountId());
+        securityMail.passwordChanged(account);
     }
 
     /**
@@ -223,6 +218,7 @@ public class AuthService {
         account.setAccountUpdatedAt(LocalDateTime.now(clock));
         accountRepository.save(account);
         refreshTokenService.revokeAllForAccount(accountId);
+        securityMail.passwordChanged(account);
         return issue(account, refreshTokenService.issue(account));
     }
 

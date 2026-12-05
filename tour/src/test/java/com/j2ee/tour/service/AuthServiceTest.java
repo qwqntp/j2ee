@@ -63,6 +63,7 @@ class AuthServiceTest {
     private EmailService emailService;
 
     private final AfterCommitMailDispatcher mailDispatcher = new AfterCommitMailDispatcher();
+    private SecurityMailDispatcher securityMail;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -74,6 +75,8 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
+        securityMail = org.mockito.Mockito.spy(new SecurityMailDispatcher(null, emailService, mailDispatcher,
+                org.mockito.Mockito.mock(com.j2ee.tour.messaging.InAppEventOutbox.class)));
         authService = newAuthService(true);
     }
 
@@ -83,8 +86,7 @@ class AuthServiceTest {
                 roleRepository,
                 refreshTokenService,
                 authTokenService,
-                emailService,
-                mailDispatcher,
+                securityMail,
                 passwordEncoder,
                 jwtService,
                 CLOCK,
@@ -257,6 +259,7 @@ class AuthServiceTest {
         assertThat(account.getPassword()).isEqualTo("new-hash");
         verify(accountRepository).save(account);
         verify(refreshTokenService).revokeAllForAccount(1L);
+        verify(securityMail).passwordChanged(account);
     }
 
     @Test
@@ -647,6 +650,7 @@ class AuthServiceTest {
         verify(accountRepository).save(account);
         verify(refreshTokenService).revokeAllForAccount(1L);
         verify(refreshTokenService).issue(account);
+        verify(securityMail).passwordChanged(account);
     }
 
     @Test

@@ -63,7 +63,8 @@ class ProfileServiceTest {
     @BeforeEach
     void setUp() {
         profileService = new ProfileService(accountRepository, customerRepository,
-                authTokenService, emailService, mailDispatcher, refreshTokenService, CLOCK);
+                authTokenService, new SecurityMailDispatcher(null, emailService, mailDispatcher,
+                        org.mockito.Mockito.mock(com.j2ee.tour.messaging.InAppEventOutbox.class)), refreshTokenService, CLOCK);
     }
 
     @Test

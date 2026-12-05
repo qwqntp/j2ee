@@ -17,7 +17,7 @@ export function canAccessAdminPage(role: string | null | undefined, pathname: st
   const path = pathname.replace(/\/+$/, "");
   if (role === "ROLE_ADMIN") return path === "/admin" || path.startsWith("/admin/");
   if (role !== "ROLE_STAFF") return false;
-  return /^\/admin\/(bookings|payments|customers|invoices|departures)$/.test(path)
+  return /^\/admin\/(bookings|notifications|payments|customers|invoices|departures)$/.test(path)
     || /^\/admin\/(customers|invoices)\/[0-9]+$/.test(path)
     || /^\/admin\/departures\/[0-9]+\/passengers$/.test(path);
 }
