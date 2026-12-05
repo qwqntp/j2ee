@@ -12,6 +12,8 @@ public class BusinessEmailSender {
     public void ensureAvailable() { mail.requireBusinessSender(); }
 
     public void send(BusinessEmailStore.Delivery delivery) {
-        mail.sendBusinessEmail(delivery.type(), delivery.recipient(), delivery.bookingCode(), delivery.total());
+        mail.sendBusinessEmail(delivery.type(), delivery.recipient(), delivery.bookingCode(),
+                delivery.total(), delivery.bookingId(), delivery.tourName(),
+                delivery.departureStart(), delivery.departureEnd());
     }
 }

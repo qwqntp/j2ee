@@ -12,7 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class BusinessEmailStore {
-    public record Delivery(String type, String recipient, String bookingCode, BigDecimal total) {}
+    public record Delivery(String type, String recipient, String bookingCode, BigDecimal total,
+                           Long bookingId, String tourName,
+                           LocalDateTime departureStart, LocalDateTime departureEnd) {
+        public Delivery(String type, String recipient, String bookingCode, BigDecimal total) {
+            this(type, recipient, bookingCode, total, null, null, null, null);
+        }
+    }
     private record ReminderTarget(String type, Long bookingId, String recipient, LocalDateTime referenceAt) {}
     private final JdbcTemplate jdbc;
     private final BookingReminderEligibility reminderEligibility;
@@ -67,10 +73,17 @@ public class BusinessEmailStore {
                 """, id);
         if (inserted == 0) return null;
         return jdbc.queryForObject("""
-                SELECT event_type, recipient, booking_code, total_amount
-                FROM business_email_outbox WHERE event_id=?
+                SELECT o.event_type, o.recipient, o.booking_code, o.total_amount,
+                       b.booking_id, t.tour_name, d.departure_start_date, d.departure_end_date
+                FROM business_email_outbox o
+                LEFT JOIN bookings b ON b.booking_code=o.booking_code
+                LEFT JOIN tour_departures d ON d.departure_id=b.departure_id
+                LEFT JOIN tours t ON t.tour_id=d.tour_id
+                WHERE o.event_id=?
                 """, (row, n) -> new Delivery(row.getString(1), row.getString(2),
-                row.getString(3), row.getBigDecimal(4)), id);
+                row.getString(3), row.getBigDecimal(4), row.getObject(5, Long.class),
+                row.getString(6), row.getObject(7, LocalDateTime.class),
+                row.getObject(8, LocalDateTime.class)), id);
     }
 
     @Transactional

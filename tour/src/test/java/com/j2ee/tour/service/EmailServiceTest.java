@@ -20,6 +20,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -93,6 +95,73 @@ class EmailServiceTest {
         String html = (String) parts.getBodyPart(1).getContent();
         assertThat(plain).contains("https://example.com/reset-password?token=test-token", "30 minutes", "once");
         assertThat(html).contains("Reset your password", "Reset password", "https://example.com/reset-password?token=test-token", "30 minutes", "once");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void passwordChangedNotificationUsesTheSharedBrandedHtmlTemplate() throws Exception {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        CapturingMailSender sender = new CapturingMailSender();
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com",
+                "https://example.com");
+
+        service.sendSecurityEmailNow("PASSWORD_CHANGED", "user@example.com", null);
+
+        Multipart parts = (Multipart) ((Multipart) sender.captured.getContent())
+                .getBodyPart(0).getContent();
+        String plain = (String) parts.getBodyPart(0).getContent();
+        String html = (String) parts.getBodyPart(1).getContent();
+        assertThat(plain).contains("password was changed", "https://example.com/account/profile");
+        assertThat(html).contains("Hành Trình", "Password changed", "Review account",
+                "https://example.com/account/profile", "role=\"presentation\"");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void securityEmailTemplatesWriteSyntheticLocalHtmlPreviews() throws Exception {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        CapturingMailSender sender = new CapturingMailSender();
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com",
+                "https://example.invalid");
+        Path previewDirectory = Path.of("target", "email-previews");
+        Files.createDirectories(previewDirectory);
+
+        service.sendEmailVerification("traveler@example.invalid", "synthetic-verify-token");
+        String verificationHtml = htmlPart(sender.captured);
+        Files.writeString(previewDirectory.resolve("email-verification.html"), verificationHtml);
+        Files.writeString(previewDirectory.resolve("email-change-verification.html"), verificationHtml);
+
+        service.sendPasswordReset("traveler@example.invalid", "synthetic-reset-token");
+        Files.writeString(previewDirectory.resolve("password-reset.html"), htmlPart(sender.captured));
+
+        service.sendSecurityEmailNow("PASSWORD_CHANGED", "traveler@example.invalid", null);
+        Files.writeString(previewDirectory.resolve("password-changed.html"), htmlPart(sender.captured));
+
+        assertThat(verificationHtml).contains("https://example.invalid/verify-email?token=synthetic-verify-token");
+        assertThat(Files.exists(previewDirectory.resolve("email-change-verification.html"))).isTrue();
+        assertThat(Files.exists(previewDirectory.resolve("password-changed.html"))).isTrue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void dynamicVerificationLinkIsEscapedInHtmlButRemainsUsableInPlainText() throws Exception {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        CapturingMailSender sender = new CapturingMailSender();
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com",
+                "https://example.com");
+
+        service.sendEmailVerification("user@example.com", "part&two");
+
+        Multipart parts = (Multipart) ((Multipart) sender.captured.getContent())
+                .getBodyPart(0).getContent();
+        String plain = (String) parts.getBodyPart(0).getContent();
+        String html = (String) parts.getBodyPart(1).getContent();
+        assertThat(plain).contains("https://example.com/verify-email?token=part&two");
+        assertThat(html).contains("token=part&amp;two");
+        assertThat(html).doesNotContain("token=part&two");
     }
 
     @Test
@@ -263,6 +332,11 @@ class EmailServiceTest {
         Matcher matcher = Pattern.compile(":([0-9]+)}").matcher(raw);
         assertThat(matcher.find()).as("default value in %s", raw).isTrue();
         return Integer.parseInt(matcher.group(1));
+    }
+
+    private static String htmlPart(MimeMessage message) throws Exception {
+        Multipart parts = (Multipart) ((Multipart) message.getContent()).getBodyPart(0).getContent();
+        return (String) parts.getBodyPart(1).getContent();
     }
 
     private static class CapturingMailSender extends JavaMailSenderImpl {
