@@ -446,3 +446,9 @@ export type CatalogInputByResource = {
 export type CatalogInput = CatalogInputByResource[CatalogResource];
 
 export type CatalogInputFor<R extends CatalogResource> = CatalogInputByResource[R];
+
+export type SupportChatResponse = {
+  answer: string;
+  category: "POLICY" | "TOUR" | "BOOKING" | "ACCOUNT" | "OTHER";
+  escalateToHuman: boolean;
+};
