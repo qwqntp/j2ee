@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { IconChevronRight, IconMenu, IconStorefront, IconUsers } from "@/components/icons";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { getAdminLocation } from "@/lib/admin-navigation";
 import type { Account } from "@/lib/types";
 import { AdminIcon } from "./admin-icons";
@@ -42,7 +43,9 @@ export function AdminTopbar({
           </span>
         </nav>
       </div>
-      <details ref={menu} className="relative z-20 shrink-0"
+      <div className="relative z-30 flex shrink-0 items-center gap-1 sm:gap-2">
+        <NotificationBell key={account.id} account={account} variant="console" />
+        <details ref={menu} className="relative z-20 shrink-0"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
         }}
@@ -84,7 +87,8 @@ export function AdminTopbar({
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>
-      </details>
+        </details>
+      </div>
     </header>
   );
 }

@@ -164,3 +164,50 @@ export function IconMenu({ className }: IconProps) {
     </Icon>
   );
 }
+
+export function IconBell({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 8.5h17C20.5 16 18 15 18 9Z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </Icon>
+  );
+}
+
+export function IconBellOff({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3 3.5 20.5 21" />
+      <path d="M18 9c0-3.3-2.7-6-6-6a6 6 0 0 0-5.7 4" />
+      <path d="M6 9c0 3-2.5 5-2.5 6.5h12.8" />
+      <path d="M18 12.5c.9 1.3 1.5 2.4 1.5 3H9" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </Icon>
+  );
+}
+
+export function IconCreditCard({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 10h19M6.5 15h4" />
+    </Icon>
+  );
+}
+
+export function IconAlert({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" />
+      <path d="M12 9v4.5M12 16.8h.01" />
+    </Icon>
+  );
+}
+
+export function IconX({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m6 6 12 12M18 6 6 18" />
+    </Icon>
+  );
+}
