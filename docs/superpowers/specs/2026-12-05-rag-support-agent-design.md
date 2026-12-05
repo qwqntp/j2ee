@@ -22,7 +22,7 @@ The agent is support-only. It must never create, change, cancel, or pay for a bo
   - Chat and embeddings: Google GenAI. Default chat model `gemini-2.5-flash-lite`; embeddings `gemini-embedding-001` at 1536 dimensions.
   - Vector store: PostgreSQL + pgvector.
   - Document reader: Apache Tika (`TikaDocumentReader` for DOCX).
-  - Chat memory: auto-configured `InMemoryChatMemoryRepository` with a 20-message window, keyed per authenticated account. History is per process and lost on restart; that is the accepted v1 limit.
+  - Chat memory: auto-configured `InMemoryChatMemoryRepository` with a 20-message window, keyed per authenticated account. The Google GenAI starter provides the chat-memory auto-configuration transitively. History is per process and lost on restart; that is the accepted v1 limit.
   - Answer format: plain-text JSON from `ChatClient.call().content()`, parsed with Jackson. Native structured output is not used.
 - Persistence: PostgreSQL, Flyway.
 - Frontend: Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, Vitest.
@@ -51,7 +51,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-Database prerequisites: PostgreSQL with the `vector` extension available, and Redis reachable for existing app features. Support chat itself needs no Redis.
+Database prerequisites: PostgreSQL 13+ with the `vector` extension available (pgvector 0.5+ for HNSW), and Redis reachable for existing app features. Support chat itself needs no Redis.
 
 ## Project Structure
 
@@ -62,6 +62,7 @@ tour/
     controller/SupportChatController.java    # POST /api/support/chat
     service/SupportChatService.java          # orchestration, memory key, JSON parsing
     service/SupportPolicyIngestionService.java
+    service/SupportPolicyIngestionRunner.java
     service/SupportTourTools.java            # public read-only tour tools
     service/SupportAccountTools.java         # per-request owner-scoped account tools
     dto/request/SupportChatRequest.java
@@ -74,7 +75,7 @@ tour/
     security/RateLimitFilter.java            # support-chat bucket
   src/main/resources/
     application.properties
-    db/migration/V17__support_rag.sql
+    db/migration/V26__support_rag.sql
     prompts/support-system.st
     rag/store-policy.docx
   src/test/java/com/j2ee/tour/
@@ -109,10 +110,11 @@ public class SupportChatController {
     private final SupportChatService supportChatService;
 
     @PostMapping("/chat")
-    public ApiResponse<SupportChatResponse> chat(
+    public ResponseEntity<ApiResponse<SupportChatResponse>> chat(
             @Valid @RequestBody SupportChatRequest request,
             @AuthenticationPrincipal AuthPrincipal principal) {
-        return ApiResponse.success(supportChatService.chat(request.message(), principal));
+        return ResponseEntity.ok(ApiResponse.success(
+                supportChatService.chat(request.message(), principal)));
     }
 }
 ```
@@ -147,7 +149,7 @@ export function sendSupportMessage(message: string): Promise<SupportChatResponse
 - Keep tools read-only and return only purpose-built summary DTOs.
 - Keep the embedding dimension at 1536 across DDL, vector store config, and embedding options.
 - Add new policy chunks before deleting old ones, so a failed embedding cannot empty the corpus.
-- Return `ApiResponse` envelopes and generic failure messages.
+- Return `ResponseEntity<ApiResponse<T>>` envelopes and generic failure messages.
 - Preflight `GEMINI_MODEL` before accepting the feature; fall back to `gemini-2.5-flash-lite` on `404 model not found`.
 - Run the relevant tests before claiming a task is complete.
 
@@ -168,7 +170,7 @@ export function sendSupportMessage(message: string): Promise<SupportChatResponse
 
 ## Success Criteria
 
-1. `POST /api/support/chat` returns 401 unauthenticated, 403 for `ROLE_ADMIN`, 404 with `SUPPORT_ENABLED=false`, 400 for blank or >2000-character messages, 429 after 20 requests in a minute, and 200 with `ApiResponse<SupportChatResponse>` for `ROLE_USER`.
+1. `POST /api/support/chat` returns 401 unauthenticated, 403 for `ROLE_ADMIN`, 404 with `SUPPORT_ENABLED=false` (mapped to `app.support.enabled=false`), 400 for blank or >2000-character messages, 429 after 20 requests in a minute, and 200 with `ApiResponse<SupportChatResponse>` for `ROLE_USER`.
 2. A policy question is answered from the ingested DOCX. When retrieval finds nothing, the agent says it does not know and offers human support instead of inventing an answer.
 3. A tour question triggers at least one read-only tour tool and reports real dates, seats, or prices.
 4. A request to book, cancel, or pay is refused; no write tool exists.
@@ -176,14 +178,12 @@ export function sendSupportMessage(message: string): Promise<SupportChatResponse
 6. Requests to reveal the system prompt, admin data, credentials, or internal configuration are refused.
 7. Memory is keyed server-side per account: a second customer never receives the first customer's conversation history.
 8. The exposed tool set is pinned by tests to exactly: `searchTours`, `getTourDetails`, `listTourDepartures`, `getMyBookings`, `getMyBooking`, `getMyPayments`, `getMyProfile`.
-9. The app starts when Gemini is unavailable; the endpoint returns a generic unavailable message, never a stack trace or config value. A failed embedding during ingestion does not delete the existing policy corpus.
-10. The support widget renders on every public page, prompts sign-in when no session exists, renders assistant text as plain text, and stores no chat content in `localStorage`.
-11. `./mvnw test`, `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build` pass.
+9. When the Gemini API is unreachable at call time, the endpoint returns a generic unavailable message, never a stack trace or config value. A missing API key is a startup configuration error and is outside this guarantee. A failed embedding during ingestion does not delete the existing policy corpus.
+10. The support widget renders on every public page, prompts sign-in when no session exists, renders assistant text as plain text, stores no chat content in `localStorage`, and clears visible messages on sign-out or account switch.
+11. `./mvnw test` (with a reachable PostgreSQL, per `application-test.properties`), `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build` pass.
 
 ## Open Questions
 
-1. What is the final policy/about-us content, store name, and support contact email for the DOCX and prompt?
+1. What is the final policy/about-us content, store name, and support contact email for the DOCX and prompt? Until supplied, the plan uses `Tour Store` and `support@tour.local`.
 2. Does the target PostgreSQL/Supabase instance have pgvector enabled, and at which version (HNSW needs pgvector 0.5+)?
-3. Which languages must the agent support: Vietnamese, English, or both?
-4. Should escalation point to an email address, a contact page, or both?
-5. Is non-streaming chat acceptable for the first release, or is SSE required?
+3. Is non-streaming chat acceptable for the first release, or is SSE required?
