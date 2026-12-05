@@ -243,11 +243,16 @@ one consumer, at most **3 handler attempts** (initial attempt plus 2 retries, ba
 messages to the DLQ. Malformed/non-JSON/null payloads fail closed; no sender-supplied Java
 type headers are trusted. Future handlers must validate their domain payloads and be idempotent.
 
-**MQ1 registers no active listener and does not call the publisher from existing services.**
-Current SMTP/email, booking, payment and authentication flows remain unchanged. Declaration is
-lazy on the first broker connection; merely starting the application does not verify connectivity.
+MQ2 records booking-created, fully-paid, confirmed, cancelled and expired business emails
+in PostgreSQL in the business transaction. Departure cancellation records a cancellation for
+each affected booking; departure date changes are also queued.
+Registration and password-related emails still use the existing SMTP path.
+When RabbitMQ is disabled, business email outbox entries remain pending; there is no legacy
+fallback or double-send. Enable RabbitMQ to relay them; configure SMTP before enabling the
+consumer. `RABBITMQ_OUTBOX_POLL_MS` defaults to 10000 ms. Messages contain only a version
+and event ID, not email addresses or bodies. Declaration is lazy on broker connection.
 Do not treat publisher confirmation as proof an email was delivered. Classic-queue dead-lettering
-and broker outages are not an exactly-once guarantee; there is no outbox or DLQ replay in MQ1.
+and broker outages are not an exactly-once guarantee; automatic DLQ replay is not implemented.
 
 Broker-free focused verification (does not import `.env` or start a database context):
 
@@ -256,6 +261,7 @@ Broker-free focused verification (does not import `.env` or start a database con
 ```
 
 See [MQ1 results and manual connection verification](../docs/admin/task-mq1-result.md).
+See [MQ2 results and recovery notes](../docs/admin/task-mq2-result.md) for outbox operation.
 
 ## Tests
 

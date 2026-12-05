@@ -57,6 +57,49 @@ public class EmailService {
                         "Verify email", link, "This link expires in 2 days and can only be used once."));
     }
 
+    /** Synchronous security delivery; callers record uncertain SMTP outcomes without logging secrets. */
+    public void sendSecurityEmailNow(String type, String to, String token) {
+        if ("PASSWORD_CHANGED".equals(type)) {
+            try {
+                JavaMailSender sender = requireBusinessSender();
+                var message = sender.createMimeMessage();
+                var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED, "UTF-8");
+                helper.setFrom(from);
+                helper.setTo(to);
+                helper.setSubject("Your tour password was changed");
+                helper.setText("Your account password was changed. If this wasn't you, contact support.");
+                sender.send(message);
+                return;
+            } catch (Exception ignored) {
+                throw new IllegalStateException("Security email delivery failed");
+            }
+        }
+        boolean reset = "PASSWORD_RESET".equals(type);
+        if (!reset && !"EMAIL_VERIFICATION".equals(type)) throw new IllegalArgumentException("Invalid security email");
+        String link = buildLink(frontendUrl, (reset ? "/reset-password?token=" : "/verify-email?token=") + token);
+        String validity = reset ? "This link expires in 30 minutes and can only be used once."
+                : "This link expires in 2 days and can only be used once.";
+        String body = (reset ? "Use this link to reset your password:\n" : "Use this link to verify your email address:\n")
+                + link + "\n\n" + validity;
+        String html = reset
+                ? authEmailHtml("Reset your password", "Use the link below to choose a new password for your account.",
+                        "Reset password", link, validity)
+                : authEmailHtml("Confirm your email", "Confirm your email address to receive updates about your account and journeys.",
+                        "Verify email", link, validity);
+        try {
+            JavaMailSender sender = requireBusinessSender();
+            var message = sender.createMimeMessage();
+            var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(to);
+            helper.setSubject(reset ? "Reset your tour password" : "Verify your tour email");
+            helper.setText(body, html);
+            sender.send(message);
+        } catch (Exception ignored) {
+            throw new IllegalStateException("Security email delivery failed");
+        }
+    }
+
     @Async
     public void sendBookingConfirmation(String to, String bookingCode, BigDecimal totalAmount) {
         send(to, "Booking confirmed - " + bookingCode,
@@ -74,6 +117,60 @@ public class EmailService {
                 null);
     }
 
+    /** Synchronous business delivery: failures are visible to the outbox consumer. */
+    public void sendBusinessEmail(String type, String to, String code, BigDecimal total) {
+        String subject;
+        String body;
+        switch (type) {
+            case "BOOKING_CREATED" -> {
+                subject = "Booking confirmed - " + code;
+                body = "Your booking " + code + " has been created.\nTotal: " + total
+                        + "\n\nThank you for booking with us.";
+            }
+            case "BOOKING_CANCELLED", "BOOKING_EXPIRED" -> {
+                subject = "Booking cancelled - " + code;
+                body = "Your booking " + code + " has been cancelled."
+                        + "\n\nIf this was not expected, please contact support.";
+            }
+            case "PAYMENT_SUCCEEDED" -> {
+                subject = "Payment received - " + code;
+                body = "Payment for your booking " + code + " has been received.\nTotal: " + total;
+            }
+            case "BOOKING_CONFIRMED" -> {
+                subject = "Booking confirmed - " + code;
+                body = "Your paid booking " + code + " has been confirmed.";
+            }
+            case "DEPARTURE_RESCHEDULED" -> {
+                subject = "Departure rescheduled - " + code;
+                body = "The departure for booking " + code
+                        + " has been rescheduled. Please check your booking for the updated dates.";
+            }
+            case "DEPARTURE_REMINDER" -> {
+                subject = "Upcoming tour departure - " + code;
+                body = "Your confirmed tour departure for booking " + code
+                        + " is coming up. Please review your booking for the latest details.";
+            }
+            default -> throw new IllegalArgumentException("Unsupported business email");
+        }
+        if (to == null || to.isBlank()) throw new IllegalArgumentException("Recipient missing");
+        JavaMailSender sender = requireBusinessSender();
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(from);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(body);
+        sender.send(message);
+    }
+
+    public JavaMailSender requireBusinessSender() {
+        if (mailHost == null || mailHost.isBlank()) {
+            throw new IllegalStateException("Business email is not configured");
+        }
+        JavaMailSender sender = mailSenderProvider.getIfAvailable();
+        if (sender == null) throw new IllegalStateException("Business email is not configured");
+        return sender;
+    }
+
     private void send(String to, String subject, String body, String manualLink) {
         send(to, subject, body, manualLink, null);
     }
@@ -86,7 +183,6 @@ public class EmailService {
         if (mailHost == null || mailHost.isBlank()) {
             log.warn("Skipped email '{}': spring.mail.host is not configured "
                     + "(set SPRING_MAIL_HOST or MAIL_HOST)", subject);
-            logManualLink(subject, manualLink);
             return;
         }
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
@@ -115,8 +211,11 @@ public class EmailService {
             }
         } catch (Exception exception) {
             // Email delivery must never break registration, booking, or cancellation.
-            log.warn("Failed to send email '{}' to {}: {}",
-                    subject, to, exception.getMessage());
+            if (manualLink != null) {
+                log.warn("Failed to send email '{}'", subject);
+            } else {
+                log.warn("Failed to send email '{}' to {}: {}", subject, to, exception.getMessage());
+            }
         }
     }
 
@@ -141,20 +240,6 @@ public class EmailService {
                 <p style="margin:28px 0 0;padding-top:20px;border-top:1px solid #d8d2c4;color:#5d685f;font-size:13px;line-height:1.6;">If you did not request this email, you can ignore it.</p>
                 </td></tr></table></td></tr></table></body></html>
                 """.formatted(title, explanation, safeLink, action, validity, safeLink, safeLink);
-    }
-
-    /**
-     * Dev fallback only: when no SMTP host is configured the token link cannot be delivered.
-     * Logging it here lets a developer finish registration, email verification, or a password
-     * reset by hand. The link contains a one-time token, so it is never logged when SMTP is
-     * configured or when sending fails for another reason.
-     */
-    private void logManualLink(String subject, String manualLink) {
-        if (manualLink == null || manualLink.isBlank()) {
-            return;
-        }
-        log.warn("No SMTP configured; '{}' was not sent. Dev-only manual link: {}",
-                subject, manualLink);
     }
 
     /**

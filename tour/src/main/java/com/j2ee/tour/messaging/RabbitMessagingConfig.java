@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
@@ -29,6 +30,10 @@ public class RabbitMessagingConfig {
     public static final String EMAIL_QUEUE = "tour.notifications.email";
     public static final String DEAD_EXCHANGE = "tour.notifications.dead";
     public static final String DEAD_QUEUE = "tour.notifications.email.dead";
+    public static final String SECURITY_QUEUE = "tour.notifications.security";
+    public static final String SECURITY_DEAD_QUEUE = "tour.notifications.security.dead";
+    public static final String INAPP_QUEUE = "tour.notifications.inapp";
+    public static final String INAPP_DEAD_QUEUE = "tour.notifications.inapp.dead";
 
     @Bean
     CachingConnectionFactory notificationConnectionFactory(@Value("${app.rabbitmq.url:}") String url) {
@@ -74,9 +79,19 @@ public class RabbitMessagingConfig {
         var email = QueueBuilder.durable(EMAIL_QUEUE)
                 .deadLetterExchange(DEAD_EXCHANGE).deadLetterRoutingKey("email.dead").build();
         var dead = QueueBuilder.durable(DEAD_QUEUE).build();
-        return new Declarables(exchange, deadExchange, email, dead,
+        var security = QueueBuilder.durable(SECURITY_QUEUE)
+                .deadLetterExchange(DEAD_EXCHANGE).deadLetterRoutingKey("security.dead").build();
+        var securityDead = QueueBuilder.durable(SECURITY_DEAD_QUEUE).build();
+        var inapp = QueueBuilder.durable(INAPP_QUEUE)
+                .deadLetterExchange(DEAD_EXCHANGE).deadLetterRoutingKey("inapp.dead").build();
+        var inappDead = QueueBuilder.durable(INAPP_DEAD_QUEUE).build();
+        return new Declarables(exchange, deadExchange, email, dead, security, securityDead, inapp, inappDead,
                 BindingBuilder.bind(email).to(exchange).with("email"),
-                BindingBuilder.bind(dead).to(deadExchange).with("email.dead"));
+                BindingBuilder.bind(dead).to(deadExchange).with("email.dead"),
+                BindingBuilder.bind(security).to(exchange).with("security"),
+                BindingBuilder.bind(securityDead).to(deadExchange).with("security.dead"),
+                BindingBuilder.bind(inapp).to(exchange).with("inapp"),
+                BindingBuilder.bind(inappDead).to(deadExchange).with("inapp.dead"));
     }
 
     @Bean
@@ -95,6 +110,30 @@ public class RabbitMessagingConfig {
     @Bean
     JsonMessagePublisher notificationPublisher(RabbitTemplate template) {
         return new JsonMessagePublisher(template, JsonMapper.builder().build(), 5000);
+    }
+
+    @Bean
+    ThreadPoolTaskScheduler businessEmailRelayScheduler() {
+        var scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("business-email-relay-");
+        return scheduler;
+    }
+
+    @Bean
+    ThreadPoolTaskScheduler inAppRelayScheduler() {
+        var scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("inapp-relay-");
+        return scheduler;
+    }
+
+    @Bean
+    ThreadPoolTaskScheduler taskScheduler() {
+        var scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(1);
+        scheduler.setThreadNamePrefix("scheduled-task-");
+        return scheduler;
     }
 
     @Bean

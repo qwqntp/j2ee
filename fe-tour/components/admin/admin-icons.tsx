@@ -20,6 +20,7 @@ const paths = {
   delete: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5",
   search: "M15.5 15.5 21 21 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0z",
   history: "M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2",
+  bell: "M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 8.5h17C20.5 16 18 15 18 9 M10 20.5a2 2 0 0 0 4 0",
   copy: "M8 8h11v13H8z M5 16H4V3h11v2",
 } satisfies Record<AdminSection["icon"], string> & Record<string, string>;
 

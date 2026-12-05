@@ -4,6 +4,7 @@ const OPERATIONS = ["ROLE_ADMIN", "ROLE_STAFF"] as const;
 export const ADMIN_SECTIONS = [
   { href: "/admin", label: "Dashboard", icon: "dashboard", roles: ADMIN_ONLY },
   { href: "/admin/bookings", label: "Bookings & payments", icon: "bookings", roles: OPERATIONS },
+  { href: "/admin/notifications", label: "Notifications", icon: "bell", roles: OPERATIONS },
   { href: "/admin/payments", label: "Payments", icon: "invoices", roles: OPERATIONS },
   { href: "/admin/customers", label: "Customers", icon: "accounts", roles: OPERATIONS },
   { href: "/admin/accounts", label: "Accounts", icon: "accounts", roles: ADMIN_ONLY },

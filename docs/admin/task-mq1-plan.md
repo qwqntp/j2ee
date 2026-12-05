@@ -6,9 +6,9 @@ Design: manually configure Spring AMQP behind `app.rabbitmq.enabled=false` by de
 
 Constraints: no Git commands, real `.env` reads/writes, live broker or database access, broad regressions, or edits to phone/toast work.
 
-- [ ] Add dependency and focused failing tests for opt-in configuration, TLS, topology, publishing and typed consumption.
-- [ ] Implement conditional configuration and reusable publisher/consumer; run focused tests.
-- [ ] Document placeholders, setup, limitations and manual verification in result report.
-- [ ] Review touched files and report exact focused test results.
+- [x] Add dependency and focused failing tests for opt-in configuration, TLS, topology, publishing and typed consumption.
+- [x] Implement conditional configuration and reusable publisher/consumer; run focused tests.
+- [x] Document placeholders, setup, limitations and manual verification in result report.
+- [x] Review touched files and report exact focused test results.
 
 Review focus: disabled mode creates no broker beans; URI errors never expose credentials; no trust-all TLS; returned/nacked publishes fail visibly; poison messages stop retrying and are not requeued forever. Consumers must use a fixed Java type, not a type supplied by message headers.

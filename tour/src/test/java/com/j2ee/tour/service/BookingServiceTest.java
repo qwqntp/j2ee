@@ -76,6 +76,7 @@ class BookingServiceTest {
     private TravelerRepository travelerRepository;
     private EmailService emailService;
     private AfterCommitMailDispatcher mailDispatcher;
+    private com.j2ee.tour.messaging.BusinessEmailOutbox outbox;
     private BookingService bookingService;
     private Clock clock;
 
@@ -95,6 +96,7 @@ class BookingServiceTest {
         travelerRepository = mock(TravelerRepository.class);
         emailService = mock(EmailService.class);
         mailDispatcher = new AfterCommitMailDispatcher();
+        outbox = mock(com.j2ee.tour.messaging.BusinessEmailOutbox.class);
         clock = Clock.fixed(Instant.parse("2026-11-05T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
         bookingService = newBookingService(true);
 
@@ -144,7 +146,7 @@ class BookingServiceTest {
                                              int maxGuests, int cutoffHours) {
         return new BookingService(bookingRepository, departureRepository, accountRepository,
                 promotionRepository, paymentRepository, invoiceRepository, invoiceService,
-                travelerRepository, emailService, mailDispatcher, clock, requireEmailVerification,
+                travelerRepository, outbox, clock, requireEmailVerification,
                 maxGuests, cutoffHours);
     }
 
@@ -239,9 +241,8 @@ class BookingServiceTest {
             assertEquals("CANCELLED", booking.getBookingStatus());
             assertEquals(0, departure.getDepartureBookedSlots());
             assertEquals(0, promo.getPromotionUsedCount());
-            verify(emailService, never()).sendBookingCancellation(any(), any());
+            verify(outbox).enqueue(booking, "BOOKING_EXPIRED");
             TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendBookingCancellation("user@example.com", "BK-20261105-0001");
             assertFalse(bookingService.expirePending(30L, cutoff));
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
@@ -513,6 +514,14 @@ class BookingServiceTest {
 
         assertEquals("PAID", response.status());
         verify(invoiceService).createForPaidBooking(booking);
+        verify(outbox).enqueue(booking, "PAYMENT_SUCCEEDED");
+    }
+
+    @Test
+    void confirmingPaidBookingEnqueuesConfirmation() {
+        booking.setBookingStatus("PAID");
+        bookingService.confirm(30L, principal(10L, "ROLE_USER"));
+        verify(outbox).enqueue(booking, "BOOKING_CONFIRMED");
     }
 
     @Test
@@ -521,7 +530,7 @@ class BookingServiceTest {
 
         bookingService.cancel(30L, principal(10L, "ROLE_USER"));
 
-        verify(emailService).sendBookingCancellation("user@example.com", "BK-20261105-0001");
+        verify(outbox).enqueue(booking, "BOOKING_CANCELLED");
     }
 
     @Test
@@ -532,11 +541,10 @@ class BookingServiceTest {
         try {
             bookingService.cancel(30L, principal(10L, "ROLE_USER"));
 
-            verify(emailService, never()).sendBookingCancellation(any(), any());
+            verify(outbox).enqueue(booking, "BOOKING_CANCELLED");
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendBookingCancellation(
-                    "user@example.com", "BK-20261105-0001");
+            verify(emailService, never()).sendBookingCancellation(any(), any());
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -606,8 +614,7 @@ class BookingServiceTest {
                 new CreateBookingRequest(20L, 1, "note"),
                 principal(10L, "ROLE_USER"));
 
-        verify(emailService).sendBookingConfirmation(
-                "user@example.com", response.bookingCode(), response.totalAmount());
+        verify(outbox).enqueue(any(Booking.class), org.mockito.ArgumentMatchers.eq("BOOKING_CREATED"));
     }
 
     @Test
@@ -618,11 +625,10 @@ class BookingServiceTest {
                     new CreateBookingRequest(20L, 1, "note"),
                     principal(10L, "ROLE_USER"));
 
-            verify(emailService, never()).sendBookingConfirmation(any(), any(), any());
+            verify(outbox).enqueue(any(Booking.class), org.mockito.ArgumentMatchers.eq("BOOKING_CREATED"));
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendBookingConfirmation(
-                    "user@example.com", response.bookingCode(), response.totalAmount());
+            verify(emailService, never()).sendBookingConfirmation(any(), any(), any());
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }

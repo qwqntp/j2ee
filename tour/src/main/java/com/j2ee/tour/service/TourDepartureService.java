@@ -8,6 +8,7 @@ import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.model.Tour;
 import com.j2ee.tour.model.TourDeparture;
 import com.j2ee.tour.model.TourGuide;
+import com.j2ee.tour.messaging.BusinessEmailOutbox;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.TourDepartureRepository;
 import com.j2ee.tour.repository.TourRepository;
@@ -39,22 +40,19 @@ public class TourDepartureService {
     private void audit(String type, Long id, String action, Long actor, String details) {
         if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
     }
-    private final EmailService emailService;
-    private final AfterCommitMailDispatcher mailDispatcher;
+    private final BusinessEmailOutbox outbox;
     private final GuideOverlapValidator overlapValidator;
 
     public TourDepartureService(TourDepartureRepository departureRepository,
                                 TourRepository tourRepository,
                                 BookingRepository bookingRepository,
-                                EmailService emailService,
-                                AfterCommitMailDispatcher mailDispatcher,
+                                BusinessEmailOutbox outbox,
                                 GuideOverlapValidator overlapValidator,
                                 InvoiceService invoiceService) {
         this.departureRepository = departureRepository;
         this.tourRepository = tourRepository;
         this.bookingRepository = bookingRepository;
-        this.emailService = emailService;
-        this.mailDispatcher = mailDispatcher;
+        this.outbox = outbox;
         this.overlapValidator = overlapValidator;
         this.invoiceService = invoiceService;
     }
@@ -82,10 +80,20 @@ public class TourDepartureService {
         TourDeparture departure = departureRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new NoSuchElementException("Tour departure not found"));
         String previousStatus = departure.getDepartureStatus();
+        LocalDateTime previousStart = departure.getDepartureStartDate();
+        LocalDateTime previousEnd = departure.getDepartureEndDate();
         apply(departure, request, departure.getDepartureBookedSlots());
         TourDeparture saved = departureRepository.save(departure);
         if (!"CANCELLED".equals(previousStatus) && "CANCELLED".equals(saved.getDepartureStatus())) {
             cascadeCancel(saved);
+        } else if (!"CANCELLED".equals(saved.getDepartureStatus())
+                && (!java.util.Objects.equals(previousStart, saved.getDepartureStartDate())
+                || !java.util.Objects.equals(previousEnd, saved.getDepartureEndDate()))) {
+            for (Long bookingId : bookingRepository.findBookingIdsByDepartureId(id)) {
+                bookingRepository.findById(bookingId)
+                        .filter(booking -> CANCELLABLE_BOOKING_STATUSES.contains(booking.getBookingStatus()))
+                        .ifPresent(outbox::enqueueRescheduled);
+            }
         }
         audit("DEPARTURE", id, "DEPARTURE_UPDATE", null, request.status());
         return TourDepartureResponse.from(saved);
@@ -108,13 +116,7 @@ public class TourDepartureService {
             // not keep showing PAID after the booking was cancelled. No-op when
             // the booking never had an invoice.
             invoiceService.voidForBooking(booking.getBookingId());
-            if (booking.getAccount() != null
-                    && booking.getAccount().getAccountEmail() != null) {
-                String to = booking.getAccount().getAccountEmail();
-                String code = booking.getBookingCode();
-                mailDispatcher.dispatch(() ->
-                        emailService.sendBookingCancellation(to, code));
-            }
+            outbox.enqueue(booking, "BOOKING_CANCELLED");
         }
         departure.setDepartureBookedSlots(0);
         departureRepository.save(departure);
