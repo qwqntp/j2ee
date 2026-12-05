@@ -13,11 +13,11 @@ The 50 replacement tours use destination-specific Wikimedia Commons photos uploa
 | `vn-fansipan-01` | [Fansipan summit spiritual complex bare tree sea of clouds Sa Pa Vietnam.jpg](https://commons.wikimedia.org/wiki/File:Fansipan_summit_spiritual_complex_bare_tree_sea_of_clouds_Sa_Pa_Vietnam.jpg) | Vivu Vietnam | CC BY-SA 4.0 | 5760 × 3840 |
 | `vn-ha-giang-01` | [Du Già.jpg](https://commons.wikimedia.org/wiki/File:Du_Gi%C3%A0.jpg) | NKSTTSSHNVN | CC BY-SA 4.0 | 2048 × 1152 |
 | `vn-ma-pi-leng-01` | [Mã Pí Lèng Pass, Vietnam.jpg](https://commons.wikimedia.org/wiki/File:M%C3%A3_P%C3%AD_L%C3%A8ng_Pass,_Vietnam.jpg) | Hoach Le Dinh | CC0 | 6000 × 4000 |
-| `vn-moc-chau-01` | [Mộc Châu District, Vietnam (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:M%E1%BB%99c_Ch%C3%A2u_District,_Vietnam_(Unsplash).jpg) | Linh Pham linharex | CC0 | 7360 × 4912 |
+| `vn-moc-chau-01` | [Mộc Châu District, Vietnam (Unsplash).jpg](https://commons.wikimedia.org/wiki/File:M%E1%BB%99c_Ch%C3%A2u_District,_Vietnam_%28Unsplash%29.jpg) | Linh Pham linharex | CC0 | 7360 × 4912 |
 | `vn-mu-cang-chai-01` | [Mu Cang Chai.jpg](https://commons.wikimedia.org/wiki/File:Mu_Cang_Chai.jpg) | Viethavvh | Public domain | 2848 × 2136 |
 | `vn-ba-be-01` | [Babenp 2007 01 3.jpg](https://commons.wikimedia.org/wiki/File:Babenp_2007_01_3.jpg) | Rolf Müller (User:Rolfmueller) | CC BY-SA 3.0 | 1728 × 1152 |
 | `vn-ban-gioc-01` | [Ban Gioc waterfalls 2.jpg](https://commons.wikimedia.org/wiki/File:Ban_Gioc_waterfalls_2.jpg) | Applejuice | CC BY-SA 4.0 | 3720 × 2800 |
-| `vn-hanoi-01` | [Old Quarter street scene, Hanoi (1) (38464672752).jpg](https://commons.wikimedia.org/wiki/File:Old_Quarter_street_scene,_Hanoi_(1)_(38464672752).jpg) | Richard Mortel from Riyadh, Saudi Arabia | CC BY 2.0 | 6000 × 4000 |
+| `vn-hanoi-01` | [Old Quarter street scene, Hanoi (1) (38464672752).jpg](https://commons.wikimedia.org/wiki/File:Old_Quarter_street_scene,_Hanoi_%281%29_%2838464672752%29.jpg) | Richard Mortel from Riyadh, Saudi Arabia | CC BY 2.0 | 6000 × 4000 |
 | `vn-hanoi-02` | [Hoan Kiem Lake - Hanoi, Vietnam - DSC03695.JPG](https://commons.wikimedia.org/wiki/File:Hoan_Kiem_Lake_-_Hanoi,_Vietnam_-_DSC03695.JPG) | Daderot | CC0 | 5472 × 3648 |
 | `vn-hoi-an-01` | [Hội An, Ancient Town, 2020-01 CN-01.jpg](https://commons.wikimedia.org/wiki/File:H%E1%BB%99i_An,_Ancient_Town,_2020-01_CN-01.jpg) | Steffen Schmitz (more photos) | CC BY-SA 4.0 | 4244 × 2468 |
 | `vn-da-nang-01` | [My Khe Beach 2.jpg](https://commons.wikimedia.org/wiki/File:My_Khe_Beach_2.jpg) | Christophe95 | CC BY-SA 4.0 | 5184 × 3888 |
@@ -35,17 +35,17 @@ The 50 replacement tours use destination-specific Wikimedia Commons photos uploa
 | `vn-lak-lake-01` | [Holak02.JPG](https://commons.wikimedia.org/wiki/File:Holak02.JPG) | Đỗ Tuấn Hưng | CC BY-SA 3.0 | 1632 × 1224 |
 | `vn-mang-den-01` | [Pa Sĩ Waterfall, Mang Den Vietnam.jpg](https://commons.wikimedia.org/wiki/File:Pa_S%C4%A9_Waterfall,_Mang_Den_Vietnam.jpg) | Weendang | CC BY-SA 3.0 | 4752 × 3168 |
 | `vn-mui-ne-01` | [Đồi cát Mũi Né - 1.jpg](https://commons.wikimedia.org/wiki/File:%C4%90%E1%BB%93i_c%C3%A1t_M%C5%A9i_N%C3%A9_-_1.jpg) | Prenn | CC BY-SA 3.0 | 3072 × 2304 |
-| `vn-phu-quoc-01` | [Star Beach (Bãi Sao).jpg](https://commons.wikimedia.org/wiki/File:Star_Beach_(B%C3%A3i_Sao).jpg) | Vnecofriendly | CC BY-SA 4.0 | 5472 × 3648 |
+| `vn-phu-quoc-01` | [Star Beach (Bãi Sao).jpg](https://commons.wikimedia.org/wiki/File:Star_Beach_%28B%C3%A3i_Sao%29.jpg) | Vnecofriendly | CC BY-SA 4.0 | 5472 × 3648 |
 | `vn-con-dao-01` | [Pulo Condore island beach.jpg](https://commons.wikimedia.org/wiki/File:Pulo_Condore_island_beach.jpg) | [Tycho] talk , http://shansov.net | CC BY-SA 3.0 | 2592 × 1458 |
 | `vn-mekong-01` | [Vietnam, Barge on Bassac River, Mekong Delta.jpg](https://commons.wikimedia.org/wiki/File:Vietnam,_Barge_on_Bassac_River,_Mekong_Delta.jpg) | Vyacheslav Argenberg | CC BY 4.0 | 3072 × 2048 |
 | `vn-tay-ninh-01` | [Cáp treo núi Bà Đen.JPG](https://commons.wikimedia.org/wiki/File:C%C3%A1p_treo_n%C3%BAi_B%C3%A0_%C4%90en.JPG) | Nguyễn Thanh Quang 18:18, 16 December 2007 (UTC) | Public domain | 2560 × 1920 |
 | `vn-can-gio-01` | [CangioBioReserve.JPG](https://commons.wikimedia.org/wiki/File:CangioBioReserve.JPG) | Genghiskhanviet | Public domain | 2592 × 1944 |
 | `vn-cat-tien-01` | [Cat Tien National Park, Vietnam.jpg](https://commons.wikimedia.org/wiki/File:Cat_Tien_National_Park,_Vietnam.jpg) | Vyacheslav Argenberg | CC BY 2.0 | 2047 × 1365 |
-| `vn-tri-an-01` | [Vĩnh Cửu District, Dong Nai, Vietnam - panoramio (33).jpg](https://commons.wikimedia.org/wiki/File:V%C4%A9nh_C%E1%BB%ADu_District,_Dong_Nai,_Vietnam_-_panoramio_(33).jpg) | Lam Tr Th | CC BY-SA 3.0 | 4608 × 2129 |
-| `vn-vung-tau-01` | [Couples in Vung Tau Beach (Vietnam).jpg](https://commons.wikimedia.org/wiki/File:Couples_in_Vung_Tau_Beach_(Vietnam).jpg) | ZAC | CC BY 2.0 | 3888 × 2592 |
+| `vn-tri-an-01` | [Vĩnh Cửu District, Dong Nai, Vietnam - panoramio (33).jpg](https://commons.wikimedia.org/wiki/File:V%C4%A9nh_C%E1%BB%ADu_District,_Dong_Nai,_Vietnam_-_panoramio_%2833%29.jpg) | Lam Tr Th | CC BY-SA 3.0 | 4608 × 2129 |
+| `vn-vung-tau-01` | [Couples in Vung Tau Beach (Vietnam).jpg](https://commons.wikimedia.org/wiki/File:Couples_in_Vung_Tau_Beach_%28Vietnam%29.jpg) | ZAC | CC BY 2.0 | 3888 × 2592 |
 | `vn-my-tho-01` | [My Tho2.JPG](https://commons.wikimedia.org/wiki/File:My_Tho2.JPG) | Daniel Berthold | CC BY-SA 4.0 | 2048 × 1536 |
-| `vn-can-tho-01` | [Cai Rang floating market (15886375226).jpg](https://commons.wikimedia.org/wiki/File:Cai_Rang_floating_market_(15886375226).jpg) | Jean-Marc Astesana from Voisins le Bretonneux, France | CC BY-SA 2.0 | 4183 × 2776 |
-| `vn-chau-doc-01` | [Le Bassac à Chau Doc (Vietnam) (6587990029).jpg](https://commons.wikimedia.org/wiki/File:Le_Bassac_%C3%A0_Chau_Doc_(Vietnam)_(6587990029).jpg) | Jean-Pierre Dalbéra from Paris, France | CC BY 2.0 | 3575 × 1200 |
+| `vn-can-tho-01` | [Cai Rang floating market (15886375226).jpg](https://commons.wikimedia.org/wiki/File:Cai_Rang_floating_market_%2815886375226%29.jpg) | Jean-Marc Astesana from Voisins le Bretonneux, France | CC BY-SA 2.0 | 4183 × 2776 |
+| `vn-chau-doc-01` | [Le Bassac à Chau Doc (Vietnam) (6587990029).jpg](https://commons.wikimedia.org/wiki/File:Le_Bassac_%C3%A0_Chau_Doc_%28Vietnam%29_%286587990029%29.jpg) | Jean-Pierre Dalbéra from Paris, France | CC BY 2.0 | 3575 × 1200 |
 | `vn-tram-chim-01` | [Đồng cỏ và chim nước.jpg](https://commons.wikimedia.org/wiki/File:%C4%90%E1%BB%93ng_c%E1%BB%8F_v%C3%A0_chim_n%C6%B0%E1%BB%9Bc.jpg) | Quoilp at Vietnamese Wikipedia | CC BY-SA 3.0 | 2240 × 1488 |
 | `vn-ca-mau-01` | [Mui Ca Mau 005.JPG](https://commons.wikimedia.org/wiki/File:Mui_Ca_Mau_005.JPG) | Ctvn wikiviet | Public domain | 2186 × 1435 |
 | `vn-bac-lieu-01` | [Bạc Liêu skyline.jpg](https://commons.wikimedia.org/wiki/File:B%E1%BA%A1c_Li%C3%AAu_skyline.jpg) | [Tycho]  talk , http://shansov.net | CC BY 3.0 | 4000 × 2250 |
