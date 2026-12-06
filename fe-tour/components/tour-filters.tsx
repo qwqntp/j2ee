@@ -147,7 +147,7 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
           <Link href="/tours" className="catalogue-clear">Clear all</Link>
         </div>
       ) : null}
-      <dialog ref={dialog} className="catalogue-drawer" aria-labelledby="catalogue-drawer-title">
+      <dialog ref={dialog} data-lenis-prevent className="catalogue-drawer" aria-labelledby="catalogue-drawer-title">
         <form onSubmit={apply}>
           <div className="catalogue-drawer-heading">
             <h2 id="catalogue-drawer-title">Filter journeys</h2>

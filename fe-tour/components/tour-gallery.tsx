@@ -36,7 +36,7 @@ export function TourGallery({ images, fallback, name }: { images: string[]; fall
           </button>
         ))}
       </div>
-      <dialog ref={dialog} className={styles.viewer} aria-label={`${name} photo gallery`}
+      <dialog ref={dialog} data-lenis-prevent className={styles.viewer} aria-label={`${name} photo gallery`}
         onClose={() => trigger.current?.focus()}
         onKeyDown={(event) => {
           if (event.key === "ArrowRight") { event.preventDefault(); move(1); }

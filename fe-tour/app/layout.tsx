@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import { FlashToast } from "@/components/flash-toast";
+import "lenis/dist/lenis.css";
 import "./globals.css";
 import "./motion.css";
 
@@ -28,8 +29,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable} h-full`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${playfair.variable} h-full`}>
       <body className="flex min-h-full flex-col bg-ivory text-charcoal antialiased">
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "document.documentElement.classList.add('motion-js');window.setTimeout(function(){if(!window.__motionReady)document.documentElement.classList.add('motion-fallback')},4000);",
+          }}
+        />
         {children}
         <FlashToast />
       </body>
