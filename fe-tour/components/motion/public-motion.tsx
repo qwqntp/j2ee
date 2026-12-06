@@ -7,7 +7,9 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { shouldEnableSmoothScroll } from "@/lib/motion/config";
 
-const REVEAL_MARK = "data-motion-bound";
+// GSAP's power2.out / power3.out easing curves as CSS/WAAPI beziers.
+const EASE_OUT = "cubic-bezier(0.215, 0.61, 0.355, 1)";
+const EASE_HERO = "cubic-bezier(0.19, 1, 0.22, 1)";
 
 export function PublicMotionProvider({ children }: { children: React.ReactNode }) {
   return (
@@ -151,41 +153,53 @@ function MotionRuntime() {
     const root: HTMLElement =
       document.querySelector<HTMLElement>(".storefront") ?? document.body;
     const header = root.querySelector<HTMLElement>(".site-header");
-    const clearRevealMarks = () =>
-      root
-        .querySelectorAll(`[${REVEAL_MARK}]`)
-        .forEach((el) => el.removeAttribute(REVEAL_MARK));
 
     let cancelled = false;
     let ctx: gsap.Context | null = null;
     let mm: ReturnType<typeof gsap.matchMedia> | null = null;
     let observer: MutationObserver | null = null;
     const extraTriggers: ScrollTrigger[] = [];
-    const revealTweens: Array<ReturnType<typeof gsap.to>> = [];
+    const revealTweens: Array<{ kill: () => void }> = [];
+    const waapiAnimations: Animation[] = [];
+    const revealedEls = new WeakSet<HTMLElement>();
+    const setupFrameIds: number[] = [];
+
+    // Entrance/reveal animations run through WAAPI instead of GSAP
+    // inline styles: WAAPI effects never mutate element attributes, so
+    // starting one before React hydrates that subtree cannot trip the
+    // hydration attribute compare (GSAP inline styles did).
+    const animateWithTracking = (
+      el: Element,
+      keyframes: Keyframe[],
+      options: KeyframeAnimationOptions,
+    ): Animation => {
+      const animation = el.animate(keyframes, { ...options, fill: "both" });
+      waapiAnimations.push(animation);
+      return animation;
+    };
 
     const refresh = () => {
       if (!cancelled) ScrollTrigger.refresh();
     };
 
     const revealNow = (els: HTMLElement[]) => {
-      const fresh = els.filter((el) => !el.hasAttribute(REVEAL_MARK));
-      if (fresh.length === 0) return;
-      fresh.forEach((el) => el.setAttribute(REVEAL_MARK, ""));
-      revealTweens.push(
-        gsap.to(fresh, {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          stagger: 0.08,
-          ease: "power2.out",
-          overwrite: true,
-        }),
-      );
+      const fresh = els.filter((el) => !revealedEls.has(el));
+      fresh.forEach((el, index) => {
+        revealedEls.add(el);
+        animateWithTracking(
+          el,
+          [
+            { opacity: 0, transform: "translateY(24px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 800, delay: index * 80, easing: EASE_OUT },
+        );
+      });
     };
 
     const revealPassed = () => {
       const passed = Array.from(root.querySelectorAll<HTMLElement>(".reveal")).filter(
-        (el) => !el.hasAttribute(REVEAL_MARK) && el.getBoundingClientRect().bottom < 0,
+        (el) => !revealedEls.has(el) && el.getBoundingClientRect().bottom < 0,
       );
       if (passed.length > 0) revealNow(passed);
     };
@@ -236,6 +250,57 @@ function MotionRuntime() {
         extraTriggers.push(trigger);
       };
 
+      const animatedIntroChildren = new WeakSet<HTMLElement>();
+      let heroPlayed = false;
+
+      const playHero = () => {
+        if (heroPlayed) return;
+        const photo = root.querySelector(".home-hero-photo");
+        const copyChildren = gsap.utils.toArray<HTMLElement>(".home-hero-copy > *", root);
+        const caption = root.querySelector(".home-hero-caption");
+        if (!photo && copyChildren.length === 0 && !caption) return;
+        heroPlayed = true;
+        const rise: Keyframe[] = [
+          { opacity: 0, transform: "translateY(18px)" },
+          { opacity: 1, transform: "translateY(0)" },
+        ];
+        if (photo) {
+          animateWithTracking(
+            photo,
+            [
+              { opacity: 0.7, transform: "scale(1.06)" },
+              { opacity: 1, transform: "scale(1)" },
+            ],
+            { duration: 1200, easing: EASE_HERO },
+          );
+        }
+        copyChildren.forEach((el, index) => {
+          animateWithTracking(el, rise, {
+            duration: 700,
+            delay: 120 + index * 80,
+            easing: EASE_HERO,
+          });
+        });
+        if (caption) {
+          animateWithTracking(caption, rise, { duration: 700, delay: 520, easing: EASE_HERO });
+        }
+      };
+
+      const animateIntroChildren = (els: HTMLElement[]) => {
+        const fresh = els.filter((el) => !animatedIntroChildren.has(el));
+        fresh.forEach((el, index) => {
+          animatedIntroChildren.add(el);
+          animateWithTracking(
+            el,
+            [
+              { opacity: 0, transform: "translateY(12px)" },
+              { opacity: 1, transform: "translateY(0)" },
+            ],
+            { duration: 550, delay: index * 70, easing: EASE_OUT },
+          );
+        });
+      };
+
       try {
         if (!scrollTriggerConfiguredRef.current) {
           ScrollTrigger.config({ ignoreMobileResize: true });
@@ -245,36 +310,11 @@ function MotionRuntime() {
 
         ctx = gsap.context(() => {
           if (!reducedMotion) {
-            const photo = root.querySelector(".home-hero-photo");
-            const copyChildren = gsap.utils.toArray<HTMLElement>(".home-hero-copy > *", root);
-            const caption = root.querySelector(".home-hero-caption");
-            if (photo || copyChildren.length > 0 || caption) {
-              const heroTimeline = gsap.timeline({ defaults: { ease: "power3.out" } });
-              if (photo) {
-                heroTimeline.to(photo, { opacity: 1, scale: 1, duration: 1.2 }, 0);
-              }
-              if (copyChildren.length > 0) {
-                heroTimeline.to(
-                  copyChildren,
-                  { opacity: 1, y: 0, duration: 0.7, stagger: 0.08 },
-                  0.12,
-                );
-              }
-              if (caption) {
-                heroTimeline.to(caption, { opacity: 1, y: 0, duration: 0.7 }, 0.52);
-              }
-            }
+            playHero();
 
-            const introChildren = gsap.utils.toArray<HTMLElement>(".page-intro > *", root);
-            if (introChildren.length > 0) {
-              gsap.to(introChildren, {
-                opacity: 1,
-                y: 0,
-                duration: 0.55,
-                stagger: 0.07,
-                ease: "power2.out",
-              });
-            }
+            animateIntroChildren(
+              gsap.utils.toArray<HTMLElement>(".page-intro > *", root),
+            );
 
             const reveals = gsap.utils.toArray<HTMLElement>(".reveal", root);
             reveals.forEach((el) => boundReveals.add(el));
@@ -302,42 +342,61 @@ function MotionRuntime() {
         if (!reducedMotion) {
           mm = gsap.matchMedia();
           mm.add("(min-width: 768px)", () => {
+            const animations: Animation[] = [];
             gsap.utils.toArray<HTMLElement>(".parallax img", root).forEach((img) => {
-              // Pin GSAP's transform scale to 1: the crop lives in the CSS
-              // independent scale property, which GSAP would otherwise absorb.
-              gsap.fromTo(
-                img,
-                { yPercent: -3, scaleX: 1, scaleY: 1 },
-                {
-                  yPercent: 3,
-                  scaleX: 1,
-                  scaleY: 1,
-                  ease: "none",
-                  scrollTrigger: {
-                    trigger: img.parentElement ?? img,
-                    start: "top bottom",
-                    end: "bottom top",
-                    scrub: 0.6,
-                  },
-                },
+              // The scrubbed transform lives in a WAAPI animation (GSAP
+              // only drives its currentTime), keeping the inline style
+              // attribute untouched; the crop stays on the CSS
+              // independent scale property, which composes with it.
+              const animation = img.animate(
+                [
+                  { transform: "translateY(-3%) scale(1, 1)" },
+                  { transform: "translateY(3%) scale(1, 1)" },
+                ],
+                { duration: 1000, easing: "linear", fill: "both" },
               );
-              img.style.scale = "";
-              img.style.translate = "";
-              img.style.rotate = "";
+              animation.pause();
+              animations.push(animation);
+              waapiAnimations.push(animation);
+              gsap.to(animation, {
+                currentTime: 1000,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: img.parentElement ?? img,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 0.6,
+                },
+              });
             });
+            return () => animations.forEach((animation) => animation.cancel());
           });
 
           // Suspense can stream .reveal elements in after this context exists.
           observer = new MutationObserver((mutations) => {
             try {
               const found: HTMLElement[] = [];
+              const introFound: HTMLElement[] = [];
               for (const mutation of mutations) {
                 for (const node of mutation.addedNodes) {
                   if (!(node instanceof HTMLElement)) continue;
                   if (node.classList.contains("reveal")) found.push(node);
                   node.querySelectorAll<HTMLElement>(".reveal").forEach((el) => found.push(el));
+                  // A streamed segment can deliver its intro/hero nodes
+                  // after setup already ran; animate those when they
+                  // arrive instead of leaving them at the CSS hidden state.
+                  if (node.classList.contains("page-intro")) {
+                    Array.from(node.children).forEach((el) => {
+                      if (el instanceof HTMLElement) introFound.push(el);
+                    });
+                  }
+                  node
+                    .querySelectorAll<HTMLElement>(".page-intro > *")
+                    .forEach((el) => introFound.push(el));
                 }
               }
+              animateIntroChildren(introFound);
+              playHero();
               const fresh = found.filter((el) => !boundReveals.has(el));
               if (fresh.length === 0) return;
               fresh.forEach(bindReveal);
@@ -355,42 +414,18 @@ function MotionRuntime() {
       }
     };
 
-    // Wait for hydration to finish before touching the DOM: GSAP inline
-    // styles or attributes set earlier mismatch React's hydration pass.
-    const setupFrameIds: number[] = [];
-    let firstFrame = 0;
-    let secondFrame = 0;
-    const scheduleSetup = () => {
-      firstFrame = requestAnimationFrame(() => {
-        secondFrame = requestAnimationFrame(setup);
-      });
-    };
-    const onLoad = () => scheduleSetup();
-    if (document.readyState === "complete") {
-      // Load already fired. Only a setup that has already run may go
-      // synchronous (client navigation / reduced-motion toggle: cleanup
-      // and setup in one task, no paint, no brief re-hide). The first
-      // setup still defers two frames — load-before-hydration is exactly
-      // the streamed-Suspense race the deferral prevents, and a cancelled
-      // first mount (StrictMode) leaves setupRanRef false.
-      if (setupRanRef.current) {
-        setup();
-      } else {
-        scheduleSetup();
-      }
-    } else {
-      window.addEventListener("load", onLoad, { once: true });
-    }
+    // Safe to run synchronously, even mid-hydration: every DOM write in
+    // setup is now attribute-free (WAAPI effects, ScrollTrigger state,
+    // the header's data-scrolled toggle after layout commit), so nothing
+    // can diverge from React's hydration compare.
+    setup();
 
     return () => {
       cancelled = true;
-      window.removeEventListener("load", onLoad);
       window.removeEventListener("scroll", onRevealScroll);
-      cancelAnimationFrame(firstFrame);
-      cancelAnimationFrame(secondFrame);
       setupFrameIds.forEach((id) => cancelAnimationFrame(id));
       observer?.disconnect();
-      clearRevealMarks();
+      waapiAnimations.forEach((animation) => animation.cancel());
       extraTriggers.forEach((trigger) => trigger.kill());
       revealTweens.forEach((tween) => tween.kill());
       mm?.revert();

@@ -211,3 +211,21 @@ export function IconX({ className }: IconProps) {
     </Icon>
   );
 }
+
+export function IconChat({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5Z" />
+      <path d="M8.5 10.5h7M8.5 13.5h4.5" />
+    </Icon>
+  );
+}
+
+export function IconSend({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m21 3-9.8 18-3.9-7.6L3 9.8 21 3Z" />
+      <path d="M21 3 7.3 13.4M13 21l-2.4-6.2" />
+    </Icon>
+  );
+}

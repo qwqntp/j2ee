@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { IconAlert, IconChat, IconCompass, IconSend, IconX } from "@/components/icons";
 import { useSession } from "@/lib/auth";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion/config";
 import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "@/lib/support-chat";
@@ -11,9 +12,48 @@ type ChatMessage = {
   role: "user" | "assistant";
   text: string;
   accountId: number | null;
+  isError?: boolean;
+  retryText?: string;
 };
 
 const PANEL_ID = "support-chat-panel";
+
+const SUGGESTIONS: Array<{ label: string; prompt: string }> = [
+  { label: "Find a tour", prompt: "I'd like help finding a tour." },
+  { label: "Check my booking", prompt: "Can you help me check my booking?" },
+  { label: "Payment & refunds", prompt: "I have a question about payment or a refund." },
+  { label: "Help with my account", prompt: "I need help with my account." },
+];
+
+function AssistantAvatar({ className = "h-7 w-7" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex shrink-0 items-center justify-center rounded-full bg-forest text-white ${className}`}
+    >
+      <IconCompass className="h-4 w-4" />
+    </span>
+  );
+}
+
+function TypingIndicator() {
+  return (
+    <div className="flex items-end gap-2" role="status" aria-label="Support is typing">
+      <AssistantAvatar />
+      <p className="flex items-center gap-1.5 rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-3 shadow-sm">
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            aria-hidden="true"
+            style={{ animationDelay: `${delay}ms` }}
+            className="h-1.5 w-1.5 rounded-full bg-muted motion-safe:animate-bounce"
+          />
+        ))}
+        <span className="sr-only">Support is typing…</span>
+      </p>
+    </div>
+  );
+}
 
 export function SupportChat() {
   const reduce = useReducedMotion();
@@ -26,38 +66,65 @@ export function SupportChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setMessages([]);
     setInput("");
     setPending(false);
+    pendingRef.current = false;
     setOpen(false);
   }, [accountId]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        launcherRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+  const isSignedOut = session === null;
 
-  async function sendMessage() {
-    const text = input.trim();
-    if (!text || pending) return;
-    const submittedAccountId = accountIdRef.current;
-    setMessages((previous) => [
-      ...previous,
-      { role: "user", text, accountId: submittedAccountId },
-    ]);
-    setInput("");
-    setPending(true);
+  // Focus the composer on open for pointer/keyboard users; on touch devices
+  // autofocus would pop the keyboard before the customer can read the welcome.
+  useEffect(() => {
+    if (!open) return;
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus();
+    }
+  }, [open, isSignedOut]);
+
+  const visibleMessages = messagesForAccount(messages, accountId);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !open) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  }, [open, pending, visibleMessages.length, reduce]);
+
+  function resizeTextarea() {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }
+
+  function setPendingBoth(value: boolean) {
+    pendingRef.current = value;
+    setPending(value);
+  }
+
+  async function deliver(text: string, submittedAccountId: number | null) {
+    setPendingBoth(true);
     try {
       const response = await sendSupportMessage(text, submittedAccountId);
       if (!isSameAccount(accountIdRef.current, submittedAccountId)) return;
@@ -69,116 +136,276 @@ export function SupportChat() {
       if (!isSameAccount(accountIdRef.current, submittedAccountId)) return;
       setMessages((previous) => [
         ...previous,
-        { role: "assistant", text: supportErrorMessage(error), accountId: submittedAccountId },
+        {
+          role: "assistant",
+          text: supportErrorMessage(error),
+          accountId: submittedAccountId,
+          isError: true,
+          retryText: text,
+        },
       ]);
     } finally {
-      if (isSameAccount(accountIdRef.current, submittedAccountId)) setPending(false);
+      if (isSameAccount(accountIdRef.current, submittedAccountId)) setPendingBoth(false);
     }
   }
 
-  const visibleMessages = messagesForAccount(messages, accountId);
+  async function sendMessage(rawText: string) {
+    const text = rawText.trim();
+    if (!text || pendingRef.current) return;
+    const submittedAccountId = accountIdRef.current;
+    setMessages((previous) => [
+      ...previous,
+      { role: "user", text, accountId: submittedAccountId },
+    ]);
+    setInput("");
+    requestAnimationFrame(resizeTextarea);
+    await deliver(text, submittedAccountId);
+  }
+
+  async function retryMessage(text: string) {
+    if (pendingRef.current) return;
+    await deliver(text, accountIdRef.current);
+  }
+
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    void sendMessage(input);
+  }
+
+  const isEmpty = visibleMessages.length === 0;
+  const showSuggestions = session !== null && isEmpty && !pending;
 
   return (
     <>
       <button
+        ref={launcherRef}
         type="button"
         aria-expanded={open}
         aria-controls={PANEL_ID}
-        aria-label="Customer support chat"
+        aria-label={open ? "Close customer support chat" : "Open customer support chat"}
         onClick={() => setOpen((value) => !value)}
-        className="fixed bottom-5 right-5 z-50 rounded-full bg-forest px-5 py-3 text-sm font-medium text-white shadow-panel transition-colors hover:bg-forest-deep"
+        className="fixed bottom-4 right-4 z-50 flex h-14 min-w-14 items-center justify-center gap-2.5 rounded-full bg-forest px-4 text-sm font-medium text-white shadow-panel ring-1 ring-white/20 transition hover:bg-forest-deep active:scale-95 motion-reduce:active:scale-100 sm:bottom-5 sm:right-5 sm:px-5"
       >
-        Support
+        <span className="relative" aria-hidden="true">
+          {open ? <IconX className="h-6 w-6" /> : <IconChat className="h-6 w-6" />}
+          {!open ? (
+            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-300 ring-2 ring-forest" />
+          ) : null}
+        </span>
+        <span className="hidden sm:inline">{open ? "Close" : "Support"}</span>
+        <span className="sr-only sm:hidden">{open ? "Close" : "Support"}</span>
       </button>
+
       <AnimatePresence>
         {open ? (
           <motion.section
             key={PANEL_ID}
-            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
+            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
+            exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.97 }}
             transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
             id={PANEL_ID}
             role="dialog"
             aria-label="Customer support chat"
-            className="fixed bottom-24 right-5 z-50 flex max-h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-ivory text-charcoal shadow-panel"
+            className="fixed inset-x-3 bottom-20 z-50 flex h-[calc(100dvh-6.5rem)] max-h-[36rem] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-line bg-ivory text-charcoal shadow-panel ring-1 ring-charcoal/10 sm:inset-x-auto sm:left-auto sm:bottom-24 sm:right-5 sm:h-[32rem] sm:w-[min(24rem,calc(100vw-2.5rem))]"
           >
-          <div className="flex items-center justify-between bg-forest px-4 py-3 text-white">
-            <p className="text-sm font-medium">Customer support</p>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-[3px] border border-white/40 px-3 py-1 text-sm transition-colors hover:bg-white/10"
-            >
-              Close
-            </button>
-          </div>
-
-          <div aria-live="polite" data-lenis-prevent className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-            {visibleMessages.length === 0 && !pending ? (
-              <p className="text-sm text-muted">
-                Ask us about tours, bookings, or your account.
-              </p>
-            ) : null}
-            {visibleMessages.map((message, index) => (
-              <div
-                key={index}
-                className={message.role === "user" ? "flex justify-end" : "flex justify-start"}
-              >
-                <p
-                  className={
-                    message.role === "user"
-                      ? "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-forest px-3 py-2 text-sm text-white"
-                      : "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl border border-line bg-white px-3 py-2 text-sm text-charcoal"
-                  }
-                >
-                  {message.text}
+            <div className="flex items-center gap-3 bg-gradient-to-br from-forest to-forest-deep px-4 py-3.5 text-white">
+              <span className="relative shrink-0" aria-hidden="true">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25">
+                  <IconCompass className="h-5 w-5" />
+                </span>
+                <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-forest" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold leading-tight">Customer support</p>
+                <p className="truncate text-xs text-white/80">
+                  Tours · bookings · payments
                 </p>
               </div>
-            ))}
-            {pending ? <p className="text-sm text-muted">Thinking...</p> : null}
-          </div>
-
-          {session !== null ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void sendMessage();
-              }}
-              className="flex items-end gap-2 border-t border-line p-3"
-            >
-              <textarea
-                ref={inputRef}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void sendMessage();
-                  }
-                }}
-                maxLength={2000}
-                aria-label="Message"
-                placeholder="Ask about tours, bookings..."
-                rows={3}
-                className="w-full resize-none rounded-[3px] border border-line bg-white px-3 py-2 text-sm text-charcoal outline-none transition placeholder:text-muted/60 focus:border-forest focus:ring-1 focus:ring-forest/20"
-              />
               <button
-                type="submit"
-                disabled={pending || !input.trim()}
-                className="rounded-[3px] bg-forest px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-forest-deep disabled:cursor-not-allowed disabled:opacity-60"
+                ref={closeRef}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  launcherRef.current?.focus();
+                }}
+                aria-label="Close chat"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/15 active:scale-95 motion-reduce:active:scale-100"
               >
-                Send
+                <IconX className="h-5 w-5" />
               </button>
-            </form>
-          ) : (
-            <p className="border-t border-line px-4 py-4 text-sm text-muted">
-              <Link href="/login" className="font-medium text-forest underline underline-offset-2">
-                Sign in
-              </Link>{" "}
-              to use support chat.
-            </p>
-          )}
+            </div>
+
+            <div
+              ref={scrollRef}
+              role="log"
+              aria-live="polite"
+              aria-label="Conversation"
+              aria-busy={pending}
+              data-lenis-prevent
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [overscroll-behavior:contain]"
+            >
+              {isEmpty ? (
+                <div className="flex items-end gap-2">
+                  <AssistantAvatar />
+                  <div className="max-w-[82%] rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm">
+                    <p className="font-medium">Hi there — how can we help?</p>
+                    <p className="mt-1 text-muted">
+                      Ask about a tour, your booking, payment or a refund. We usually reply
+                      within minutes.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              {showSuggestions ? (
+                <div className="flex flex-wrap gap-2 pt-1" aria-label="Suggested questions">
+                  {SUGGESTIONS.map((suggestion) => (
+                    <button
+                      key={suggestion.label}
+                      type="button"
+                      onClick={() => void sendMessage(suggestion.prompt)}
+                      className="flex min-h-11 items-center rounded-full border border-forest/30 bg-white px-3.5 text-[13px] font-medium text-forest shadow-sm transition hover:border-forest hover:bg-forest hover:text-white active:scale-[0.97] motion-reduce:active:scale-100"
+                    >
+                      {suggestion.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {visibleMessages.map((message, index) =>
+                message.role === "user" ? (
+                  <motion.div
+                    key={`${index}-user-${message.text}`}
+                    initial={reduce ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
+                    className="flex justify-end"
+                  >
+                    <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-forest px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm">
+                      {message.text}
+                    </p>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={`${index}-assistant-${message.text}`}
+                    initial={reduce ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
+                    className="flex items-end gap-2"
+                  >
+                    <AssistantAvatar />
+                    <div className="max-w-[82%]">
+                      <p
+                        className={
+                          message.isError
+                            ? "whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm"
+                            : "whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm"
+                        }
+                      >
+                        {message.isError ? (
+                          <span className="mb-1 flex items-center gap-1.5 font-medium text-forest-deep">
+                            <IconAlert className="h-4 w-4 shrink-0 text-terracotta" />
+                            Couldn’t send that
+                          </span>
+                        ) : null}
+                        {message.text}
+                      </p>
+                      {message.isError && message.retryText ? (
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => void retryMessage(message.retryText as string)}
+                          className="mt-1.5 flex min-h-10 items-center rounded-full border border-forest/30 bg-white px-3.5 text-[13px] font-medium text-forest transition hover:bg-forest hover:text-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100"
+                        >
+                          Try again
+                        </button>
+                      ) : null}
+                    </div>
+                  </motion.div>
+                ),
+              )}
+
+              {pending ? <TypingIndicator /> : null}
+            </div>
+
+            {session !== null ? (
+              <form
+                onSubmit={handleSubmit}
+                className="border-t border-line bg-white p-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]"
+              >
+                <div className="flex items-end gap-2">
+                  <textarea
+                    ref={inputRef}
+                    value={input}
+                    onChange={(event) => {
+                      setInput(event.target.value);
+                      resizeTextarea();
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void sendMessage(input);
+                      }
+                    }}
+                    maxLength={2000}
+                    aria-label="Message support"
+                    placeholder="Ask about tours, bookings…"
+                    rows={1}
+                    className="max-h-[7.5rem] w-full resize-none overflow-y-auto rounded-2xl border border-line bg-ivory px-3.5 py-2.5 text-sm leading-relaxed text-charcoal outline-none transition placeholder:text-muted/70 focus:border-forest focus:bg-white focus:ring-2 focus:ring-forest/20"
+                  />
+                  <button
+                    type="submit"
+                    disabled={pending || !input.trim()}
+                    aria-label="Send message"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-white shadow-sm transition hover:bg-forest-deep active:scale-95 disabled:cursor-not-allowed disabled:bg-forest/40 disabled:opacity-60 motion-reduce:active:scale-100"
+                  >
+                    {pending ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                        className="h-5 w-5 motion-safe:animate-spin"
+                      >
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
+                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                      </svg>
+                    ) : (
+                      <IconSend className="h-5 w-5" />
+                    )}
+                  </button>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-3 px-1 text-[11px] leading-tight text-muted">
+                  <p className="hidden sm:block">Enter to send · Shift + Enter for a new line</p>
+                  <p className="sm:hidden">Tap send when you’re ready</p>
+                  {input.length > 1500 ? (
+                    <p aria-live="polite">{input.length}/2000</p>
+                  ) : null}
+                </div>
+              </form>
+            ) : (
+              <div className="border-t border-line bg-white p-4 [padding-bottom:max(1rem,env(safe-area-inset-bottom))]">
+                <p className="text-sm font-medium text-charcoal">Sign in to chat with support</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Signed-in customers get faster help with bookings and payments.
+                </p>
+                <Link
+                  href="/login"
+                  className="btn-primary mt-3 flex min-h-12 w-full items-center justify-center rounded-xl px-5 py-3 text-sm font-medium"
+                >
+                  Sign in
+                </Link>
+                <p className="mt-3 text-center text-sm text-muted">
+                  New here?{" "}
+                  <Link
+                    href="/register"
+                    className="font-medium text-forest underline underline-offset-2 hover:text-forest-deep"
+                  >
+                    Create an account
+                  </Link>
+                </p>
+              </div>
+            )}
           </motion.section>
         ) : null}
       </AnimatePresence>
