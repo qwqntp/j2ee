@@ -27,10 +27,7 @@ function MotionRuntime() {
   const openDialogsRef = useRef<Set<HTMLDialogElement>>(new Set());
   const scrollTriggerConfiguredRef = useRef(false);
   const boundRevealsRef = useRef<WeakSet<HTMLElement>>(new WeakSet());
-
-  useEffect(() => {
-    (window as Window & { __motionReady?: boolean }).__motionReady = true;
-  }, []);
+  const setupRanRef = useRef(false);
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -158,6 +155,7 @@ function MotionRuntime() {
     let mm: ReturnType<typeof gsap.matchMedia> | null = null;
     let observer: MutationObserver | null = null;
     const extraTriggers: ScrollTrigger[] = [];
+    const revealTweens: Array<ReturnType<typeof gsap.to>> = [];
 
     const refresh = () => {
       if (!cancelled) ScrollTrigger.refresh();
@@ -165,18 +163,34 @@ function MotionRuntime() {
 
     const revealNow = (els: HTMLElement[]) => {
       els.forEach((el) => el.setAttribute(REVEAL_MARK, ""));
-      gsap.to(els, {
-        opacity: 1,
-        y: 0,
-        duration: 0.8,
-        stagger: 0.08,
-        ease: "power2.out",
-        overwrite: true,
-      });
+      revealTweens.push(
+        gsap.to(els, {
+          opacity: 1,
+          y: 0,
+          duration: 0.8,
+          stagger: 0.08,
+          ease: "power2.out",
+          overwrite: true,
+        }),
+      );
+    };
+
+    const markReady = () => {
+      (window as Window & { __motionReady?: boolean }).__motionReady = true;
     };
 
     const setup = () => {
       if (cancelled) return;
+      setupRanRef.current = true;
+      // The boot watchdog already forced content visible. Terminal safe
+      // mode for this session: keep the class, skip choreography entirely.
+      if (document.documentElement.classList.contains("motion-fallback")) {
+        markReady();
+        return;
+      }
+      // Arm the watchdog only now: before this line the 4s fallback in the
+      // boot script can still rescue a stalled load.
+      markReady();
       document.fonts?.ready.then(refresh).catch(() => undefined);
       let firstRefresh = 0;
       let secondRefresh = 0;
@@ -294,18 +308,22 @@ function MotionRuntime() {
 
           // Suspense can stream .reveal elements in after this context exists.
           observer = new MutationObserver((mutations) => {
-            const found: HTMLElement[] = [];
-            for (const mutation of mutations) {
-              for (const node of mutation.addedNodes) {
-                if (!(node instanceof HTMLElement)) continue;
-                if (node.classList.contains("reveal")) found.push(node);
-                node.querySelectorAll<HTMLElement>(".reveal").forEach((el) => found.push(el));
+            try {
+              const found: HTMLElement[] = [];
+              for (const mutation of mutations) {
+                for (const node of mutation.addedNodes) {
+                  if (!(node instanceof HTMLElement)) continue;
+                  if (node.classList.contains("reveal")) found.push(node);
+                  node.querySelectorAll<HTMLElement>(".reveal").forEach((el) => found.push(el));
+                }
               }
+              const fresh = found.filter((el) => !boundReveals.has(el));
+              if (fresh.length === 0) return;
+              fresh.forEach(bindReveal);
+              requestAnimationFrame(refresh);
+            } catch {
+              document.documentElement.classList.add("motion-fallback");
             }
-            const fresh = found.filter((el) => !boundReveals.has(el));
-            if (fresh.length === 0) return;
-            fresh.forEach(bindReveal);
-            requestAnimationFrame(refresh);
           });
           observer.observe(root, { childList: true, subtree: true });
         }
@@ -326,7 +344,17 @@ function MotionRuntime() {
     };
     const onLoad = () => scheduleSetup();
     if (document.readyState === "complete") {
-      scheduleSetup();
+      // Load already fired. Only a setup that has already run may go
+      // synchronous (client navigation / reduced-motion toggle: cleanup
+      // and setup in one task, no paint, no brief re-hide). The first
+      // setup still defers two frames — load-before-hydration is exactly
+      // the streamed-Suspense race the deferral prevents, and a cancelled
+      // first mount (StrictMode) leaves setupRanRef false.
+      if (setupRanRef.current) {
+        setup();
+      } else {
+        scheduleSetup();
+      }
     } else {
       window.addEventListener("load", onLoad, { once: true });
     }
@@ -340,6 +368,7 @@ function MotionRuntime() {
       observer?.disconnect();
       clearRevealMarks();
       extraTriggers.forEach((trigger) => trigger.kill());
+      revealTweens.forEach((tween) => tween.kill());
       mm?.revert();
       ctx?.revert();
       header?.removeAttribute("data-scrolled");
