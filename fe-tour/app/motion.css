@@ -42,6 +42,15 @@ html.motion-fallback .storefront .reveal {
   transform: none !important;
 }
 
+html.motion-dialog-open {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+html.motion-dialog-open body {
+  overflow: hidden;
+}
+
 /* Destination photography drifts via GSAP; the crop stays on the independent scale property. */
 .storefront .parallax img {
   scale: 1.06;
@@ -167,7 +176,12 @@ html.motion-fallback .motion-page {
 }
 
 @media print {
-  .motion-page {
+  .motion-page,
+  .storefront .home-hero-photo,
+  .storefront .home-hero-copy > *,
+  .storefront .home-hero-caption,
+  .storefront .page-intro > *,
+  .storefront .reveal {
     opacity: 1 !important;
     transform: none !important;
   }

@@ -86,6 +86,10 @@ function MotionRuntime() {
       } else {
         openDialogsRef.current.delete(target);
       }
+      document.documentElement.classList.toggle(
+        "motion-dialog-open",
+        openDialogsRef.current.size > 0,
+      );
       if (openDialogsRef.current.size > 0) {
         lenisRef.current?.stop();
       } else {
@@ -99,6 +103,7 @@ function MotionRuntime() {
     sync();
 
     return () => {
+      document.documentElement.classList.remove("motion-dialog-open");
       document.removeEventListener("toggle", onToggle, true);
       reducedMotionQuery.removeEventListener("change", sync);
       coarsePointerQuery.removeEventListener("change", sync);
@@ -108,8 +113,9 @@ function MotionRuntime() {
 
   useEffect(() => {
     const lenis = lenisRef.current;
-    if (!lenis) return;
     openDialogsRef.current.clear();
+    document.documentElement.classList.remove("motion-dialog-open");
+    if (!lenis) return;
     lenis.start();
     const hash = window.location.hash;
     const element = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
@@ -162,9 +168,11 @@ function MotionRuntime() {
     };
 
     const revealNow = (els: HTMLElement[]) => {
-      els.forEach((el) => el.setAttribute(REVEAL_MARK, ""));
+      const fresh = els.filter((el) => !el.hasAttribute(REVEAL_MARK));
+      if (fresh.length === 0) return;
+      fresh.forEach((el) => el.setAttribute(REVEAL_MARK, ""));
       revealTweens.push(
-        gsap.to(els, {
+        gsap.to(fresh, {
           opacity: 1,
           y: 0,
           duration: 0.8,
@@ -174,6 +182,15 @@ function MotionRuntime() {
         }),
       );
     };
+
+    const revealPassed = () => {
+      const passed = Array.from(root.querySelectorAll<HTMLElement>(".reveal")).filter(
+        (el) => !el.hasAttribute(REVEAL_MARK) && el.getBoundingClientRect().bottom < 0,
+      );
+      if (passed.length > 0) revealNow(passed);
+    };
+
+    const onRevealScroll = () => revealPassed();
 
     const markReady = () => {
       (window as Window & { __motionReady?: boolean }).__motionReady = true;
@@ -206,6 +223,10 @@ function MotionRuntime() {
       const bindReveal = (el: HTMLElement) => {
         if (boundReveals.has(el)) return;
         boundReveals.add(el);
+        if (el.getBoundingClientRect().bottom < 0) {
+          revealNow([el]);
+          return;
+        }
         const trigger = ScrollTrigger.create({
           trigger: el,
           start: "top 85%",
@@ -326,6 +347,8 @@ function MotionRuntime() {
             }
           });
           observer.observe(root, { childList: true, subtree: true });
+          revealPassed();
+          window.addEventListener("scroll", onRevealScroll, { passive: true });
         }
       } catch {
         document.documentElement.classList.add("motion-fallback");
@@ -362,6 +385,7 @@ function MotionRuntime() {
     return () => {
       cancelled = true;
       window.removeEventListener("load", onLoad);
+      window.removeEventListener("scroll", onRevealScroll);
       cancelAnimationFrame(firstFrame);
       cancelAnimationFrame(secondFrame);
       setupFrameIds.forEach((id) => cancelAnimationFrame(id));

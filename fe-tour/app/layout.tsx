@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "document.documentElement.classList.add('motion-js');window.setTimeout(function(){if(!window.__motionReady)document.documentElement.classList.add('motion-fallback')},4000);",
+              "document.documentElement.classList.add('motion-js');window.setTimeout(function(){if(!window.__motionReady&&document.getElementsByClassName('storefront').length)document.documentElement.classList.add('motion-fallback')},4000);",
           }}
         />
         {children}

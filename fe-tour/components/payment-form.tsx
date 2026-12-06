@@ -223,7 +223,7 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1.35fr_0.65fr] lg:items-start">
-      <form onSubmit={onSubmit} className="space-y-6">
+      <form onSubmit={onSubmit} noValidate className="space-y-6">
         {conflict ? (
           <div
             role="alert"
