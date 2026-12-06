@@ -328,6 +328,27 @@ class RateLimitFilterTest {
         assertThat(vnpayReturn.getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void supportChatAllowsTwentyRequestsThenReturns429() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
+        AtomicInteger allowed = new AtomicInteger();
+        for (int i = 0; i < 20; i++) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(postRequest("/api/support/chat"), response,
+                    (request, servletResponse) -> allowed.incrementAndGet());
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+
+        MockHttpServletResponse blocked = new MockHttpServletResponse();
+        filter.doFilter(postRequest("/api/support/chat"), blocked,
+                (request, servletResponse) -> allowed.incrementAndGet());
+
+        assertThat(allowed).hasValue(20);
+        assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(blocked.getHeader("Retry-After")).isNotBlank();
+    }
+
     private MockHttpServletRequest postRequest(String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
         request.setRemoteAddr("1.2.3.4");
