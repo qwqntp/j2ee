@@ -96,6 +96,21 @@ class SupportPolicyIngestionServiceTest {
     }
 
     @Test
+    void emptyPolicyDocumentIsRejectedBeforeAnyVectorWrite() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), anyString()))
+                .thenReturn(0L);
+        SupportPolicyIngestionService service = spy(
+                new SupportPolicyIngestionService(vectorStore, jdbcTemplate, resource, true));
+        doReturn(List.of()).when(service).readAndSplit(any());
+
+        assertThatThrownBy(service::ingest)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Policy document contains no text");
+        verify(vectorStore, never()).add(any());
+        verify(jdbcTemplate, never()).update(contains("delete from support_policy_vectors"), anyString());
+    }
+
+    @Test
     void disabledSupportSkipsIngestion() {
         SupportPolicyIngestionService service =
                 new SupportPolicyIngestionService(vectorStore, jdbcTemplate, resource, false);

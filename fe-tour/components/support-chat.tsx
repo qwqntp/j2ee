@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/auth";
-import { sendSupportMessage, supportErrorMessage } from "@/lib/support-chat";
+import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "@/lib/support-chat";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -57,23 +57,23 @@ export function SupportChat() {
     setPending(true);
     try {
       const response = await sendSupportMessage(text);
-      if (accountIdRef.current !== submittedAccountId) return;
+      if (!isSameAccount(accountIdRef.current, submittedAccountId)) return;
       setMessages((previous) => [
         ...previous,
         { role: "assistant", text: response.answer, accountId: submittedAccountId },
       ]);
     } catch (error) {
-      if (accountIdRef.current !== submittedAccountId) return;
+      if (!isSameAccount(accountIdRef.current, submittedAccountId)) return;
       setMessages((previous) => [
         ...previous,
         { role: "assistant", text: supportErrorMessage(error), accountId: submittedAccountId },
       ]);
     } finally {
-      if (accountIdRef.current === submittedAccountId) setPending(false);
+      if (isSameAccount(accountIdRef.current, submittedAccountId)) setPending(false);
     }
   }
 
-  const visibleMessages = messages.filter((message) => message.accountId === accountId);
+  const visibleMessages = messagesForAccount(messages, accountId);
 
   return (
     <>

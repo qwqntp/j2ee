@@ -25,3 +25,17 @@ export function supportErrorMessage(error: unknown): string {
   }
   return "Support chat is unavailable right now. Please try again.";
 }
+
+export function messagesForAccount<T extends { accountId: number | null }>(
+  messages: T[],
+  accountId: number | null,
+): T[] {
+  return messages.filter((message) => message.accountId === accountId);
+}
+
+export function isSameAccount(
+  currentAccountId: number | null,
+  submittedAccountId: number | null,
+): boolean {
+  return currentAccountId === submittedAccountId;
+}

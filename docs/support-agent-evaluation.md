@@ -18,4 +18,8 @@
 
 Cases 1-10 and 13 need a human reviewer; 11-12 are automated.
 
-Calibration note: start `SUPPORT_SIMILARITY_THRESHOLD` at 0.35; raise it if answers cite unrelated chunks; record the final value here.
+Calibration note: `SUPPORT_SIMILARITY_THRESHOLD=0.35` is the value actually used with the placeholder DOCX; raise it if answers cite unrelated chunks, and record any change here.
+
+Chat memory limit (accepted v1): in-memory chat memory is per process, bounded to 20 messages per account but unbounded in the number of account keys; restart clears it. No Redis.
+
+Diacritic search limitation: the catalogue search matches tour names literally, so an unaccented keyword such as "Hoi An" can return no tours while "Hội An" matches. The `searchTours` tool description tells the model to retry once with the accented spelling before saying none exist. The global search is unchanged.

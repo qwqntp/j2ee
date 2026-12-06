@@ -18,7 +18,7 @@ public class SupportTourTools {
         this.tourService = tourService;
     }
 
-    @Tool(description = "Search the public tour catalogue by optional keyword and maximum price. Returns at most 5 tours.")
+    @Tool(description = "Search the public tour catalogue by optional keyword and maximum price. Returns at most 5 tours. Tour names use Vietnamese diacritics; if a search returns no tours, retry once with the accented spelling (for example \"Hội An\") before saying none exist.")
     public Object searchTours(
             @ToolParam(description = "Optional keyword to search tour names and descriptions") String keyword,
             @ToolParam(description = "Optional maximum price in VND; negative values are ignored") BigDecimal maxPrice) {

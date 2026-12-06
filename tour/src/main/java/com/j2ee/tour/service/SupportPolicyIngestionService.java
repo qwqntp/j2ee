@@ -57,6 +57,9 @@ public class SupportPolicyIngestionService {
             return IngestionOutcome.SKIPPED;
         }
         List<Document> chunks = readAndSplit(policyResource);
+        if (chunks.isEmpty()) {
+            throw new IllegalStateException("Policy document contains no text");
+        }
         for (int i = 0; i < chunks.size(); i++) {
             var metadata = chunks.get(i).getMetadata();
             metadata.put("source", "policy.docx");

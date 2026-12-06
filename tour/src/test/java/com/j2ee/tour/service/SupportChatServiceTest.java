@@ -157,6 +157,29 @@ class SupportChatServiceTest {
     }
 
     @Test
+    void fencedJsonWithPaddedCategoryIsNormalized() {
+        ChatModel fake = prompt -> jsonResponse("```json\n{\"answer\":\"ok\",\"category\":\" policy \",\"escalateToHuman\":false}\n```");
+        SupportChatService service = service(ChatClient.builder(fake).build());
+
+        SupportChatResponse response = service.chat("hi", PRINCIPAL);
+
+        assertThat(response.answer()).isEqualTo("ok");
+        assertThat(response.category()).isEqualTo("POLICY");
+    }
+
+    @Test
+    void unknownCategoryAndUnknownFieldFallBackToOtherWithoutLosingAnswer() {
+        ChatModel fake = prompt -> jsonResponse("{\"answer\":\"still here\",\"category\":\"BOGUS\",\"escalateToHuman\":false,\"extra\":\"x\"}");
+        SupportChatService service = service(ChatClient.builder(fake).build());
+
+        SupportChatResponse response = service.chat("hi", PRINCIPAL);
+
+        assertThat(response.answer()).isEqualTo("still here");
+        assertThat(response.category()).isEqualTo("OTHER");
+        assertThat(response.escalateToHuman()).isFalse();
+    }
+
+    @Test
     void unparseableAnswerFallsBackToPlainText() {
         ChatModel fake = prompt -> jsonResponse("plain answer");
         SupportChatService service = service(ChatClient.builder(fake).build());

@@ -9,7 +9,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 
 import { ApiError, apiRequest } from "@/lib/api";
-import { sendSupportMessage, supportErrorMessage } from "./support-chat";
+import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "./support-chat";
 
 const apiRequestMock = vi.mocked(apiRequest);
 
@@ -40,5 +40,24 @@ describe("support chat api helper", () => {
     const message = supportErrorMessage(new Error("secret stack trace"));
     expect(message).not.toContain("secret");
     expect(message).toBe("Support chat is unavailable right now. Please try again.");
+  });
+});
+
+describe("account guards", () => {
+  const msgs = [
+    { role: "user" as const, text: "hi from 7", accountId: 7 },
+    { role: "assistant" as const, text: "reply 7", accountId: 7 },
+    { role: "user" as const, text: "hi from 8", accountId: 8 },
+  ];
+
+  it("hides messages after a switch to another account and shows them again for the owner", () => {
+    expect(messagesForAccount(msgs, 8)).toEqual([msgs[2]]);
+    expect(messagesForAccount(msgs, 7)).toEqual([msgs[0], msgs[1]]);
+    expect(messagesForAccount(msgs, null)).toEqual([]);
+  });
+
+  it("discards a response submitted for account 7 when the current account is 8", () => {
+    expect(isSameAccount(8, 7)).toBe(false);
+    expect(isSameAccount(7, 7)).toBe(true);
   });
 });

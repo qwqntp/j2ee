@@ -37,6 +37,49 @@ class SupportTourToolsTest {
     }
 
     @Test
+    void searchToursTruncatesKeywordAndDropsNegativeMaxPrice() {
+        when(tourService.listTours(eq(0), eq(5), any()))
+                .thenReturn(new PageResponse<>(List.of(), 0, 5, 0, 0, true));
+
+        tools.searchTours("x".repeat(200), new BigDecimal("-1"));
+
+        ArgumentCaptor<TourSearchCriteria> captor = ArgumentCaptor.forClass(TourSearchCriteria.class);
+        verify(tourService).listTours(eq(0), eq(5), captor.capture());
+        assertThat(captor.getValue().keyword()).hasSize(100);
+        assertThat(captor.getValue().maxPrice()).isNull();
+    }
+
+    @Test
+    void searchToursFailureHidesExceptionDetail() {
+        when(tourService.listTours(eq(0), eq(5), any()))
+                .thenThrow(new RuntimeException("secret detail"));
+
+        assertThat(tools.searchTours("Hoi An", null)).isEqualTo("No matching tours found");
+    }
+
+    @Test
+    void getTourDetailsFailureReturnsTourNotFound() {
+        when(tourService.getTour(5L)).thenThrow(new RuntimeException("secret detail"));
+
+        assertThat(tools.getTourDetails(5L)).isEqualTo("Tour not found");
+    }
+
+    @Test
+    void listTourDeparturesFailureReturnsDeparturesUnavailable() {
+        when(tourService.getDepartures(5L)).thenThrow(new RuntimeException("secret detail"));
+
+        assertThat(tools.listTourDepartures(5L)).isEqualTo("Departures unavailable");
+    }
+
+    @Test
+    void searchToursDescriptionRequiresAccentedRetry() throws Exception {
+        var tool = SupportTourTools.class.getMethod("searchTours", String.class, BigDecimal.class)
+                .getAnnotation(org.springframework.ai.tool.annotation.Tool.class);
+
+        assertThat(tool.description()).contains("diacritic").contains("retry").contains("Hội An");
+    }
+
+    @Test
     void onlyReadOnlyTourToolsAreExposed() {
         assertThat(toolNames(SupportTourTools.class))
                 .containsExactlyInAnyOrder("searchTours", "getTourDetails", "listTourDepartures");

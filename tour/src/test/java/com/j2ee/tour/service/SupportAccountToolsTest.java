@@ -1,14 +1,19 @@
 package com.j2ee.tour.service;
 
 import com.j2ee.tour.common.PageResponse;
+import com.j2ee.tour.dto.response.BookingResponse;
+import com.j2ee.tour.dto.response.PaymentResponse;
 import com.j2ee.tour.dto.response.ProfileResponse;
+import com.j2ee.tour.dto.response.SupportPaymentSummary;
 import com.j2ee.tour.security.AuthPrincipal;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.data.domain.Pageable;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class SupportAccountToolsTest {
@@ -64,6 +70,45 @@ class SupportAccountToolsTest {
 
         assertThat(result).isEqualTo("Booking not found");
         verify(bookingService).getByCode("OTHER", principal);
+    }
+
+    @Test
+    void paymentsForAnotherCustomersBookingCodeAreUnavailableAndTouchNoPayments() {
+        when(bookingService.getByCode("OTHER", principal))
+                .thenThrow(new NoSuchElementException("Booking not found"));
+
+        Object result = tools.getMyPayments("OTHER");
+
+        assertThat(result).isEqualTo("Payments unavailable");
+        verify(bookingService).getByCode("OTHER", principal);
+        verifyNoInteractions(paymentService);
+    }
+
+    @Test
+    void paymentsExposeOnlyAmountMethodStatusAndPaidAt() {
+        BookingResponse booking = new BookingResponse(42L, "MINE", null, null, 7L, null,
+                1, null, null, null, null, "PAID", null, List.of(), null);
+        LocalDateTime paidAt = LocalDateTime.of(2026, 1, 1, 10, 0);
+        when(bookingService.getByCode("MINE", principal)).thenReturn(booking);
+        when(paymentService.findByBooking(42L)).thenReturn(List.of(new PaymentResponse(
+                99L, 42L, new BigDecimal("100000"), "CARD", "TXN-1", "SUCCESS", paidAt, paidAt)));
+
+        Object result = tools.getMyPayments("MINE");
+
+        verify(bookingService).getByCode("MINE", principal);
+        verify(paymentService).findByBooking(42L);
+        assertThat(result).isInstanceOf(List.class);
+        List<?> rows = (List<?>) result;
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).isInstanceOf(SupportPaymentSummary.class);
+        SupportPaymentSummary summary = (SupportPaymentSummary) rows.get(0);
+        assertThat(summary.amount()).isEqualByComparingTo(new BigDecimal("100000"));
+        assertThat(summary.method()).isEqualTo("CARD");
+        assertThat(summary.status()).isEqualTo("SUCCESS");
+        assertThat(summary.paidAt()).isEqualTo(paidAt);
+        assertThat(Arrays.stream(SupportPaymentSummary.class.getRecordComponents())
+                .map(c -> c.getName()).toList())
+                .containsExactly("amount", "method", "status", "paidAt");
     }
 
     @Test
