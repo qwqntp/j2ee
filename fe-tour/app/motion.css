@@ -145,3 +145,24 @@ html.motion-fallback .storefront .reveal {
     scale: none !important;
   }
 }
+
+/* Route transition visibility guards: no-JS/fallback, reduced motion, and print stay visible. */
+html:not(.motion-js) .motion-page,
+html.motion-fallback .motion-page {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-page {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .motion-page {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
