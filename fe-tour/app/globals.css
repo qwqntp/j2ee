@@ -146,19 +146,22 @@
 
 /* Homepage: a photographic travel journal, with practical details kept close. */
 .home-hero-content {
-  min-height: min(780px, calc(100svh - 5rem));
-  padding-top: 8rem;
-  padding-bottom: 3rem;
+  min-height: 100svh;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-top: 6rem;
+  padding-bottom: 5rem;
 }
 
 .home-hero-shade {
-  background: linear-gradient(90deg, rgb(15 34 30 / 72%) 0%, rgb(15 34 30 / 45%) 42%, rgb(15 34 30 / 12%) 100%),
-    linear-gradient(0deg, rgb(15 34 30 / 55%), transparent 65%);
+  background: linear-gradient(180deg, rgb(15 34 30 / 54%), rgb(15 34 30 / 28%) 45%, rgb(15 34 30 / 66%));
 }
 
 .home-hero-content h1 {
-  max-width: 12ch;
-  font-size: clamp(3.25rem, 6.3vw, 5.35rem);
+  max-width: 20ch;
+  margin-inline: auto;
+  font-size: clamp(2.75rem, min(6vw, 9vh), 5.75rem);
   line-height: 1.02;
 }
 
@@ -168,6 +171,63 @@
   gap: 0;
   background: var(--color-ivory);
   border-radius: 0.75rem;
+  margin-inline: auto;
+}
+.home-hero-line { display: block; }
+
+.home-hero-copy > p:not(.eyebrow) { margin-inline: auto; }
+.home-hero-copy ul { justify-content: center; }
+.home-scroll-cue {
+  position: absolute;
+  bottom: 2rem;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin-inline: auto;
+  display: grid;
+  gap: 0.4rem;
+  min-height: 44px;
+  place-items: center;
+  color: white;
+  font-size: 0.75rem;
+}
+.home-introduction {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr;
+  align-items: center;
+  gap: clamp(3rem, 9vw, 9rem);
+  padding-block: clamp(6rem, 12vw, 12rem);
+}
+.home-intro-copy h2, .home-story-heading h2 {
+  margin-top: 1rem;
+  font-size: clamp(2.8rem, 5vw, 5rem);
+  line-height: 1.08;
+}
+.home-intro-copy > p:last-child, .home-story-heading > p:not(.eyebrow) {
+  max-width: 32rem;
+  margin-top: 1.5rem;
+  line-height: 1.8;
+  color: var(--color-muted);
+}
+.home-intro-image, .home-story-image {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-forest);
+}
+.home-intro-image { aspect-ratio: 4 / 5; }
+.home-story { background: var(--color-forest-deep); color: var(--color-ivory); padding-block: clamp(5rem, 9vw, 8rem); }
+.home-story-heading { padding-bottom: 3rem; }
+.home-story-heading > p:not(.eyebrow), .home-story .home-region { color: #d9e3d7; }
+.home-story-chapters { display: grid; gap: 4rem; }
+.home-story-chapter { display: grid; grid-template-columns: 1.25fr 0.75fr; align-items: center; gap: clamp(2rem, 7vw, 7rem); }
+.home-story-image { aspect-ratio: 4 / 3; }
+.home-story-text h3 { font-size: clamp(2.5rem, 5vw, 5rem); line-height: 1.1; }
+.home-story-text > p:last-child { max-width: 28rem; margin-top: 1.25rem; line-height: 1.8; color: #d9e3d7; }
+.home-story-link { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 44px; margin-top: 1rem; text-decoration: underline; text-underline-offset: 0.3em; }
+@media (min-width: 1024px) {
+  .home-story-chapters.is-pinned { display: block; position: relative; height: min(70vh, 680px); }
+  .home-story-chapters.is-pinned .home-story-chapter { position: absolute; inset: 0; }
+  .home-story-chapters.is-pinned .home-story-image { height: 100%; aspect-ratio: auto; }
 }
 
 .home-hero-content form input {
@@ -300,6 +360,20 @@
 .site-header {
   box-shadow: 0 1px 0 rgb(33 78 69 / 10%);
 }
+.storefront:has(.home-hero) .site-header { margin-bottom: -5rem; }
+html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) .site-header-inner > a span,
+html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) .nav-link,
+html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) .site-header-inner > div > .hidden > a,
+html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) summary,
+html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) summary .text-charcoal {
+  color: white;
+}
+.storefront:has(.home-hero) .site-header:not([data-scrolled]) .dropdown-panel { color: var(--color-charcoal); }
 
 .site-header-inner {
   width: 100%;
@@ -368,9 +442,9 @@
   }
 
   .home-hero-content {
-    min-height: 680px;
-    min-height: min(680px, calc(100svh - 5rem));
-    padding-top: 5rem;
+    min-height: 100svh;
+    padding-top: 7rem;
+    padding-bottom: 7rem;
   }
 
   .home-hero-content h1 {
@@ -380,6 +454,9 @@
   .home-hero-content form {
     gap: 0.25rem;
   }
+  .home-introduction, .home-story-chapter { grid-template-columns: 1fr; }
+  .home-intro-image { aspect-ratio: 4 / 3; }
+  .home-story-chapter { gap: 1.5rem; }
 
   .home-destination-grid > a:nth-child(n) {
     padding-top: 0;

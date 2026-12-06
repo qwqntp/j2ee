@@ -6,6 +6,7 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { shouldEnableSmoothScroll } from "@/lib/motion/config";
+import { shouldPinHomeStory } from "@/lib/motion/home-story";
 
 // GSAP's power2.out / power3.out easing curves as CSS/WAAPI beziers.
 const EASE_OUT = "cubic-bezier(0.215, 0.61, 0.355, 1)";
@@ -281,6 +282,13 @@ function MotionRuntime() {
             easing: EASE_HERO,
           });
         });
+        root.querySelectorAll<HTMLElement>(".home-hero-line").forEach((el, index) => {
+          animateWithTracking(el, rise, {
+            duration: 700,
+            delay: 180 + index * 100,
+            easing: EASE_HERO,
+          });
+        });
         if (caption) {
           animateWithTracking(caption, rise, { duration: 700, delay: 520, easing: EASE_HERO });
         }
@@ -331,8 +339,10 @@ function MotionRuntime() {
           }
 
           if (header) {
+            const hero = root.querySelector<HTMLElement>(".home-hero");
             ScrollTrigger.create({
-              start: 24,
+              trigger: hero ?? undefined,
+              start: hero ? "bottom 80px" : 24,
               end: "max",
               onToggle: (self) => header.toggleAttribute("data-scrolled", self.isActive),
             });
@@ -341,6 +351,74 @@ function MotionRuntime() {
 
         if (!reducedMotion) {
           mm = gsap.matchMedia();
+          ctx.add(() => {
+            const hero = root.querySelector<HTMLElement>(".home-hero");
+            const heroBackground = root.querySelector<HTMLElement>(".home-hero-background");
+            const heroCopy = root.querySelector<HTMLElement>(".home-hero-copy");
+            if (hero && heroBackground && heroCopy) {
+              gsap.to(heroBackground, {
+                yPercent: 15,
+                scale: 1.06,
+                ease: "none",
+                scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true },
+              });
+              gsap.to(heroCopy, {
+                y: -45,
+                opacity: 0,
+                ease: "none",
+                scrollTrigger: { trigger: hero, start: "top top", end: "bottom 25%", scrub: true },
+              });
+            }
+          });
+
+          root.querySelectorAll<HTMLElement>(".home-image-reveal").forEach((element, index) => {
+            const trigger = ScrollTrigger.create({
+              trigger: element,
+              start: "top 85%",
+              once: true,
+              onEnter: () => {
+                animateWithTracking(element, [
+                  { clipPath: index % 2 ? "inset(0 0 0 100%)" : "inset(100% 0 0 0)" },
+                  { clipPath: "inset(0 0 0 0)" },
+                ], { duration: 1000, easing: EASE_HERO });
+              },
+            });
+            extraTriggers.push(trigger);
+          });
+          root.querySelectorAll<HTMLElement>(".home-stagger").forEach((element) => {
+            const trigger = ScrollTrigger.create({
+              trigger: element,
+              start: "top 85%",
+              once: true,
+              onEnter: () => animateIntroChildren(Array.from(element.children) as HTMLElement[]),
+            });
+            extraTriggers.push(trigger);
+          });
+
+          mm.add("(min-width: 1024px)", () => {
+            if (!shouldPinHomeStory(window.innerWidth, reducedMotion)) return;
+            const story = root.querySelector<HTMLElement>(".home-story-chapters");
+            if (!story) return;
+            const chapters = gsap.utils.toArray<HTMLElement>(".home-story-chapter", story);
+            if (chapters.length < 2) return;
+            story.classList.add("is-pinned");
+            gsap.set(chapters.slice(1), { opacity: 0 });
+            const timeline = gsap.timeline({
+              scrollTrigger: {
+                trigger: story,
+                start: "center center",
+                end: "+=180%",
+                pin: true,
+                scrub: 0.5,
+                invalidateOnRefresh: true,
+              },
+            });
+            chapters.slice(1).forEach((chapter, index) => {
+              timeline.to(chapters[index], { opacity: 0, duration: 0.4 }, index)
+                .fromTo(chapter, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5 }, index);
+            });
+            return () => story.classList.remove("is-pinned");
+          });
           mm.add("(min-width: 768px)", () => {
             const animations: Animation[] = [];
             gsap.utils.toArray<HTMLElement>(".parallax img", root).forEach((img) => {

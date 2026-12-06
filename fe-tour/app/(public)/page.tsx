@@ -3,29 +3,34 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { IconArrowRight, IconSearch } from "@/components/icons";
+import { HomeStory } from "@/components/home-story";
 import { Photo } from "@/components/photo";
 import { SectionHeading } from "@/components/section-heading";
 import { TourGridSkeleton } from "@/components/skeleton";
 import { TourCard } from "@/components/tour-card";
-import { destinations, travelNotes, trustReasons } from "@/lib/editorial";
+import { travelNotes, trustReasons } from "@/lib/editorial";
 import { loadFeaturedTours } from "@/lib/tours";
 
 export default function HomePage() {
   return (
     <div className="home-editorial">
       <section className="home-hero relative isolate overflow-hidden bg-forest">
-        <Photo
-          src="/images/hero-lan-ha.jpg"
-          alt="Limestone islands rising from the green water of Lan Ha Bay"
-          className="absolute inset-0 h-full w-full home-hero-photo"
-          eager
-        />
+        <div className="home-hero-background absolute inset-0">
+          <Photo
+            src="/images/hero-lan-ha.jpg"
+            alt="Limestone islands rising from the green water of Lan Ha Bay"
+            className="absolute inset-0 h-full w-full home-hero-photo"
+            eager
+          />
+        </div>
         <div className="home-hero-shade absolute inset-0" aria-hidden="true" />
 
         <div className="home-hero-content shell relative flex min-h-[620px] flex-col justify-end py-16 sm:min-h-[680px] sm:py-20 lg:min-h-[740px]">
           <div className="home-hero-copy max-w-3xl">
+            <p className="eyebrow text-white">Vietnam, unhurried</p>
             <h1 className="mt-6 font-display text-5xl leading-[0.98] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              Travel deeper than the guidebook.
+              <span className="home-hero-line">Travel deeper</span>{" "}
+              <span className="home-hero-line">than the guidebook.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-ivory/85">
               Small-group journeys through Vietnam&apos;s quiet corners — limestone bays,
@@ -65,51 +70,24 @@ export default function HomePage() {
             </ul>
           </div>
 
-          <p className="home-hero-caption mt-16 text-xs text-ivory/60 sm:mt-20">
-            Lan Ha Bay, Quảng Ninh · A quieter half of the bay
-          </p>
+          <a href="#introduction" className="home-hero-caption home-scroll-cue">
+            Scroll to explore <span aria-hidden="true">↓</span>
+          </a>
         </div>
       </section>
 
-      <section id="destinations" className="home-destinations shell py-20 sm:py-24">
-        <SectionHeading
-          eyebrow="Destinations"
-          title="Four places worth slowing down for."
-          description="Start with the landscape. Each of these regions rewards a little more time than the guidebook allows."
-          action={{ href: "/tours", label: "See all journeys" }}
-          className="reveal"
-        />
-
-        <div className="home-destination-grid mt-10 grid gap-6 md:grid-cols-12">
-          {destinations.map((destination, index) => (
-            <Link
-              key={destination.name}
-              href="/tours"
-              className={`group block reveal ${index === 0 || index === 3 ? "md:col-span-7" : "md:col-span-5"}`}
-            >
-              <div className="home-destination-image parallax relative h-[280px] overflow-hidden rounded-[3px] bg-sage/20 sm:h-[340px] lg:h-[380px]">
-                <Photo
-                  src={destination.image}
-                  alt={destination.alt}
-                  className="absolute inset-0 h-full w-full"
-                />
-              </div>
-              <div className="mt-4 flex items-start justify-between gap-4">
-                <div>
-                  <p className="home-region">{destination.region}</p>
-                  <h3 className="font-display text-2xl tracking-tight text-charcoal transition-colors group-hover:text-forest">
-                    {destination.name}
-                  </h3>
-                  <p className="mt-1.5 max-w-md text-sm leading-6 text-muted">
-                    {destination.description}
-                  </p>
-                </div>
-                <IconArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-forest opacity-0 transition-opacity group-hover:opacity-100" />
-              </div>
-            </Link>
-          ))}
+      <section id="introduction" className="home-introduction shell">
+        <div className="home-intro-copy home-stagger">
+          <p className="eyebrow text-forest">Why Hành Trình</p>
+          <h2 className="font-display">The details are the trip.</h2>
+          <p>We plan around people and places, not a checklist. Fewer stops, longer stays, and a guide who knows when to tell a story — and when to let the view speak.</p>
+        </div>
+        <div className="home-intro-image home-image-reveal">
+          <Photo src="/images/destination-lan-ha.jpg" alt="Limestone karsts rising from the green water of Lan Ha Bay" sizes="(min-width: 768px) 45vw, 100vw" />
         </div>
       </section>
+
+      <HomeStory />
 
       <section id="experiences" className="home-experiences shell py-20 sm:py-24">
         <SectionHeading
@@ -140,10 +118,11 @@ export default function HomePage() {
           <div className="mt-10 grid gap-8 md:grid-cols-3">
             {travelNotes.map((note) => (
               <Link key={note.title} href="/tours" className="group flex h-full flex-col reveal">
-                <div className="relative aspect-[3/2] overflow-hidden rounded-[3px] bg-sage/20">
+                <div className="home-image-reveal relative aspect-[3/2] overflow-hidden rounded-[3px] bg-sage/20">
                   <Photo
                     src={note.image}
                     alt={note.alt}
+                    sizes="(min-width: 768px) 33vw, 100vw"
                     className="absolute inset-0 h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
                   />
                 </div>
@@ -170,12 +149,8 @@ export default function HomePage() {
             <div>
               <p className="eyebrow text-forest">Why Hành Trình</p>
               <h2 className="mt-3 font-display text-4xl leading-[1.05] tracking-tight text-charcoal sm:text-5xl">
-                The details are the trip.
+                Why Hành Trình
               </h2>
-              <p className="mt-5 max-w-md text-base leading-7 text-muted">
-                We plan around people and places, not a checklist. Fewer stops, longer stays, and a
-                guide who knows when to tell a story — and when to let the view speak.
-              </p>
               <p className="mt-8 border-l-2 border-terracotta pl-4 text-sm leading-6 text-charcoal">
                 Every journey is planned and run by our own team in Vietnam. No call centres, no
                 invented reviews.

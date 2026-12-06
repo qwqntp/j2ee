@@ -68,6 +68,7 @@ html.motion-dialog-open body {
   border-bottom: 1px solid transparent;
   transition:
     border-color var(--motion-fast) var(--ease-smooth),
+    background-color var(--motion-normal) var(--ease-smooth),
     box-shadow var(--motion-fast) var(--ease-smooth);
 }
 
