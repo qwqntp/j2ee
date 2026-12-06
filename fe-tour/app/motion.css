@@ -9,89 +9,62 @@
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Hero: one cinematic entrance, then the page settles. */
+/* Initial hidden states. GSAP owns the entrance; without the provider the content stays visible. */
 @media (prefers-reduced-motion: no-preference) {
-  .storefront .home-hero-photo {
-    animation: motion-hero-photo-in 1200ms var(--ease-editorial) both;
+  html.motion-js .storefront .home-hero-photo {
+    opacity: 0.7;
+    transform: scale(1.06);
   }
 
-  .storefront .home-hero-copy > * {
-    animation: motion-hero-copy-in 700ms var(--ease-editorial) both;
+  html.motion-js .storefront .home-hero-copy > *,
+  html.motion-js .storefront .home-hero-caption {
+    opacity: 0;
+    transform: translateY(18px);
   }
 
-  .storefront .home-hero-copy > *:nth-child(1) { animation-delay: 120ms; }
-  .storefront .home-hero-copy > *:nth-child(2) { animation-delay: 200ms; }
-  .storefront .home-hero-copy > *:nth-child(3) { animation-delay: 280ms; }
-  .storefront .home-hero-copy > *:nth-child(4) { animation-delay: 360ms; }
-
-  .storefront .home-hero-caption {
-    animation: motion-hero-copy-in 700ms var(--ease-editorial) 520ms both;
+  html.motion-js .storefront .page-intro > * {
+    opacity: 0;
+    transform: translateY(12px);
   }
 
-  .storefront .page-intro > * {
-    animation: motion-page-intro-in 650ms var(--ease-editorial) both;
-  }
-
-  .storefront .page-intro > *:nth-child(2) { animation-delay: 90ms; }
-  .storefront .page-intro > *:nth-child(3) { animation-delay: 160ms; }
-}
-
-@keyframes motion-hero-photo-in {
-  from { opacity: 0.65; transform: scale(1.06); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes motion-hero-copy-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes motion-page-intro-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Scroll reveals. Unsupported browsers keep content static and visible. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .storefront .reveal {
-      animation: motion-reveal-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 30%;
-    }
+  html.motion-js .storefront .reveal {
+    opacity: 0;
+    transform: translateY(24px);
   }
 }
 
-@keyframes motion-reveal-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+html.motion-fallback .storefront .home-hero-photo,
+html.motion-fallback .storefront .home-hero-copy > *,
+html.motion-fallback .storefront .home-hero-caption,
+html.motion-fallback .storefront .page-intro > *,
+html.motion-fallback .storefront .reveal {
+  opacity: 1 !important;
+  transform: none !important;
 }
 
-/* Destination photography drifts a little as it passes the viewport. */
+/* Destination photography drifts via GSAP; the crop stays on the independent scale property. */
 .storefront .parallax img {
-  transform: scale(1.06);
-  transition: transform 700ms var(--ease-editorial);
+  scale: 1.06;
+  transition: scale 700ms var(--ease-editorial);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .storefront .parallax:hover img {
-    transform: scale(1.09);
+    scale: 1.09;
   }
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
-    .storefront .parallax img {
-      animation: motion-parallax-shift linear both;
-      animation-timeline: view();
-      animation-range: cover;
-    }
-  }
+/* Header state: border and shadow once the page scrolls. */
+.storefront .site-header {
+  border-bottom: 1px solid transparent;
+  transition:
+    border-color var(--motion-fast) var(--ease-smooth),
+    box-shadow var(--motion-fast) var(--ease-smooth);
 }
 
-@keyframes motion-parallax-shift {
-  from { translate: 0 -3%; }
-  to { translate: 0 3%; }
+.storefront .site-header[data-scrolled] {
+  border-bottom-color: var(--color-line);
+  box-shadow: 0 10px 30px -24px rgb(23 58 51 / 45%);
 }
 
 /* Navigation underline. */
@@ -169,5 +142,6 @@
     opacity: 1 !important;
     transform: none !important;
     translate: none !important;
+    scale: none !important;
   }
 }
