@@ -51,7 +51,7 @@ export function NotificationBell({ account, variant, className = "" }: Props) {
   const hasUnread = effectiveUnread > 0;
   const buttonSurface = variant === "console"
     ? "rounded-lg border border-line/80 bg-white text-forest hover:bg-ivory"
-    : "rounded-[3px] border border-line/70 bg-white/70 text-forest hover:bg-white";
+    : "rounded-full border border-forest/15 bg-ivory/70 text-forest backdrop-blur hover:border-forest/30 hover:bg-ivory";
   const panelSurface = variant === "console" ? "rounded-xl bg-white" : "rounded-lg bg-ivory";
 
   function toggle() {
@@ -69,7 +69,7 @@ export function NotificationBell({ account, variant, className = "" }: Props) {
         aria-label={`Notifications, ${effectiveUnread} unread`}
         aria-expanded={open}
         aria-controls={panelId}
-        className={`relative grid size-11 cursor-pointer place-items-center transition-colors ${buttonSurface}`}
+        className={`relative grid size-10 cursor-pointer place-items-center transition-colors ${buttonSurface}`}
       >
         <IconBell className="size-5" />
         {badge ? (

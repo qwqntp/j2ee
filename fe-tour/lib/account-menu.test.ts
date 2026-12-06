@@ -8,7 +8,7 @@ describe("account menu destination", () => {
     }
   });
 
-  it("keeps orders for regular users", () => {
-    expect(accountMenuDestination("ROLE_USER")).toEqual({ href: "/account/bookings", label: "My orders" });
+  it("keeps bookings for regular users", () => {
+    expect(accountMenuDestination("ROLE_USER")).toEqual({ href: "/account/bookings", label: "My bookings" });
   });
 });

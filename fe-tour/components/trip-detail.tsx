@@ -275,7 +275,7 @@ export function TripDetail({
     return <TripDetailSkeleton />;
   }
 
-  const backLabel = basePath === "/account/bookings" ? "My orders" : "My trips";
+  const backLabel = basePath === "/account/bookings" ? "My bookings" : "My trips";
 
   if (!booking) {
     return (

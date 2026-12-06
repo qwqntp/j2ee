@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { IconAlert, IconChat, IconCompass, IconSend, IconX } from "@/components/icons";
+import { IconAlert, IconChat, IconCompass, IconCreditCard, IconSearch, IconSend, IconTicket, IconUser, IconX } from "@/components/icons";
 import { useSession } from "@/lib/auth";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion/config";
 import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "@/lib/support-chat";
@@ -18,11 +18,16 @@ type ChatMessage = {
 
 const PANEL_ID = "support-chat-panel";
 
-const SUGGESTIONS: Array<{ label: string; prompt: string }> = [
-  { label: "Find a tour", prompt: "I'd like help finding a tour." },
-  { label: "Check my booking", prompt: "Can you help me check my booking?" },
-  { label: "Payment & refunds", prompt: "I have a question about payment or a refund." },
-  { label: "Help with my account", prompt: "I need help with my account." },
+const SUGGESTIONS: Array<{
+  label: string;
+  prompt: string;
+  description: string;
+  Icon: ComponentType<{ className?: string }>;
+}> = [
+  { label: "Find a tour", prompt: "I'd like help finding a tour.", description: "Routes & dates", Icon: IconSearch },
+  { label: "Check my booking", prompt: "Can you help me check my booking?", description: "Status & seats", Icon: IconTicket },
+  { label: "Payment & refunds", prompt: "I have a question about payment or a refund.", description: "Charges & refunds", Icon: IconCreditCard },
+  { label: "Help with my account", prompt: "I need help with my account.", description: "Sign-in & profile", Icon: IconUser },
 ];
 
 function AssistantAvatar({ className = "h-7 w-7" }: { className?: string }) {
@@ -40,7 +45,7 @@ function TypingIndicator() {
   return (
     <div className="flex items-end gap-2" role="status" aria-label="Support is typing">
       <AssistantAvatar />
-      <p className="flex items-center gap-1.5 rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-3 shadow-sm">
+      <p className="flex items-center gap-1.5 rounded-xl rounded-tl-[3px] border border-line/80 bg-white/85 px-3.5 py-3 shadow-sm">
         {[0, 150, 300].map((delay) => (
           <span
             key={delay}
@@ -104,6 +109,7 @@ export function SupportChat() {
   }, [open, isSignedOut]);
 
   const visibleMessages = messagesForAccount(messages, accountId);
+  const firstAssistantIndex = visibleMessages.findIndex((message) => message.role === "assistant");
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -182,18 +188,18 @@ export function SupportChat() {
         type="button"
         aria-expanded={open}
         aria-controls={PANEL_ID}
-        aria-label={open ? "Close customer support chat" : "Open customer support chat"}
+        aria-label={open ? "Close travel companion chat" : "Open travel companion chat"}
         onClick={() => setOpen((value) => !value)}
-        className="fixed bottom-4 right-4 z-50 flex h-14 min-w-14 items-center justify-center gap-2.5 rounded-full bg-forest px-4 text-sm font-medium text-white shadow-panel ring-1 ring-white/20 transition hover:bg-forest-deep active:scale-95 motion-reduce:active:scale-100 sm:bottom-5 sm:right-5 sm:px-5"
+        className="group fixed bottom-4 right-4 z-50 flex h-[52px] min-w-[52px] items-center justify-center gap-2.5 rounded-full bg-forest px-0 text-sm font-semibold text-white shadow-panel ring-1 ring-white/20 transition hover:bg-forest-deep active:scale-95 motion-reduce:active:scale-100 sm:bottom-5 sm:right-5 sm:min-w-[148px] sm:px-5"
       >
-        <span className="relative" aria-hidden="true">
-          {open ? <IconX className="h-6 w-6" /> : <IconChat className="h-6 w-6" />}
+        <span className="relative transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transform-none" aria-hidden="true">
+          {open ? <IconX className="h-5 w-5" /> : <IconChat className="h-5 w-5" />}
           {!open ? (
             <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-300 ring-2 ring-forest" />
           ) : null}
         </span>
-        <span className="hidden sm:inline">{open ? "Close" : "Support"}</span>
-        <span className="sr-only sm:hidden">{open ? "Close" : "Support"}</span>
+        <span className="hidden sm:inline">{open ? "Close" : "Companion"}</span>
+        <span className="sr-only sm:hidden">{open ? "Close" : "Companion"}</span>
       </button>
 
       <AnimatePresence>
@@ -206,21 +212,31 @@ export function SupportChat() {
             transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
             id={PANEL_ID}
             role="dialog"
-            aria-label="Customer support chat"
-            className="fixed inset-x-3 bottom-20 z-50 flex h-[calc(100dvh-6.5rem)] max-h-[36rem] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-line bg-ivory text-charcoal shadow-panel ring-1 ring-charcoal/10 sm:inset-x-auto sm:left-auto sm:bottom-24 sm:right-5 sm:h-[32rem] sm:w-[min(24rem,calc(100vw-2.5rem))]"
+            aria-label="Travel companion chat"
+            className="fixed inset-x-3 bottom-20 z-50 flex h-[calc(100dvh-6.5rem)] max-h-[36rem] origin-bottom-right flex-col overflow-hidden rounded-[1.25rem] border border-forest/20 bg-ivory text-charcoal shadow-panel ring-1 ring-forest/10 sm:inset-x-auto sm:left-auto sm:bottom-24 sm:right-5 sm:h-[32rem] sm:w-[min(24rem,calc(100vw-2.5rem))]"
           >
-            <div className="flex items-center gap-3 bg-gradient-to-br from-forest to-forest-deep px-4 py-3.5 text-white">
+            <div className="relative flex items-center gap-3 overflow-hidden bg-forest-deep px-4 py-3.5 text-white">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 200 120"
+                className="pointer-events-none absolute -right-6 -top-10 w-36 text-white/10"
+                fill="none"
+                stroke="currentColor"
+              >
+                <path d="M100 8 C150 8 190 44 190 84 C190 116 156 140 106 142 C56 144 14 118 12 80 C10 44 50 8 100 8Z" />
+                <path transform="translate(101 75) scale(0.72) translate(-101 -75)" d="M100 8 C150 8 190 44 190 84 C190 116 156 140 106 142 C56 144 14 118 12 80 C10 44 50 8 100 8Z" />
+                <path transform="translate(101 75) scale(0.44) translate(-101 -75)" d="M100 8 C150 8 190 44 190 84 C190 116 156 140 106 142 C56 144 14 118 12 80 C10 44 50 8 100 8Z" />
+              </svg>
               <span className="relative shrink-0" aria-hidden="true">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25">
                   <IconCompass className="h-5 w-5" />
                 </span>
                 <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-300 ring-2 ring-forest" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold leading-tight">Customer support</p>
-                <p className="truncate text-xs text-white/80">
-                  Tours · bookings · payments
-                </p>
+              <div className="relative min-w-0 flex-1">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-sage">Here to help</p>
+                <p className="mt-0.5 font-display text-[17px] font-semibold leading-tight">Travel Companion</p>
+                <p className="truncate text-xs text-white/75">Your personal guide to the journey</p>
               </div>
               <button
                 ref={closeRef}
@@ -243,12 +259,13 @@ export function SupportChat() {
               aria-label="Conversation"
               aria-busy={pending}
               data-lenis-prevent
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [overscroll-behavior:contain]"
+              className="support-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [overscroll-behavior:contain]"
             >
               {isEmpty ? (
                 <div className="flex items-end gap-2">
                   <AssistantAvatar />
-                  <div className="max-w-[82%] rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm">
+                  <div className="max-w-[82%] rounded-xl rounded-tl-[3px] border border-line/80 bg-white/85 px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm">
+                    <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-terracotta">Field note · Nº 1</p>
                     <p className="font-medium">Hi there — how can we help?</p>
                     <p className="mt-1 text-muted">
                       Ask about a tour, your booking, payment or a refund. We usually reply
@@ -259,16 +276,27 @@ export function SupportChat() {
               ) : null}
 
               {showSuggestions ? (
-                <div className="flex flex-wrap gap-2 pt-1" aria-label="Suggested questions">
-                  {SUGGESTIONS.map((suggestion) => (
-                    <button
+                <div className="grid grid-cols-2 gap-2 pt-1" aria-label="Suggested questions">
+                  {SUGGESTIONS.map((suggestion, index) => (
+                    <motion.button
                       key={suggestion.label}
                       type="button"
                       onClick={() => void sendMessage(suggestion.prompt)}
-                      className="flex min-h-11 items-center rounded-full border border-forest/30 bg-white px-3.5 text-[13px] font-medium text-forest shadow-sm transition hover:border-forest hover:bg-forest hover:text-white active:scale-[0.97] motion-reduce:active:scale-100"
+                      initial={reduce ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: MOTION_DURATION.fast,
+                        ease: MOTION_EASE,
+                        delay: reduce ? 0 : 0.15 + index * 0.06,
+                      }}
+                      className="group flex min-h-12 flex-col items-start justify-center gap-0.5 rounded-lg border border-line bg-white/80 px-3 py-2.5 text-left shadow-sm transition-colors hover:border-forest/40 hover:bg-sage/20 active:scale-[0.98] motion-reduce:active:scale-100"
                     >
-                      {suggestion.label}
-                    </button>
+                      <span className="flex items-center gap-1.5 text-[13px] font-semibold text-forest-deep">
+                        <suggestion.Icon className="h-4 w-4 shrink-0 text-forest" />
+                        {suggestion.label}
+                      </span>
+                      <span className="text-[11px] leading-snug text-muted">{suggestion.description}</span>
+                    </motion.button>
                   ))}
                 </div>
               ) : null}
@@ -282,7 +310,7 @@ export function SupportChat() {
                     transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
                     className="flex justify-end"
                   >
-                    <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-forest px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm">
+                    <p className="max-w-[82%] whitespace-pre-wrap break-words rounded-xl rounded-br-[3px] bg-forest px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm">
                       {message.text}
                     </p>
                   </motion.div>
@@ -296,11 +324,14 @@ export function SupportChat() {
                   >
                     <AssistantAvatar />
                     <div className="max-w-[82%]">
+                      {index === firstAssistantIndex && !message.isError ? (
+                        <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-terracotta">Travel Companion</p>
+                      ) : null}
                       <p
                         className={
                           message.isError
-                            ? "whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm"
-                            : "whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border border-line bg-white px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm"
+                            ? "whitespace-pre-wrap break-words rounded-xl rounded-tl-[3px] border border-terracotta/40 bg-terracotta/10 px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm"
+                            : "whitespace-pre-wrap break-words rounded-xl rounded-tl-[3px] border border-line/80 bg-white/85 px-3.5 py-2.5 text-sm leading-relaxed text-charcoal shadow-sm"
                         }
                       >
                         {message.isError ? (
@@ -332,7 +363,7 @@ export function SupportChat() {
             {session !== null ? (
               <form
                 onSubmit={handleSubmit}
-                className="border-t border-line bg-white p-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]"
+                className="border-t border-forest/15 bg-white/60 p-3 [padding-bottom:max(0.75rem,env(safe-area-inset-bottom))]"
               >
                 <div className="flex items-end gap-2">
                   <textarea
@@ -349,10 +380,10 @@ export function SupportChat() {
                       }
                     }}
                     maxLength={2000}
-                    aria-label="Message support"
-                    placeholder="Ask about tours, bookings…"
+                    aria-label="Message your travel companion"
+                    placeholder="Write a note to your travel companion…"
                     rows={1}
-                    className="max-h-[7.5rem] w-full resize-none overflow-y-auto rounded-2xl border border-line bg-ivory px-3.5 py-2.5 text-sm leading-relaxed text-charcoal outline-none transition placeholder:text-muted/70 focus:border-forest focus:bg-white focus:ring-2 focus:ring-forest/20"
+                    className="max-h-[7.5rem] w-full resize-none overflow-y-auto rounded-xl border border-line/80 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-charcoal outline-none transition field-sizing-content placeholder:text-muted/70 focus:border-forest focus:bg-white focus:ring-2 focus:ring-forest/15"
                   />
                   <button
                     type="submit"
@@ -384,7 +415,7 @@ export function SupportChat() {
                 </div>
               </form>
             ) : (
-              <div className="border-t border-line bg-white p-4 [padding-bottom:max(1rem,env(safe-area-inset-bottom))]">
+              <div className="border-t border-forest/15 bg-white/60 p-4 [padding-bottom:max(1rem,env(safe-area-inset-bottom))]">
                 <p className="text-sm font-medium text-charcoal">Sign in to chat with support</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   Signed-in customers get faster help with bookings and payments.

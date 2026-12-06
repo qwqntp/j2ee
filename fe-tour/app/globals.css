@@ -97,6 +97,16 @@
     @apply min-h-12 w-full border-b border-line bg-transparent px-0 py-3 text-base text-charcoal outline-none transition-colors placeholder:text-muted/50 focus:border-forest;
   }
 
+  .support-scroll {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 27px,
+      rgb(38 51 45 / 0.05) 27px,
+      rgb(38 51 45 / 0.05) 28px
+    );
+  }
+
   .tag {
     @apply inline-flex items-center gap-2 rounded-[2px] border border-line bg-white/60 px-2.5 py-1 text-xs font-medium text-muted;
   }
@@ -125,6 +135,7 @@
   .storefront .rounded-\[3px\]:has(> img),
   .storefront .rounded-\[3px\]:has(> picture) { border-radius: var(--radius-image); }
   .storefront .dropdown-panel { border-radius: var(--radius-dropdown); }
+  .storefront .btn-rect { border-radius: 2px; }
   .storefront dialog { border-radius: var(--radius-dialog); }
 
   .storefront-dropdown .dropdown-chevron { transition: transform 200ms ease; }

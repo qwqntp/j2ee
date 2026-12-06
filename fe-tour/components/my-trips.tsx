@@ -248,7 +248,7 @@ export function MyTrips() {
         </div>
       ) : null}
 
-      <div className="mt-8 space-y-5">
+      <div className="mt-8 divide-y divide-line">
         {activeBookings.length === 0 ? (
           <EmptyState
             title={empty.title}
@@ -256,7 +256,7 @@ export function MyTrips() {
             action={{ href: "/tours", label: "Browse journeys" }}
           />
         ) : (
-          activeBookings.map((booking) => <TripCard key={booking.id} booking={booking} />)
+          activeBookings.map((booking, index) => <TripCard key={booking.id} booking={booking} entryNumber={index + 1} />)
         )}
       </div>
 

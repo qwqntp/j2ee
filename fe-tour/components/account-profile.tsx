@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ApiError,
   changePassword,
@@ -10,6 +11,7 @@ import {
   updateProfile,
 } from "@/lib/api";
 import { clearSession, ensureSession, saveSession, useSession } from "@/lib/auth";
+import { MOTION_EASE } from "@/lib/motion/config";
 import { publishFlash } from "@/lib/flash";
 import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
 import { registerUserRequest } from "@/lib/user-state";
@@ -20,12 +22,15 @@ import {
   type ProfileFormValues,
 } from "@/lib/profile";
 import type { Profile } from "@/lib/types";
+import { IconCompass } from "./icons";
 import { ProfileSkeleton } from "./skeleton";
 import { hasProfileChanges, profileInitials } from "./account-profile-helpers";
-import styles from "./account-profile.module.css";
 
 const PROFILE_PATH = "/account/profile";
 const loginHref = `/login?next=${encodeURIComponent(PROFILE_PATH)}`;
+
+const FIELD_LABEL =
+  "text-[11px] font-semibold uppercase tracking-[0.16em] text-charcoal";
 
 const EMPTY_VALUES: ProfileFormValues = {
   name: "",
@@ -46,6 +51,7 @@ function valuesFromProfile(profile: Profile): ProfileFormValues {
 }
 
 export function AccountProfile() {
+  const reduce = useReducedMotion();
   const router = useRouter();
   const session = useSession();
   const accountId = session?.account.id ?? null;
@@ -80,35 +86,77 @@ export function AccountProfile() {
     <div className="grid min-w-0 gap-6 md:grid-cols-[15rem_minmax(0,1fr)] md:items-start lg:gap-10">
       <aside>
         {accountProfile ? (
-          <div className="mb-5 flex items-center gap-4 px-1 md:mb-7">
-            <div aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-forest font-display text-xl text-white">
-              {profileInitials(accountProfile.name ?? "", accountProfile.username)}
+          <div className="relative mb-8 border border-forest/20 bg-white/40 px-5 py-5 md:mb-10">
+            <span aria-hidden="true" className="pointer-events-none absolute inset-1 border border-forest/10" />
+            <IconCompass className="absolute right-4 top-4 h-5 w-5 text-terracotta/70" />
+            <p className="eyebrow relative text-terracotta">Account holder</p>
+            <div className="relative mt-3 flex items-center gap-4">
+              <div aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full border border-forest/30 bg-ivory font-display text-lg text-forest">
+                {profileInitials(accountProfile.name ?? "", accountProfile.username)}
+              </div>
+              <div className="min-w-0">
+                <p className="break-words font-display text-[22px] leading-tight text-forest-deep">{accountProfile.name || accountProfile.username}</p>
+                <p className="break-all text-sm text-muted">@{accountProfile.username}</p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="break-words font-semibold">{accountProfile.name || accountProfile.username}</p>
-              <p className="break-all text-sm text-muted">@{accountProfile.username}</p>
-              <p className="mt-1 text-xs font-medium text-forest">{accountProfile.emailVerified === 1 ? "Email verified" : "Email not verified"}</p>
+            <div className="relative mt-4 border-t border-forest/15 pt-3">
+              <p className="break-all text-sm text-charcoal/80">{accountProfile.email || "No email address"}</p>
+              <span className={`mt-3 inline-block -rotate-2 border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] ${accountProfile.emailVerified === 1 ? "border-forest/40 text-forest" : "border-terracotta/50 text-terracotta"}`}>
+                {accountProfile.emailVerified === 1 ? "Email verified" : "Email not verified"}
+              </span>
             </div>
           </div>
-        ) : <div className="mb-5 h-16 animate-pulse rounded-xl bg-sage/20" aria-hidden="true" />}
-        <nav aria-label="Account settings sections" className="flex gap-1 overflow-x-auto border-b border-line pb-2 md:flex-col md:overflow-visible md:border-0">
+        ) : <div className="mb-8 h-36 animate-pulse border border-forest/15 bg-sage/20 md:mb-10" aria-hidden="true" />}
+        <nav aria-label="Account settings sections" className="flex overflow-x-auto border-b border-forest/20 md:flex-col md:overflow-visible md:border-b-0 md:border-t md:border-forest/20">
           {([
             ["details", "Personal details"],
             ["security", "Security"],
             ["connected", "Connected accounts"],
-          ] as const).map(([id, label]) => (
+          ] as const).map(([id, label], index) => (
             <button key={id} type="button" disabled={!accountProfile && id !== "details"} aria-current={section === id ? "page" : undefined}
               onClick={() => setSection(id)}
-              className={`min-h-11 shrink-0 rounded-lg px-4 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${section === id ? "bg-forest text-white" : "text-charcoal hover:bg-sage/20"}`}>
-              {label}
+              className={`group relative flex min-h-12 shrink-0 items-baseline gap-3 px-2 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:w-full md:border-b md:border-forest/10 ${section === id ? "text-forest-deep" : "text-muted hover:text-forest"}`}>
+              {section === id ? (
+                <motion.span
+                  layoutId="account-settings-nav-marker"
+                  aria-hidden="true"
+                  transition={{ duration: reduce ? 0 : 0.3, ease: MOTION_EASE }}
+                  className="absolute inset-x-2 bottom-0 h-0.5 bg-terracotta md:inset-y-2.5 md:left-0 md:right-auto md:h-auto md:w-0.5"
+                />
+              ) : null}
+              <span aria-hidden="true" className={`text-[10px] font-semibold tracking-[0.2em] transition-colors ${section === id ? "text-terracotta" : "text-muted/60"}`}>
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className={`whitespace-nowrap text-sm ${section === id ? "font-semibold" : "font-medium"}`}>{label}</span>
             </button>
           ))}
         </nav>
       </aside>
       <div className="min-w-0">
-        <div className={styles.panel} hidden={section !== "details"}><ProfileForm onLoaded={setAccountProfile} /></div>
-        <div className={styles.panel} hidden={section !== "security"}>{accountProfile && <ChangePasswordForm profile={accountProfile} />}</div>
-        <div className={styles.panel} hidden={section !== "connected"}>{accountProfile && <ConnectedAccounts profile={accountProfile} />}</div>
+        <motion.div
+          hidden={section !== "details"}
+          initial={false}
+          animate={section === "details" ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+          transition={{ duration: reduce ? 0 : 0.3, ease: MOTION_EASE }}
+        >
+          <ProfileForm onLoaded={setAccountProfile} />
+        </motion.div>
+        <motion.div
+          hidden={section !== "security"}
+          initial={false}
+          animate={section === "security" ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+          transition={{ duration: reduce ? 0 : 0.3, ease: MOTION_EASE }}
+        >
+          {accountProfile && <ChangePasswordForm profile={accountProfile} />}
+        </motion.div>
+        <motion.div
+          hidden={section !== "connected"}
+          initial={false}
+          animate={section === "connected" ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+          transition={{ duration: reduce ? 0 : 0.3, ease: MOTION_EASE }}
+        >
+          {accountProfile && <ConnectedAccounts profile={accountProfile} />}
+        </motion.div>
       </div>
     </div>
   );
@@ -116,9 +164,10 @@ export function AccountProfile() {
 
 function ConnectedAccounts({ profile }: { profile: Profile }) {
   return (
-    <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
-      <h2 className="font-display text-2xl">Connected accounts</h2>
-      <p className="mt-2 border-b border-line pb-6 text-sm leading-6 text-muted">Review the sign-in methods and verification status for your account.</p>
+    <section>
+      <p className="eyebrow text-terracotta">Section 03</p>
+      <h2 className="mt-2 font-display text-[28px] leading-tight tracking-tight text-forest-deep">Connected accounts</h2>
+      <p className="mt-2 border-b border-forest/15 pb-6 text-sm leading-6 text-muted">Review the sign-in methods and verification status for your account.</p>
       <div className="flex flex-wrap items-center justify-between gap-4 py-6">
         <div className="flex items-center gap-4">
           <svg aria-hidden="true" className="size-8 shrink-0" viewBox="0 0 48 48">
@@ -129,7 +178,7 @@ function ConnectedAccounts({ profile }: { profile: Profile }) {
           </svg>
           <div><h3 className="font-semibold">Google</h3><p className="text-sm text-muted">{profile.googleLinked ? "Google sign-in is connected." : "Google sign-in is not connected."}</p></div>
         </div>
-        <span className="rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-forest">{profile.googleLinked ? "Connected" : "Not connected"}</span>
+        <span className="border border-forest/25 bg-sage/15 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-forest">{profile.googleLinked ? "Connected" : "Not connected"}</span>
       </div>
       <div className="border-t border-line pt-6">
         <h3 className="font-semibold">Email verification</h3>
@@ -250,22 +299,22 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="rounded-2xl border border-line bg-white p-8">
+      <div role="status" aria-live="polite" className="py-2">
         <span className="sr-only">Loading your profile…</span>
-        <div aria-hidden="true" className="space-y-6"><div className="h-7 w-48 animate-pulse rounded bg-sage/20" /><div className="h-4 w-2/3 animate-pulse rounded bg-sage/20" /><div className="grid gap-5 sm:grid-cols-2">{Array.from({length: 5}, (_, i) => <div key={i} className="h-20 animate-pulse rounded-lg bg-sage/20" />)}</div></div>
+        <div aria-hidden="true" className="space-y-6"><div className="h-7 w-48 animate-pulse bg-sage/20" /><div className="h-4 w-2/3 animate-pulse bg-sage/20" /><div className="grid gap-5 sm:grid-cols-2">{Array.from({length: 5}, (_, i) => <div key={i} className="h-16 animate-pulse border-b border-forest/10 bg-sage/20" />)}</div></div>
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div role="alert" className="rounded-[4px] border border-terracotta/40 bg-terracotta/10 p-6">
+      <div role="alert" className="border-l-2 border-terracotta bg-terracotta/10 px-4 py-4">
         <p className="font-medium text-terracotta">We could not load your profile.</p>
         <p className="mt-1 text-sm leading-6 text-muted">{error}</p>
         <button
           type="button"
           onClick={() => setReloadKey((key) => key + 1)}
-          className="btn-secondary mt-4"
+          className="btn-secondary btn-rect mt-4"
         >
           Try again
         </button>
@@ -282,23 +331,24 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
+    <section>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-forest/15 pb-5">
         <div>
-          <h2 className="font-display text-2xl tracking-tight">Personal details</h2>
+          <p className="eyebrow text-terracotta">Section 01</p>
+          <h2 className="mt-2 font-display text-[28px] leading-tight tracking-tight text-forest-deep">Personal details</h2>
           <p className="mt-2 text-sm text-muted">Keep your contact information up to date for your journeys.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {profile.googleLinked ? (
-            <span className="rounded-[2px] border border-line bg-ivory px-2.5 py-1 text-[11px] font-semibold tracking-wide text-charcoal">
+            <span className="border border-forest/20 bg-white/50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-charcoal">
               Google linked
             </span>
           ) : null}
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${
               verified
-                ? "border-forest/20 bg-sage/20 text-forest"
-                : "border-line bg-ivory text-charcoal"
+                ? "border-forest/25 bg-sage/15 text-forest"
+                : "border-terracotta/40 bg-terracotta/10 text-terracotta"
             }`}
           >
             <span aria-hidden="true" className={`size-1.5 rounded-full ${verified ? "bg-forest" : "bg-terracotta"}`} />
@@ -308,17 +358,17 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
       </div>
 
       {!verified ? (
-        <p className="mt-5 rounded-[3px] border border-line bg-ivory/70 p-4 text-sm leading-6 text-muted">
+        <p className="mt-5 border-l-2 border-terracotta bg-white/40 px-4 py-3 text-sm leading-6 text-muted">
           Your email is not verified yet. Use the link in the verification email, or change the
           address below and we will send a fresh link. Changing it resets verification until the
           new address is confirmed.
         </p>
       ) : null}
 
-      <form onSubmit={onSubmit} noValidate className="mt-6 space-y-5">
+      <form onSubmit={onSubmit} noValidate className="mt-8 space-y-6">
         <div className="grid min-w-0 gap-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="profile-name" className="label">
+            <label htmlFor="profile-name" className={FIELD_LABEL}>
               Full name <span className="font-normal text-muted">(required)</span>
             </label>
             <input
@@ -331,14 +381,14 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               onBlur={() => setTouched((current) => ({ ...current, name: true }))}
               aria-invalid={!!inlineError("name")}
               aria-describedby={inlineError("name") ? "profile-name-error" : undefined}
-              className="field"
+              className="folio-field mt-2"
               placeholder="Your name"
             />
             {inlineError("name") && <p id="profile-name-error" className="mt-1 text-sm text-red-700">{inlineError("name")}</p>}
           </div>
 
           <div>
-            <label htmlFor="profile-email" className="label">
+            <label htmlFor="profile-email" className={FIELD_LABEL}>
               Email
             </label>
             <input
@@ -351,7 +401,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               onBlur={() => setTouched((current) => ({ ...current, email: true }))}
               aria-invalid={!!inlineError("email")}
               aria-describedby={inlineError("email") ? "profile-email-error profile-email-help" : "profile-email-help"}
-              className="field"
+              className="folio-field mt-2"
               placeholder="you@example.com"
             />
             {inlineError("email") && <p id="profile-email-error" className="mt-1 text-sm text-red-700">{inlineError("email")}</p>}
@@ -361,7 +411,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
           </div>
 
           <div>
-            <label htmlFor="profile-phone" className="label">
+            <label htmlFor="profile-phone" className={FIELD_LABEL}>
               Phone <span className="font-normal text-muted">(optional)</span>
             </label>
             <input
@@ -375,14 +425,14 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               onBlur={() => setTouched((current) => ({ ...current, phone: true }))}
               aria-invalid={!!inlineError("phone")}
               aria-describedby={inlineError("phone") ? "profile-phone-error" : undefined}
-              className="field"
+              className="folio-field mt-2"
               placeholder="+84 ..."
             />
             {inlineError("phone") && <p id="profile-phone-error" className="mt-1 text-sm text-red-700">{inlineError("phone")}</p>}
           </div>
 
           <div>
-            <label htmlFor="profile-birth" className="label">
+            <label htmlFor="profile-birth" className={FIELD_LABEL}>
               Date of birth <span className="font-normal text-muted">(optional)</span>
             </label>
             <input
@@ -393,13 +443,13 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               onBlur={() => setTouched((current) => ({ ...current, dateOfBirth: true }))}
               aria-invalid={!!inlineError("dateOfBirth")}
               aria-describedby={inlineError("dateOfBirth") ? "profile-birth-error" : undefined}
-              className="field"
+              className="folio-field mt-2"
             />
             {inlineError("dateOfBirth") && <p id="profile-birth-error" className="mt-1 text-sm text-red-700">{inlineError("dateOfBirth")}</p>}
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="profile-address" className="label">
+            <label htmlFor="profile-address" className={FIELD_LABEL}>
               Address <span className="font-normal text-muted">(optional)</span>
             </label>
             <input
@@ -408,7 +458,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               maxLength={255}
               value={values.address}
               onChange={(event) => update("address", event.target.value)}
-              className="field"
+              className="folio-field mt-2"
               placeholder="Street, city, country"
             />
           </div>
@@ -417,7 +467,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
         {error ? (
           <p
             role="alert"
-            className="rounded-[3px] border border-terracotta/40 bg-terracotta/10 p-3 text-sm text-terracotta"
+            className="border-l-2 border-terracotta bg-terracotta/10 px-4 py-3 text-sm text-terracotta"
           >
             {error}
           </p>
@@ -426,7 +476,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
         {notice ? (
           <p
             role="status"
-            className="rounded-[3px] border border-forest/30 bg-sage/15 p-3 text-sm text-forest"
+            className="border-l-2 border-forest/50 bg-sage/15 px-4 py-3 text-sm text-forest"
           >
             {notice}
           </p>
@@ -436,7 +486,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
           <p className="text-xs leading-5 text-muted">
             Your name is required. Other details help us prepare your journey.
           </p>
-          <button type="submit" disabled={pending || !hasProfileChanges(valuesFromProfile(profile), values)} className="btn-primary">
+          <button type="submit" disabled={pending || !hasProfileChanges(valuesFromProfile(profile), values)} className="btn-primary btn-rect">
             {pending ? "Saving…" : "Save changes"}
           </button>
         </div>
@@ -512,13 +562,14 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
 
   if (profile && !profile.passwordSet) {
     return (
-      <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
-        <h2 className="font-display text-2xl tracking-tight">Password</h2>
+      <section>
+        <p className="eyebrow text-terracotta">Section 02</p>
+        <h2 className="mt-2 font-display text-[28px] leading-tight tracking-tight text-forest-deep">Password</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           This account signs in with Google, so it does not have a password yet. To add one, use
           the password reset link and we will email you a secure way to set it.
         </p>
-        <Link href="/forgot-password" className="btn-secondary mt-5 inline-flex">
+        <Link href="/forgot-password" className="btn-secondary btn-rect mt-5 inline-flex">
           Set a password
         </Link>
         <p className="mt-3 text-xs leading-5 text-muted">
@@ -529,15 +580,16 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
-      <h2 className="font-display text-2xl tracking-tight">Change password</h2>
-      <p className="mt-2 border-b border-line pb-5 text-sm leading-6 text-muted">
+    <section>
+      <p className="eyebrow text-terracotta">Section 02</p>
+      <h2 className="mt-2 font-display text-[28px] leading-tight tracking-tight text-forest-deep">Change password</h2>
+      <p className="mt-2 border-b border-forest/15 pb-5 text-sm leading-6 text-muted">
         Changing your password signs out other sessions immediately. Your current session stays signed in.
       </p>
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-5">
+      <form onSubmit={onSubmit} className="mt-8 space-y-6">
         <div>
-          <label htmlFor="current-password" className="label">
+          <label htmlFor="current-password" className={FIELD_LABEL}>
             Current password
           </label>
           <div className="relative">
@@ -549,15 +601,15 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
             maxLength={100}
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
-            className="field pr-20"
+            className="folio-field mt-2 pr-20"
             placeholder="Your current password"
           />
-          <button type="button" aria-label={visible.current ? "Hide current password" : "Show current password"} aria-pressed={visible.current} onClick={() => setVisible((v) => ({ ...v, current: !v.current }))} className="absolute right-2 top-2 min-h-11 rounded px-3 text-sm font-medium text-forest">{visible.current ? "Hide" : "Show"}</button>
+          <button type="button" aria-label={visible.current ? "Hide current password" : "Show current password"} aria-pressed={visible.current} onClick={() => setVisible((v) => ({ ...v, current: !v.current }))} className="absolute right-1 top-2 grid min-h-11 items-center px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-forest transition-colors hover:text-forest-deep">{visible.current ? "Hide" : "Show"}</button>
           </div>
         </div>
 
         <div>
-          <label htmlFor="new-password" className="label">
+          <label htmlFor="new-password" className={FIELD_LABEL}>
             New password
           </label>
           <div className="relative">
@@ -573,17 +625,17 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
             onBlur={() => setPasswordTouched((v) => ({ ...v, next: true }))}
             aria-invalid={!!nextError}
             aria-describedby={nextError ? "new-password-help new-password-error" : "new-password-help"}
-            className="field pr-20"
+            className="folio-field mt-2 pr-20"
             placeholder="At least 8 characters"
           />
-          <button type="button" aria-label={visible.next ? "Hide new password" : "Show new password"} aria-pressed={visible.next} onClick={() => setVisible((v) => ({ ...v, next: !v.next }))} className="absolute right-2 top-2 min-h-11 rounded px-3 text-sm font-medium text-forest">{visible.next ? "Hide" : "Show"}</button>
+          <button type="button" aria-label={visible.next ? "Hide new password" : "Show new password"} aria-pressed={visible.next} onClick={() => setVisible((v) => ({ ...v, next: !v.next }))} className="absolute right-1 top-2 grid min-h-11 items-center px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-forest transition-colors hover:text-forest-deep">{visible.next ? "Hide" : "Show"}</button>
           </div>
           <p id="new-password-help" className="mt-1.5 text-xs leading-5 text-muted">Use 8–100 characters, with a maximum of 72 bytes. Choose a different password from your current one.</p>
           {nextError && <p id="new-password-error" className="mt-1 text-sm text-red-700">{nextError}</p>}
         </div>
 
         <div>
-          <label htmlFor="confirm-password" className="label">
+          <label htmlFor="confirm-password" className={FIELD_LABEL}>
             Confirm new password
           </label>
           <div className="relative">
@@ -599,10 +651,10 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
             onBlur={() => setPasswordTouched((v) => ({ ...v, confirmation: true }))}
             aria-invalid={!!confirmationError}
             aria-describedby={confirmationError ? "confirm-password-error" : undefined}
-            className="field pr-20"
+            className="folio-field mt-2 pr-20"
             placeholder="Repeat the new password"
           />
-          <button type="button" aria-label={visible.confirmation ? "Hide password confirmation" : "Show password confirmation"} aria-pressed={visible.confirmation} onClick={() => setVisible((v) => ({ ...v, confirmation: !v.confirmation }))} className="absolute right-2 top-2 min-h-11 rounded px-3 text-sm font-medium text-forest">{visible.confirmation ? "Hide" : "Show"}</button>
+          <button type="button" aria-label={visible.confirmation ? "Hide password confirmation" : "Show password confirmation"} aria-pressed={visible.confirmation} onClick={() => setVisible((v) => ({ ...v, confirmation: !v.confirmation }))} className="absolute right-1 top-2 grid min-h-11 items-center px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-forest transition-colors hover:text-forest-deep">{visible.confirmation ? "Hide" : "Show"}</button>
           </div>
           {confirmationError && <p id="confirm-password-error" className="mt-1 text-sm text-red-700">{confirmationError}</p>}
         </div>
@@ -610,7 +662,7 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
         {error ? (
           <p
             role="alert"
-            className="rounded-[3px] border border-terracotta/40 bg-terracotta/10 p-3 text-sm text-terracotta"
+            className="border-l-2 border-terracotta bg-terracotta/10 px-4 py-3 text-sm text-terracotta"
           >
             {error}
           </p>
@@ -619,13 +671,13 @@ function ChangePasswordForm({ profile }: { profile: Profile | null }) {
         {notice ? (
           <p
             role="status"
-            className="rounded-[3px] border border-forest/30 bg-sage/15 p-3 text-sm text-forest"
+            className="border-l-2 border-forest/50 bg-sage/15 px-4 py-3 text-sm text-forest"
           >
             {notice}
           </p>
         ) : null}
 
-        <button type="submit" disabled={pending} className="btn-primary w-full">
+        <button type="submit" disabled={pending} className="btn-primary btn-rect w-full">
           {pending ? "Changing…" : "Change password"}
         </button>
       </form>

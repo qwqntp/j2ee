@@ -19,6 +19,33 @@ function Icon({ className = "h-5 w-5", children }: IconProps & { children: React
   );
 }
 
+export function IconTicket({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6Z" />
+      <path d="M13 6v12" strokeDasharray="2 2.5" />
+    </Icon>
+  );
+}
+
+export function IconUser({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c1.2-3.4 3.9-5 7-5s5.8 1.6 7 5" />
+    </Icon>
+  );
+}
+
+export function IconLogout({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5M21 12H9" />
+    </Icon>
+  );
+}
+
 export function IconEye({ className }: IconProps) {
   return (
     <Icon className={className}>

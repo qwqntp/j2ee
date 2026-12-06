@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { ApiError, listBookings } from "@/lib/api";
 import {
   CUSTOMER_BOOKING_TABS,
@@ -10,6 +11,7 @@ import {
   type CustomerBookingTab,
 } from "@/lib/booking-list";
 import { clearSession, ensureSession, useSession } from "@/lib/auth";
+import { MOTION_EASE } from "@/lib/motion/config";
 import { registerUserRequest } from "@/lib/user-state";
 import type { Booking } from "@/lib/types";
 import { EmptyState } from "./empty-state";
@@ -22,6 +24,7 @@ const PAGE_SIZE = 10;
 const loginHref = `/login?next=${encodeURIComponent(BASE_PATH)}`;
 
 export function AccountBookings() {
+  const reduce = useReducedMotion();
   const router = useRouter();
   const session = useSession();
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -103,13 +106,13 @@ export function AccountBookings() {
 
   if (error) {
     return (
-      <div role="alert" className="rounded-[4px] border border-terracotta/40 bg-terracotta/10 p-6">
-        <p className="font-medium text-terracotta">We could not load your orders.</p>
+      <div role="alert" className="border-l-2 border-terracotta bg-terracotta/10 px-4 py-4">
+        <p className="font-medium text-terracotta">We could not load your journal.</p>
         <p className="mt-1 text-sm leading-6 text-muted">{error}</p>
         <button
           type="button"
           onClick={() => setReloadKey((key) => key + 1)}
-          className="btn-secondary mt-4"
+          className="btn-secondary btn-rect mt-4"
         >
           Try again
         </button>
@@ -118,7 +121,7 @@ export function AccountBookings() {
   }
 
   const statusTabs = (
-    <div role="tablist" aria-label="Order status" className="mt-6 flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Journal status" className="mt-8 flex flex-wrap items-center border-b border-forest/20">
       {CUSTOMER_BOOKING_TABS.map((tab) => (
         <button
           key={tab}
@@ -129,11 +132,19 @@ export function AccountBookings() {
             setStatusTab(tab);
             setPage(0);
           }}
-          className={`btn-secondary min-h-11 px-4 py-2 ${
-            statusTab === tab ? "border-forest text-forest" : ""
+          className={`relative min-h-11 px-3.5 py-2.5 text-sm transition-colors sm:px-4 ${
+            statusTab === tab ? "font-semibold text-forest-deep" : "font-medium text-muted hover:text-forest"
           }`}
         >
           {tab}
+          {statusTab === tab ? (
+            <motion.span
+              layoutId="bookings-status-underline"
+              aria-hidden="true"
+              className="absolute inset-x-3 -bottom-px h-0.5 bg-forest"
+              transition={{ duration: reduce ? 0 : 0.25, ease: MOTION_EASE }}
+            />
+          ) : null}
         </button>
       ))}
     </div>
@@ -145,11 +156,11 @@ export function AccountBookings() {
         {statusTabs}
         <div className="mt-6">
           <EmptyState
-            title={statusTab === "All" ? "No orders yet." : `No ${statusTab.toLowerCase()} orders.`}
+            title={statusTab === "All" ? "No journeys collected yet." : `No ${statusTab.toLowerCase()} journeys.`}
             description={
               statusTab === "All"
-                ? "When you reserve seats on a departure, the booking will appear here with its travelers, status and order total."
-                : "No bookings match this status. Choose another tab to see your other orders."
+                ? "When you reserve seats on a departure, the booking will appear here with its travelers, status and total."
+                : "No bookings match this status. Choose another tab to see your other journeys."
             }
             action={{ href: "/tours", label: "Browse journeys" }}
           />
@@ -160,16 +171,18 @@ export function AccountBookings() {
 
   const outOfRange = bookings.length === 0 && totalElements > 0;
   const countLabel =
-    totalElements === 1 ? "1 order in total" : `${totalElements} orders in total`;
+    totalElements === 1
+      ? "01 journal entry"
+      : `${String(totalElements).padStart(2, "0")} journal entries`;
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow text-forest">Newest first</p>
-          <h2 className="mt-2 font-display text-3xl tracking-tight">{countLabel}</h2>
+          <p className="eyebrow text-terracotta">{countLabel}</p>
+          <p className="mt-2 text-sm text-muted">Newest first</p>
         </div>
-        <Link href="/tours" className="btn-secondary">
+        <Link href="/tours" className="btn-secondary btn-rect">
           Find another journey
         </Link>
       </div>
@@ -179,22 +192,27 @@ export function AccountBookings() {
       {outOfRange ? (
         <div className="mt-8">
           <EmptyState
-            title="No orders on this page."
-            description="This page is past the end of your order history."
+            title="No entries on this page."
+            description="This page is past the end of your journal."
             action={{ href: BASE_PATH, label: "First page" }}
           />
         </div>
       ) : (
-        <div className="mt-8 space-y-5">
-          {bookings.map((booking) => (
-            <TripCard key={booking.id} booking={booking} basePath={BASE_PATH} />
+        <div className="mt-2 divide-y divide-line">
+          {bookings.map((booking, index) => (
+            <TripCard
+              key={booking.id}
+              booking={booking}
+              basePath={BASE_PATH}
+              entryNumber={page * PAGE_SIZE + index + 1}
+            />
           ))}
         </div>
       )}
 
       {totalPages > 1 ? (
         <nav
-          aria-label="Order pages"
+          aria-label="Journal pages"
           className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6"
         >
           <p className="text-sm text-muted" aria-live="polite">
@@ -205,7 +223,7 @@ export function AccountBookings() {
               type="button"
               onClick={() => setPage((current) => Math.max(0, current - 1))}
               disabled={page === 0}
-              className="btn-secondary min-h-11 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-secondary btn-rect min-h-11 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <IconChevronLeft className="h-4 w-4" />
               Previous
@@ -214,7 +232,7 @@ export function AccountBookings() {
               type="button"
               onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
               disabled={page + 1 >= totalPages}
-              className="btn-secondary min-h-11 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-secondary btn-rect min-h-11 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Next
               <IconChevronRight className="h-4 w-4" />
