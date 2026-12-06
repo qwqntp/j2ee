@@ -93,6 +93,10 @@
     @apply text-sm font-medium text-charcoal;
   }
 
+  .folio-field {
+    @apply min-h-12 w-full border-b border-line bg-transparent px-0 py-3 text-base text-charcoal outline-none transition-colors placeholder:text-muted/50 focus:border-forest;
+  }
+
   .tag {
     @apply inline-flex items-center gap-2 rounded-[2px] border border-line bg-white/60 px-2.5 py-1 text-xs font-medium text-muted;
   }
@@ -360,20 +364,24 @@
 .site-header {
   box-shadow: 0 1px 0 rgb(33 78 69 / 10%);
 }
-.storefront:has(.home-hero) .site-header { margin-bottom: -5rem; }
-html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) {
+/* Pull the hero under the transparent header. On the hero itself, not the header:
+   a cached hidden homepage tree stays in the DOM after soft navigation, so
+   :has(.home-hero) would otherwise pull every other page under the header. */
+.home-hero { margin-top: -5rem; }
+/* Visible hero only: exclude the hidden cached homepage tree (display:none wrapper). */
+html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
-html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) .site-header-inner > a span,
-html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) .nav-link,
-html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) .site-header-inner > div > .hidden > a,
-html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) summary,
-html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:not([data-scrolled]) summary .text-charcoal {
+html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) .site-header-inner > a span,
+html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) .nav-link,
+html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) .site-header-inner > div > .hidden > a,
+html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) summary,
+html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) summary .text-charcoal {
   color: white;
 }
-.storefront:has(.home-hero) .site-header:not([data-scrolled]) .dropdown-panel { color: var(--color-charcoal); }
+.storefront:has(.motion-page:not([style*="display: none"]) .home-hero) .site-header:not([data-scrolled]) .dropdown-panel { color: var(--color-charcoal); }
 
 .site-header-inner {
   width: 100%;
@@ -485,7 +493,8 @@ html.motion-js:not(.motion-fallback) .storefront:has(.home-hero) .site-header:no
 }
 
 /* Tour catalogue only: compact controls, editorial imagery and generous reading room. */
-.catalogue-intro { padding-top: 3.5rem; padding-bottom: 2rem; }
+.catalogue-intro { scroll-margin-top: 7rem; padding-top: 3.5rem; padding-bottom: 2rem; }
+.catalogue-intro h1 { scroll-margin-top: 7rem; }
 .catalogue-intro h1 { font-family: var(--font-display); font-size: clamp(2.75rem, 5vw, 4rem); line-height: 1.05; }
 .catalogue-intro p { margin-top: .75rem; color: var(--color-muted); }
 .catalogue-results { padding-bottom: 5rem; }

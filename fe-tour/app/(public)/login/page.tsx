@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <section className="shell py-12 sm:py-16">
+    <section className="shell py-10 sm:py-14 lg:py-16">
       <Suspense fallback={null}>
         <AuthForm mode="login" />
       </Suspense>
