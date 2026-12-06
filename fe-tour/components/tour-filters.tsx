@@ -70,7 +70,7 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
   function fields(prefix: string) {
     return (
       <>
-        <details className="catalogue-filter-group">
+        <details className="catalogue-filter-group" name={`${prefix}-filters`}>
           <summary>Destination</summary>
           <div className="catalogue-filter-popover">
             <label htmlFor={`${prefix}-destination`}>Destination</label>
@@ -80,7 +80,7 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
             </select>
           </div>
         </details>
-        <details className="catalogue-filter-group">
+        <details className="catalogue-filter-group" name={`${prefix}-filters`}>
           <summary>Budget</summary>
           <div className="catalogue-filter-popover">
             <label htmlFor={`${prefix}-min-price`}>Min price (₫)</label>
@@ -89,7 +89,7 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
             <input id={`${prefix}-max-price`} type="number" min="0" step="any" inputMode="decimal" value={draft.maxPrice} onChange={(e) => change("maxPrice", e.target.value)} />
           </div>
         </details>
-        <details className="catalogue-filter-group">
+        <details className="catalogue-filter-group" name={`${prefix}-filters`}>
           <summary>Duration</summary>
           <div className="catalogue-filter-popover">
             <label htmlFor={`${prefix}-min-days`}>Min days</label>
@@ -98,7 +98,7 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
             <input id={`${prefix}-max-days`} type="number" min="1" step="1" value={draft.maxDays} onChange={(e) => change("maxDays", e.target.value)} />
           </div>
         </details>
-        <details className="catalogue-filter-group">
+        <details className="catalogue-filter-group" name={`${prefix}-filters`}>
           <summary>Departure dates</summary>
           <div className="catalogue-filter-popover">
             <label htmlFor={`${prefix}-from`}>Departing from</label>
