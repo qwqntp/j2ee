@@ -28,7 +28,7 @@ export function PublicMotionProvider({ children }: { children: React.ReactNode }
       if (raf) gsap.ticker.remove(raf);
       unsubscribeScroll?.();
       lenis.destroy();
-      gsap.ticker.lagSmoothing(1000, 16);
+      gsap.ticker.lagSmoothing(500, 33);
       lenis = null;
       lenisRef.current = null;
       raf = null;
