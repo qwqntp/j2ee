@@ -85,7 +85,7 @@ Thư mục [`tour/src/main/resources/db/migration/`](../tour/src/main/resources/
 - Có **V1–V16, V18, V20–V25**; **thiếu V17 và V19**; mới nhất là **V25**.
 - Flyway baseline **0**, `baseline-on-migrate=true`; Hibernate `ddl-auto=validate` ([`application.properties:32-36`](../tour/src/main/resources/application.properties)).
 - V16 **xóa bảng `refunds`** ([`V16__drop_refunds.sql`](../tour/src/main/resources/db/migration/V16__drop_refunds.sql)).
-- V12 bật RLS cho các bảng ứng dụng và thu hồi quyền Data API; CHECK hóa đơn được mở rộng thêm `VOID` ([`V12__security_hardening.sql`](../tour/src/main/resources/db/migration/V12__security_hardening.sql)).
+- V12 chứa lệnh bật RLS cho các bảng ứng dụng, thu hồi quyền Data API và mở rộng CHECK hóa đơn thêm `VOID` ([`V12__security_hardening.sql`](../tour/src/main/resources/db/migration/V12__security_hardening.sql)); tài liệu xác minh ghi RLS đã bật từ trước V12.
 - V13 thêm `audit_log`; V14 thêm `accounts.token_version`; V18/V20–V22 là outbox email; V23/V24 là thông báo trong ứng dụng; V25 là nhắc lịch.
 
 ### 4.2 ERD (thực thể chính)
@@ -168,7 +168,7 @@ Ghi chú schema:
 
 ## 5. Chức năng đã triển khai
 
-- **Xác thực:** đăng ký/đăng nhập email + BCrypt, Google ID token; access JWT HS256 15 phút, refresh token opaque xoay vòng 7 ngày trong cookie HttpOnly path `/api/auth`; phát hiện reuse và thu hồi phiên. CSRF token do backend cấp, frontend lưu localStorage và gửi header `X-XSRF-TOKEN`. Có quên/đặt lại mật khẩu, xác thực email, đổi mật khẩu, `GET /api/auth/me`. Rate limit 60 giây, ưu tiên Redis, fallback JVM ([`RateLimitFilter`](../tour/src/main/java/com/j2ee/tour/security/RateLimitFilter.java)).
+- **Xác thực:** đăng ký/đăng nhập email + BCrypt, Google ID token; access JWT HS256 15 phút trong cookie HttpOnly path `/api` (hoặc Bearer), refresh token opaque xoay vòng 7 ngày trong cookie HttpOnly path `/api/auth`; phát hiện reuse và thu hồi phiên. CSRF token do backend cấp, frontend lưu localStorage và gửi header `X-XSRF-TOKEN`. Có quên/đặt lại mật khẩu, xác thực email, đổi mật khẩu, `GET /api/auth/me`. Rate limit 60 giây, ưu tiên Redis, fallback JVM ([`RateLimitFilter`](../tour/src/main/java/com/j2ee/tour/security/RateLimitFilter.java)).
 - **Tour và đặt chỗ:** catalogue công khai `GET /api/tours`, `/api/tours/{id}`, `/api/tours/destinations`, `/api/tours/{id}/departures`; quản trị tour/lịch/điểm đến/lưu trú/xe/hướng dẫn viên/ảnh/khuyến mãi. Đặt chỗ chỉ cho `ROLE_USER` (admin đặt hộ), yêu cầu email xác thực, tối đa 20 khách, cắt trước 24 giờ. Khóa bi quan `findByIdForUpdate` trên `tour_departures`; ghế ở `departure_booked_slots`.
 - **Vòng đời booking:** `PENDING → PAID → CONFIRMED → COMPLETED`; hủy chỉ cho `PENDING` chưa thanh toán; `PAID` khi tổng payment `SUCCESS ≥` tổng tiền booking. Chống trùng lịch hướng dẫn viên bằng `GuideOverlapValidator` + trigger V8.
 - **Thanh toán:** `CASH | VNPAY | MOMO | CARD`, trạng thái `PENDING | SUCCESS | FAILED`; mock payment mặc định tắt (`PAYMENT_MOCK_ENABLED=false`); VNPay Sandbox ký HMAC-SHA512, cửa sổ 15 phút, cấu hình trống thì fail closed. Hóa đơn `PAID | UNPAID | VOID`, tạo khi thanh toán đủ, bị VOID khi hủy lịch.
@@ -251,7 +251,7 @@ Nguồn chuẩn: [`SecurityConfig.java:105-181`](../tour/src/main/java/com/j2ee/
 | Hồ sơ cá nhân (`/api/profile`) | ❌ | ✅ | ✅ | ✅ |
 | Tạo booking | ❌ | ✅ | ❌ | ✅ (đặt hộ) |
 | Sửa/xóa booking | ❌ | ✅ (của mình) | ❌ | ✅ |
-| Xác nhận/hoàn thành/hủy booking | ❌ | ✅ (của mình) | ✅ (hủy PENDING) | ✅ |
+| Xác nhận/hoàn thành/hủy booking | ❌ | ✅ (của mình) | ✅ (confirm/complete; hủy PENDING) | ✅ |
 | Thanh toán mock/VNPay cho booking | ❌ | ✅ (của mình) | ❌ | ✅ |
 | Xem hóa đơn của mình | ❌ | ✅ | ✅ | ✅ |
 | Đọc danh sách booking/payment/customer/departure/passenger | ❌ | ❌ | ✅ | ✅ |
@@ -281,7 +281,7 @@ Các trang thực tế trong [`fe-tour/app/`](../fe-tour/app):
 
 Đặc điểm frontend:
 
-- Access token **không còn lưu localStorage**; chỉ lưu tài khoản (`tour_account`) và CSRF (`tour_csrf_token`); refresh cookie do trình duyệt giữ ([`lib/session.ts`](../fe-tour/lib/session.ts), [`lib/auth.ts`](../fe-tour/lib/auth.ts)).
+- Access token **không còn lưu localStorage** (dùng access cookie HttpOnly); chỉ lưu tài khoản (`tour_account`) và CSRF (`tour_csrf_token`); refresh cookie do trình duyệt giữ ([`lib/session.ts`](../fe-tour/lib/session.ts), [`lib/auth.ts`](../fe-tour/lib/auth.ts)).
 - `apiRequest` dùng `credentials: "include"`, header `X-XSRF-TOKEN`, timeout và `AbortSignal` ([`lib/api.ts`](../fe-tour/lib/api.ts)).
 - Cache Server Component cho catalogue tĩnh (`"use cache"`, tag `tours`); bộ lọc động bỏ cache ([`lib/tours.ts`](../fe-tour/lib/tours.ts)).
 - Realtime ghế: kênh `tour:<tourId>`, sự kiện `seat-change`; sau sự kiện client gọi lại API để đối soát ([`components/live-departure-seats.tsx`](../fe-tour/components/live-departure-seats.tsx), [`lib/realtime.ts`](../fe-tour/lib/realtime.ts)).
