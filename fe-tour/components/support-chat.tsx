@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useSession } from "@/lib/auth";
+import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion/config";
 import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "@/lib/support-chat";
 
 type ChatMessage = {
@@ -14,6 +16,7 @@ type ChatMessage = {
 const PANEL_ID = "support-chat-panel";
 
 export function SupportChat() {
+  const reduce = useReducedMotion();
   const session = useSession();
   const accountId = session?.account.id ?? null;
   const accountIdRef = useRef<number | null>(accountId);
@@ -87,13 +90,19 @@ export function SupportChat() {
       >
         Support
       </button>
-      {open ? (
-        <section
-          id={PANEL_ID}
-          role="dialog"
-          aria-label="Customer support chat"
-          className="fixed bottom-24 right-5 z-50 flex max-h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-ivory text-charcoal shadow-panel"
-        >
+      <AnimatePresence>
+        {open ? (
+          <motion.section
+            key={PANEL_ID}
+            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
+            id={PANEL_ID}
+            role="dialog"
+            aria-label="Customer support chat"
+            className="fixed bottom-24 right-5 z-50 flex max-h-[32rem] w-[min(24rem,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-ivory text-charcoal shadow-panel"
+          >
           <div className="flex items-center justify-between bg-forest px-4 py-3 text-white">
             <p className="text-sm font-medium">Customer support</p>
             <button
@@ -105,7 +114,7 @@ export function SupportChat() {
             </button>
           </div>
 
-          <div aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+          <div aria-live="polite" data-lenis-prevent className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
             {visibleMessages.length === 0 && !pending ? (
               <p className="text-sm text-muted">
                 Ask us about tours, bookings, or your account.
@@ -170,8 +179,9 @@ export function SupportChat() {
               to use support chat.
             </p>
           )}
-        </section>
-      ) : null}
+          </motion.section>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
