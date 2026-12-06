@@ -144,6 +144,12 @@ html.motion-fallback .storefront .reveal {
     translate: none !important;
     scale: none !important;
   }
+
+  /* Separate rule: the CSS processor merges scale into transform within
+     a shared block, which would lose this reset against the base crop. */
+  .storefront .parallax img {
+    scale: 1 !important;
+  }
 }
 
 /* Route transition visibility guards: no-JS/fallback, reduced motion, and print stay visible. */
