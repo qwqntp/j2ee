@@ -56,7 +56,7 @@ export function SupportChat() {
     setInput("");
     setPending(true);
     try {
-      const response = await sendSupportMessage(text);
+      const response = await sendSupportMessage(text, submittedAccountId);
       if (!isSameAccount(accountIdRef.current, submittedAccountId)) return;
       setMessages((previous) => [
         ...previous,

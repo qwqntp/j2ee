@@ -1,12 +1,30 @@
 import { ApiError, apiRequest } from "./api";
+import { ensureSession } from "./auth";
 import type { SupportChatResponse } from "./types";
 
-export function sendSupportMessage(message: string): Promise<SupportChatResponse> {
+function postSupportMessage(message: string): Promise<SupportChatResponse> {
   return apiRequest<SupportChatResponse>("/api/support/chat", {
     method: "POST",
     body: { message },
     cache: "no-store",
   });
+}
+
+export async function sendSupportMessage(
+  message: string,
+  accountId: number | null,
+): Promise<SupportChatResponse> {
+  try {
+    return await postSupportMessage(message);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    // The 15-minute access cookie can expire while the widget stays open; the
+    // refresh cookie still restores the session, so retry once before signing out.
+    const session = await ensureSession();
+    // Never replay the message under a different account.
+    if (session === null || session.account.id !== accountId) throw error;
+    return postSupportMessage(message);
+  }
 }
 
 export function supportErrorMessage(error: unknown): string {

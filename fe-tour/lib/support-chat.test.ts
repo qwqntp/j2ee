@@ -8,26 +8,70 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
+vi.mock("@/lib/auth", () => ({
+  ensureSession: vi.fn(),
+}));
+
 import { ApiError, apiRequest } from "@/lib/api";
+import { ensureSession } from "@/lib/auth";
 import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "./support-chat";
 
 const apiRequestMock = vi.mocked(apiRequest);
+const ensureSessionMock = vi.mocked(ensureSession);
 
 describe("support chat api helper", () => {
   beforeEach(() => {
     apiRequestMock.mockReset();
+    ensureSessionMock.mockReset();
   });
 
   it("posts the message to the support endpoint", async () => {
     const response = { answer: "Hello back", category: "OTHER", escalateToHuman: false };
     apiRequestMock.mockResolvedValue(response);
 
-    await expect(sendSupportMessage("Hello")).resolves.toEqual(response);
+    await expect(sendSupportMessage("Hello", 7)).resolves.toEqual(response);
     expect(apiRequestMock).toHaveBeenCalledWith("/api/support/chat", {
       method: "POST",
       body: { message: "Hello" },
       cache: "no-store",
     });
+  });
+
+  it("refreshes the session once and retries when the access cookie expired", async () => {
+    const response = { answer: "Hello back", category: "OTHER", escalateToHuman: false };
+    apiRequestMock
+      .mockRejectedValueOnce(new ApiError(401, "Authentication required"))
+      .mockResolvedValueOnce(response);
+    ensureSessionMock.mockResolvedValue({ account: { id: 7 } } as never);
+
+    await expect(sendSupportMessage("Hello", 7)).resolves.toEqual(response);
+
+    expect(ensureSessionMock).toHaveBeenCalledTimes(1);
+    expect(apiRequestMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry when the refresh restores no session", async () => {
+    apiRequestMock.mockRejectedValue(new ApiError(401, "Authentication required"));
+    ensureSessionMock.mockResolvedValue(null);
+
+    await expect(sendSupportMessage("Hello", 7)).rejects.toMatchObject({ status: 401 });
+    expect(apiRequestMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry under a different account", async () => {
+    apiRequestMock.mockRejectedValue(new ApiError(401, "Authentication required"));
+    ensureSessionMock.mockResolvedValue({ account: { id: 8 } } as never);
+
+    await expect(sendSupportMessage("Hello", 7)).rejects.toMatchObject({ status: 401 });
+    expect(apiRequestMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not refresh or retry non-401 failures", async () => {
+    apiRequestMock.mockRejectedValue(new ApiError(429, "Too many", 12));
+
+    await expect(sendSupportMessage("Hello", 7)).rejects.toMatchObject({ status: 429 });
+    expect(ensureSessionMock).not.toHaveBeenCalled();
+    expect(apiRequestMock).toHaveBeenCalledTimes(1);
   });
 
   it("maps 401, 403 and 429 to clear copy", () => {
