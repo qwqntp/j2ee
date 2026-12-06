@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ApiError, createBooking, startVnpay } from "@/lib/api";
 import { clearSession, ensureSession } from "@/lib/auth";
 import {
@@ -12,6 +13,7 @@ import {
   type TravelerDraft,
 } from "@/lib/booking-form";
 import { publishFlash } from "@/lib/flash";
+import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion/config";
 import { isValidOptionalPhone, PHONE_ERROR } from "@/lib/phone";
 import { announceSeatReservation } from "@/lib/realtime";
 import { formatDateRange, formatDuration, formatPrice } from "@/lib/format";
@@ -30,6 +32,7 @@ type Props = {
 };
 
 export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackImage }: Props) {
+  const reduce = useReducedMotion();
   const router = useRouter();
   const maxGuests = Math.max(1, departure.seatsAvailable);
   const initialGuests = Math.min(2, maxGuests);
@@ -279,9 +282,15 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
           </div>
 
           <div className="mt-6 space-y-5">
+            <AnimatePresence initial={false}>
             {travelers.map((traveler, index) => (
-              <fieldset
+              <motion.fieldset
                 key={index}
+                layout={reduce ? false : "position"}
+                initial={reduce ? false : { opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? undefined : { opacity: 0, y: -8 }}
+                transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
                 className="rounded-[3px] border border-line bg-ivory/50 p-4 sm:p-5"
               >
                 <legend className="px-1 text-sm font-semibold">
@@ -403,8 +412,9 @@ export function PaymentForm({ tourId, tourName, departure, imageUrl, fallbackIma
                     />
                   </div>
                 </div>
-              </fieldset>
+              </motion.fieldset>
             ))}
+            </AnimatePresence>
           </div>
         </section>
 

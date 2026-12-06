@@ -3,15 +3,18 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { ApiError } from "@/lib/api";
 import { signIn, signUp } from "@/lib/auth";
 import { publishFlash } from "@/lib/flash";
+import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion/config";
 import { loginDestination } from "@/lib/admin-permissions";
 import { GoogleSignInButton } from "./google-signin-button";
 
 type Props = { mode: "login" | "register" };
 
 export function AuthForm({ mode }: Props) {
+  const reduce = useReducedMotion();
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") || "/tours";
@@ -137,9 +140,15 @@ export function AuthForm({ mode }: Props) {
           ) : null}
 
           {error ? (
-            <p role="alert" className="rounded-[3px] border border-terracotta/40 bg-terracotta/10 p-3 text-sm text-terracotta">
+            <motion.p
+              role="alert"
+              initial={reduce ? false : { opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
+              className="rounded-[3px] border border-terracotta/40 bg-terracotta/10 p-3 text-sm text-terracotta"
+            >
               {error}
-            </p>
+            </motion.p>
           ) : null}
 
           <button type="submit" disabled={pending} className="btn-primary w-full">
