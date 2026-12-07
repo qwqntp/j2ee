@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -34,6 +33,8 @@ export function AccountBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Keep the shell (count row, tabs) mounted after the first load so a tab change never swaps it for a skeleton.
+  const [ready, setReady] = useState(false);
   const [statusTab, setStatusTab] = useState<CustomerBookingTab>("All");
   const accountId = session?.account.id ?? null;
 
@@ -82,7 +83,10 @@ export function AccountBookings() {
             : "Could not reach the booking service. Try again.",
         );
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setReady(true);
+        }
       }
     }
 
@@ -100,60 +104,90 @@ export function AccountBookings() {
     }
   }, [loading, session, router]);
 
-  if (loading) {
+  if (!ready) {
     return <MyTripsSkeleton />;
   }
 
-  if (error) {
-    return (
-      <div role="alert" className="border-l-2 border-terracotta bg-terracotta/10 px-4 py-4">
-        <p className="font-medium text-terracotta">We could not load your journal.</p>
-        <p className="mt-1 text-sm leading-6 text-muted">{error}</p>
-        <button
-          type="button"
-          onClick={() => setReloadKey((key) => key + 1)}
-          className="btn-secondary btn-rect mt-4"
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
-
+  // One 44px ledger rule per tab row; the active tab's ivory border cuts its own rule.
   const statusTabs = (
-    <div role="tablist" aria-label="Journal status" className="mt-8 flex flex-wrap items-center border-b border-forest/20">
-      {CUSTOMER_BOOKING_TABS.map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          role="tab"
-          aria-selected={statusTab === tab}
-          onClick={() => {
-            setStatusTab(tab);
-            setPage(0);
-          }}
-          className={`relative min-h-11 px-3.5 py-2.5 text-sm transition-colors sm:px-4 ${
-            statusTab === tab ? "font-semibold text-forest-deep" : "font-medium text-muted hover:text-forest"
-          }`}
-        >
-          {tab}
-          {statusTab === tab ? (
-            <motion.span
-              layoutId="bookings-status-underline"
-              aria-hidden="true"
-              className="absolute inset-x-3 -bottom-px h-0.5 bg-forest"
-              transition={{ duration: reduce ? 0 : 0.25, ease: MOTION_EASE }}
-            />
-          ) : null}
-        </button>
-      ))}
+    <div
+      role="tablist"
+      aria-label="Journal status"
+      className="mt-8 flex flex-wrap items-end bg-[repeating-linear-gradient(to_bottom,transparent_0_43px,#214e4540_43px_44px)]"
+    >
+      {CUSTOMER_BOOKING_TABS.map((tab) => {
+        const active = statusTab === tab;
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => {
+              setStatusTab(tab);
+              setPage(0);
+            }}
+            className={`relative inline-flex min-h-11 shrink-0 items-center border border-transparent border-l-forest/10 px-3 pt-3 pb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] transition-colors first:border-l-transparent sm:px-4 sm:text-[11px] ${
+              active
+                ? "border-forest/25 border-b-ivory bg-ivory text-forest-deep"
+                : "text-muted hover:text-forest"
+            }`}
+          >
+            {tab}
+            {active ? (
+              <motion.span
+                layoutId="bookings-status-tab"
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-[2px] bg-terracotta"
+                transition={{ duration: reduce ? 0 : 0.25, ease: MOTION_EASE }}
+              />
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 
-  if (totalElements === 0) {
-    return (
-      <div>
-        {statusTabs}
+  const outOfRange = bookings.length === 0 && totalElements > 0;
+  const countLabel =
+    totalElements === 1
+      ? "01 journal entry"
+      : `${String(totalElements).padStart(2, "0")} journal entries`;
+
+  return (
+    <div>
+      {totalElements > 0 ? (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="eyebrow shrink-0 text-terracotta">{countLabel}</p>
+          <span
+            aria-hidden="true"
+            className="hidden min-w-8 flex-1 translate-y-[-0.2em] border-b border-dotted border-forest/30 sm:block"
+          />
+          <p className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+            Newest first
+          </p>
+        </div>
+      ) : null}
+
+      {statusTabs}
+
+      {loading ? (
+        <div className="mt-8">
+          <MyTripsSkeleton compact />
+        </div>
+      ) : error ? (
+        <div role="alert" className="mt-8 border-l-2 border-terracotta bg-terracotta/10 px-4 py-4">
+          <p className="font-medium text-terracotta">We could not load your journal.</p>
+          <p className="mt-1 text-sm leading-6 text-muted">{error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="btn-secondary btn-rect mt-4"
+          >
+            Try again
+          </button>
+        </div>
+      ) : totalElements === 0 ? (
         <div className="mt-6">
           <EmptyState
             title={statusTab === "All" ? "No journeys collected yet." : `No ${statusTab.toLowerCase()} journeys.`}
@@ -165,31 +199,7 @@ export function AccountBookings() {
             action={{ href: "/tours", label: "Browse journeys" }}
           />
         </div>
-      </div>
-    );
-  }
-
-  const outOfRange = bookings.length === 0 && totalElements > 0;
-  const countLabel =
-    totalElements === 1
-      ? "01 journal entry"
-      : `${String(totalElements).padStart(2, "0")} journal entries`;
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow text-terracotta">{countLabel}</p>
-          <p className="mt-2 text-sm text-muted">Newest first</p>
-        </div>
-        <Link href="/tours" className="btn-secondary btn-rect">
-          Find another journey
-        </Link>
-      </div>
-
-      {statusTabs}
-
-      {outOfRange ? (
+      ) : outOfRange ? (
         <div className="mt-8">
           <EmptyState
             title="No entries on this page."
@@ -210,7 +220,7 @@ export function AccountBookings() {
         </div>
       )}
 
-      {totalPages > 1 ? (
+      {!loading && !error && totalPages > 1 ? (
         <nav
           aria-label="Journal pages"
           className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6"

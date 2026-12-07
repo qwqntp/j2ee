@@ -109,6 +109,32 @@ export function statusLabel(status: string): string {
   );
 }
 
+export type BookingStatusMark =
+  | { kind: "stamp"; stamp: "PAID" | "COMPLETED" }
+  | { kind: "text"; label: string; tone: "pending" | "confirmed" | "cancelled" | "neutral" };
+
+/**
+ * Presentation-only precedence for the journal list. The list API exposes the
+ * booking status only; PAID is the backend's payment-complete state. COMPLETED
+ * must resolve before PAID so a finished journey never shows both stamps.
+ */
+export function bookingStatusMark(status: string): BookingStatusMark {
+  switch (status) {
+    case "COMPLETED":
+      return { kind: "stamp", stamp: "COMPLETED" };
+    case "PAID":
+      return { kind: "stamp", stamp: "PAID" };
+    case "PENDING":
+      return { kind: "text", label: "Payment pending", tone: "pending" };
+    case "CONFIRMED":
+      return { kind: "text", label: "Confirmed", tone: "confirmed" };
+    case "CANCELLED":
+      return { kind: "text", label: "Journey cancelled", tone: "cancelled" };
+    default:
+      return { kind: "text", label: statusLabel(status), tone: "neutral" };
+  }
+}
+
 export function statusDescription(status: string): string {
   return STATUS_DESCRIPTIONS[status] ?? "The booking status has been updated.";
 }

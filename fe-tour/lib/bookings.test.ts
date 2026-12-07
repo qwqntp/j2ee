@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Booking } from "./types";
 import {
+  bookingStatusMark,
   bookingTab,
   canCancelBooking,
   canCompleteBooking,
@@ -178,6 +179,25 @@ describe("statusLabel", () => {
 
   it("falls back to a readable label for unknown statuses", () => {
     expect(statusLabel("WAITLISTED")).toBe("Waitlisted");
+  });
+});
+
+describe("bookingStatusMark", () => {
+  it("uses the completed stamp instead of the paid stamp", () => {
+    expect(bookingStatusMark("COMPLETED")).toEqual({
+      kind: "stamp",
+      stamp: "COMPLETED",
+    });
+  });
+
+  it("uses the paid stamp only for the paid state", () => {
+    expect(bookingStatusMark("PAID")).toEqual({ kind: "stamp", stamp: "PAID" });
+  });
+
+  it("keeps stamp-less states as text annotations", () => {
+    expect(bookingStatusMark("PENDING")).toMatchObject({ kind: "text", tone: "pending" });
+    expect(bookingStatusMark("CONFIRMED")).toMatchObject({ kind: "text", tone: "confirmed" });
+    expect(bookingStatusMark("CANCELLED")).toMatchObject({ kind: "text", tone: "cancelled" });
   });
 });
 

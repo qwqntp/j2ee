@@ -638,3 +638,12 @@ html.motion-js:not(.motion-fallback) .storefront:has(.motion-page:not([style*="d
 @media (prefers-reduced-motion: reduce) {
   .notification-panel { transform: none; transition: none; }
 }
+
+/* Faint ruled-paper lines for the journal ledger header. */
+.journal-ledger {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 27px,
+    rgb(33 78 69 / 0.06) 27px 28px
+  );
+}

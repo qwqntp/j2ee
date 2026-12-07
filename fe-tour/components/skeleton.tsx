@@ -63,13 +63,17 @@ export function CheckoutSkeleton() {
   );
 }
 
-export function MyTripsSkeleton() {
+export function MyTripsSkeleton({ compact = false }: { compact?: boolean }) {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading your trips…</span>
       <div aria-hidden="true" className="space-y-4">
-        <div className="h-9 w-48 animate-pulse rounded-[2px] bg-sage/25" />
-        <div className="h-11 w-full animate-pulse rounded-[2px] bg-sage/25" />
+        {compact ? null : (
+          <>
+            <div className="h-9 w-48 animate-pulse rounded-[2px] bg-sage/25" />
+            <div className="h-11 w-full animate-pulse rounded-[2px] bg-sage/25" />
+          </>
+        )}
         {Array.from({ length: 3 }).map((_, index) => (
           <div
             key={index}
