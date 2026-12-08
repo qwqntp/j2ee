@@ -16,7 +16,7 @@
     transform: scale(1.06);
   }
 
-  html.motion-js .storefront .home-hero-copy > *,
+  html.motion-js .storefront .home-hero-copy > :not(.home-hero-headline),
   html.motion-js .storefront .home-hero-caption {
     opacity: 0;
     transform: translateY(18px);
@@ -61,6 +61,124 @@ html.motion-dialog-open body {
   .storefront .parallax:hover img {
     scale: 1.09;
   }
+}
+
+/* Home hero ambience: the landscape drifts, the content stays composed. */
+.storefront .home-hero-kenburns {
+  transform-origin: 62% 45%;
+  translate: var(--hero-parallax-x, 0px) var(--hero-parallax-y, 0px);
+  animation: home-hero-ken-burns 46s ease-in-out 1.1s infinite alternate both;
+  will-change: transform, translate;
+}
+
+.storefront .home-hero-atmosphere {
+  background:
+    radial-gradient(42% 38% at 70% 26%, rgb(255 244 214 / 22%), transparent 72%),
+    radial-gradient(52% 46% at 26% 78%, rgb(168 183 160 / 14%), transparent 76%);
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  translate: calc(var(--hero-parallax-x, 0px) * -1.4) calc(var(--hero-parallax-y, 0px) * -1.4);
+  animation: home-hero-atmosphere 28s ease-in-out infinite alternate;
+}
+
+.storefront .home-hero-shade {
+  animation: home-hero-shade 34s ease-in-out infinite alternate;
+}
+
+@keyframes home-hero-ken-burns {
+  from { transform: scale(1.01) translate3d(0, 0, 0); }
+  to { transform: scale(1.07) translate3d(-1.1%, -0.8%, 0); }
+}
+
+@keyframes home-hero-atmosphere {
+  from { opacity: 0.42; transform: scale(1); }
+  to { opacity: 0.62; transform: scale(1.05) translate3d(1.4%, -0.8%, 0); }
+}
+
+@keyframes home-hero-shade {
+  from { opacity: 0.94; }
+  to { opacity: 1; }
+}
+
+/* Headline: pigment spreads through the letterforms, then resolves crisp. */
+@media (prefers-reduced-motion: no-preference) {
+  html.motion-js:not(.motion-fallback)
+    .storefront
+    .home-hero-headline:not([data-ink-active])
+    .home-hero-ink {
+    opacity: 0;
+  }
+}
+
+.storefront .home-hero-ink-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.storefront .home-hero-ink {
+  display: inline-block;
+  padding: 0.09em 0.05em;
+  margin: -0.09em -0.05em;
+}
+
+html:not(.motion-js) .storefront .home-hero-ink,
+html.motion-fallback .storefront .home-hero-ink {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+.storefront .home-hero[data-ambient-paused] .home-hero-kenburns,
+.storefront .home-hero[data-ambient-paused] .home-hero-atmosphere,
+.storefront .home-hero[data-ambient-paused] .home-hero-shade,
+.storefront .home-hero[data-ambient-paused] .home-scroll-cue::after,
+.storefront .home-hero[data-ambient-paused] .home-scroll-cue > span {
+  animation-play-state: paused;
+}
+
+/* Scroll cue: a restrained line draw and a small arrow shift. */
+.storefront .home-scroll-cue > span {
+  display: inline-block;
+  animation: home-scroll-cue-arrow 4s ease-in-out infinite;
+}
+
+.storefront .home-scroll-cue::after {
+  animation: home-scroll-cue-line 6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes home-scroll-cue-line {
+  0% { transform: scaleY(0); opacity: 0; }
+  12% { transform: scaleY(0); opacity: 0; }
+  30% { transform: scaleY(1); opacity: 0.85; }
+  70% { transform: scaleY(1); opacity: 0.55; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+
+@keyframes home-scroll-cue-arrow {
+  0%, 58%, 100% { transform: translateY(0); }
+  72%, 84% { transform: translateY(3px); }
+}
+
+/* Search CTA: directional arrow and a clear keyboard ring. */
+.storefront .home-hero-content form .btn-light svg {
+  transition: transform 220ms var(--ease-editorial);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .storefront .home-hero-content form .btn-light:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+.storefront .home-hero-content form .btn-light:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 3px;
+}
+
+.storefront .home-hero-content form .btn-light:focus-visible svg {
+  transform: translateX(3px);
 }
 
 /* Header state: border and shadow once the page scrolls. */
@@ -160,6 +278,28 @@ html.motion-dialog-open body {
   .storefront .parallax img {
     scale: 1 !important;
   }
+
+  .storefront .home-hero-kenburns,
+  .storefront .home-hero-atmosphere,
+  .storefront .home-scroll-cue > span,
+  .storefront .home-scroll-cue::after {
+    animation: none !important;
+    transform: none !important;
+    translate: none !important;
+  }
+
+  .storefront .home-hero-atmosphere {
+    opacity: 0.5 !important;
+  }
+
+  .storefront .home-hero-shade {
+    animation: none !important;
+  }
+
+  .storefront .home-hero-ink {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
 }
 
 /* Route transition visibility guards: no-JS/fallback, reduced motion, and print stay visible. */
@@ -185,5 +325,10 @@ html.motion-fallback .motion-page {
   .storefront .reveal {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .storefront .home-hero-ink {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
   }
 }

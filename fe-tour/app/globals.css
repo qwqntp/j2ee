@@ -207,6 +207,16 @@
   color: white;
   font-size: 0.75rem;
 }
+.home-scroll-cue::after {
+  content: "";
+  width: 1px;
+  height: clamp(1.4rem, 4vh, 2.1rem);
+  background: linear-gradient(180deg, rgb(255 255 255 / 55%), rgb(255 255 255 / 0%));
+  transform-origin: top;
+}
+.home-hero-atmosphere {
+  pointer-events: none;
+}
 .home-introduction {
   display: grid;
   grid-template-columns: 1fr 0.85fr;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { HeroInkHeadline } from "@/components/hero-ink-headline";
 import { IconArrowRight, IconSearch } from "@/components/icons";
 import { HomeStory } from "@/components/home-story";
 import { Photo } from "@/components/photo";
@@ -16,22 +17,22 @@ export default function HomePage() {
     <div className="home-editorial">
       <section className="home-hero relative isolate overflow-hidden bg-forest">
         <div className="home-hero-background absolute inset-0">
-          <Photo
-            src="/images/hero-lan-ha.jpg"
-            alt="Limestone islands rising from the green water of Lan Ha Bay"
-            className="absolute inset-0 h-full w-full home-hero-photo"
-            eager
-          />
+          <div className="home-hero-kenburns absolute inset-0">
+            <Photo
+              src="/images/hero-lan-ha.jpg"
+              alt="Limestone islands rising from the green water of Lan Ha Bay"
+              className="absolute inset-0 h-full w-full home-hero-photo"
+              eager
+            />
+          </div>
+          <div className="home-hero-atmosphere absolute inset-0" aria-hidden="true" />
         </div>
         <div className="home-hero-shade absolute inset-0" aria-hidden="true" />
 
         <div className="home-hero-content shell relative flex min-h-[620px] flex-col justify-end py-16 sm:min-h-[680px] sm:py-20 lg:min-h-[740px]">
           <div className="home-hero-copy max-w-3xl">
             <p className="eyebrow text-white">Vietnam, unhurried</p>
-            <h1 className="mt-6 font-display text-5xl leading-[0.98] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              <span className="home-hero-line">Travel deeper</span>{" "}
-              <span className="home-hero-line">than the guidebook.</span>
-            </h1>
+            <HeroInkHeadline lines={["Travel deeper", "than the guidebook."]} />
             <p className="mt-6 max-w-xl text-lg leading-8 text-ivory/85">
               Small-group journeys through Vietnam&apos;s quiet corners — limestone bays,
               lantern-lit lanes and mountain villages — with time to actually be there.

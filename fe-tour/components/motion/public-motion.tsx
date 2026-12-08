@@ -159,9 +159,11 @@ function MotionRuntime() {
     let ctx: gsap.Context | null = null;
     let mm: ReturnType<typeof gsap.matchMedia> | null = null;
     let observer: MutationObserver | null = null;
+    let heroObserver: IntersectionObserver | null = null;
     const extraTriggers: ScrollTrigger[] = [];
     const revealTweens: Array<{ kill: () => void }> = [];
     const waapiAnimations: Animation[] = [];
+    let inkTimeline: gsap.core.Timeline | null = null;
     const revealedEls = new WeakSet<HTMLElement>();
     const setupFrameIds: number[] = [];
 
@@ -257,9 +259,12 @@ function MotionRuntime() {
       const playHero = () => {
         if (heroPlayed) return;
         const photo = root.querySelector(".home-hero-photo");
-        const copyChildren = gsap.utils.toArray<HTMLElement>(".home-hero-copy > *", root);
+        const headline = root.querySelector<HTMLElement>(".home-hero-headline");
+        const copyChildren = gsap.utils
+          .toArray<HTMLElement>(".home-hero-copy > *", root)
+          .filter((el) => el !== headline);
         const caption = root.querySelector(".home-hero-caption");
-        if (!photo && copyChildren.length === 0 && !caption) return;
+        if (!photo && copyChildren.length === 0 && !caption && !headline) return;
         heroPlayed = true;
         const rise: Keyframe[] = [
           { opacity: 0, transform: "translateY(18px)" },
@@ -275,22 +280,103 @@ function MotionRuntime() {
             { duration: 1200, easing: EASE_HERO },
           );
         }
+
+        if (headline) {
+          const inkSpans = Array.from(
+            headline.querySelectorAll<HTMLElement>(".home-hero-ink"),
+          );
+          const masks = Array.from(headline.querySelectorAll<SVGMaskElement>("mask"));
+          const floods = Array.from(
+            headline.querySelectorAll<SVGRectElement>(".home-hero-ink-flood"),
+          );
+          masks.forEach((maskEl, index) => {
+            const el = inkSpans[index];
+            if (!el) return;
+            const width = Math.max(1, Math.round(el.offsetWidth));
+            const height = Math.max(1, Math.round(el.offsetHeight));
+            maskEl.setAttribute("x", "0");
+            maskEl.setAttribute("y", "0");
+            maskEl.setAttribute("width", String(width));
+            maskEl.setAttribute("height", String(height));
+            maskEl
+              .querySelector(".home-hero-ink-scale")
+              ?.setAttribute("transform", `scale(${width / 100} ${height / 100})`);
+            const mask = el.dataset.inkMask;
+            if (mask) {
+              el.style.maskImage = mask;
+              el.style.webkitMaskImage = mask;
+            }
+          });
+          headline.setAttribute("data-ink-active", "true");
+          if (floods.length > 0) gsap.set(floods, { opacity: 0 });
+          const timeline = gsap.timeline({
+            onComplete: () => {
+              inkSpans.forEach((el) => {
+                el.style.maskImage = "";
+                el.style.webkitMaskImage = "";
+              });
+            },
+          });
+          inkTimeline = timeline;
+          masks.forEach((mask, lineIndex) => {
+            const lineStart = lineIndex * 0.14;
+            mask
+              .querySelectorAll<SVGGElement>(".home-hero-ink-bloom")
+              .forEach((bloom) => {
+                const { inkStart, inkEnd, inkX, inkY, inkDuration, inkDelay } =
+                  bloom.dataset;
+                const state = { scale: Number(inkStart), x: 0, y: 0 };
+                const apply = () => {
+                  bloom.setAttribute(
+                    "transform",
+                    `matrix(${state.scale} 0 0 ${state.scale} ${state.x} ${state.y})`,
+                  );
+                };
+                apply();
+                timeline.fromTo(
+                  state,
+                  { scale: Number(inkStart), x: 0, y: 0 },
+                  {
+                    scale: Number(inkEnd),
+                    x: Number(inkX),
+                    y: Number(inkY),
+                    duration: Number(inkDuration),
+                    ease: "power2.inOut",
+                    onUpdate: apply,
+                  },
+                  lineStart + Number(inkDelay),
+                );
+              });
+            const flood = mask.querySelector<SVGRectElement>(".home-hero-ink-flood");
+            if (flood) {
+              timeline.to(
+                flood,
+                { opacity: 1, duration: 0.32, ease: "power1.inOut" },
+                lineStart + 0.94,
+              );
+            }
+          });
+        }
+
         copyChildren.forEach((el, index) => {
           animateWithTracking(el, rise, {
             duration: 700,
-            delay: 120 + index * 80,
+            delay: index === 0 ? 60 : 1030 + (index - 1) * 80,
             easing: EASE_HERO,
           });
         });
-        root.querySelectorAll<HTMLElement>(".home-hero-line").forEach((el, index) => {
-          animateWithTracking(el, rise, {
-            duration: 700,
-            delay: 180 + index * 100,
-            easing: EASE_HERO,
-          });
+        root.querySelectorAll<HTMLElement>(".home-hero-copy ul li").forEach((el, index) => {
+          animateWithTracking(
+            el,
+            [
+              { opacity: 0, transform: "translateY(8px)" },
+              { opacity: 1, transform: "translateY(0)" },
+            ],
+            { duration: 480, delay: 1200 + index * 70, easing: EASE_OUT },
+          );
         });
         if (caption) {
-          animateWithTracking(caption, rise, { duration: 700, delay: 520, easing: EASE_HERO });
+          animateWithTracking(caption, rise, { duration: 700, delay: 1180, easing: EASE_HERO });
         }
       };
 
@@ -349,6 +435,17 @@ function MotionRuntime() {
           }
         }, root);
 
+        const ambientHero = root.querySelector<HTMLElement>(".home-hero");
+        if (ambientHero) {
+          heroObserver = new IntersectionObserver(
+            ([entry]) => {
+              ambientHero.toggleAttribute("data-ambient-paused", !entry.isIntersecting);
+            },
+            { threshold: 0 },
+          );
+          heroObserver.observe(ambientHero);
+        }
+
         if (!reducedMotion) {
           mm = gsap.matchMedia();
           ctx.add(() => {
@@ -369,6 +466,69 @@ function MotionRuntime() {
                 scrollTrigger: { trigger: hero, start: "top top", end: "bottom 25%", scrub: true },
               });
             }
+          });
+
+          mm.add("(min-width: 768px) and (hover: hover) and (pointer: fine)", () => {
+            const hero = root.querySelector<HTMLElement>(".home-hero");
+            if (!hero) return;
+            let frame = 0;
+            let targetX = 0;
+            let targetY = 0;
+            let currentX = 0;
+            let currentY = 0;
+            let running = false;
+
+            const write = () => {
+              hero.style.setProperty("--hero-parallax-x", `${currentX.toFixed(2)}px`);
+              hero.style.setProperty("--hero-parallax-y", `${currentY.toFixed(2)}px`);
+            };
+
+            const tick = () => {
+              currentX += (targetX - currentX) * 0.08;
+              currentY += (targetY - currentY) * 0.08;
+              if (Math.abs(targetX - currentX) < 0.05 && Math.abs(targetY - currentY) < 0.05) {
+                currentX = targetX;
+                currentY = targetY;
+                write();
+                running = false;
+                frame = 0;
+                return;
+              }
+              write();
+              frame = requestAnimationFrame(tick);
+            };
+
+            const start = () => {
+              if (running) return;
+              running = true;
+              frame = requestAnimationFrame(tick);
+            };
+
+            const onPointerMove = (event: PointerEvent) => {
+              if (event.pointerType !== "mouse") return;
+              const rect = hero.getBoundingClientRect();
+              if (rect.width === 0 || rect.height === 0) return;
+              targetX = ((event.clientX - rect.left) / rect.width - 0.5) * 10;
+              targetY = ((event.clientY - rect.top) / rect.height - 0.5) * 8;
+              start();
+            };
+
+            const onPointerLeave = () => {
+              targetX = 0;
+              targetY = 0;
+              start();
+            };
+
+            hero.addEventListener("pointermove", onPointerMove);
+            hero.addEventListener("pointerleave", onPointerLeave);
+            return () => {
+              cancelAnimationFrame(frame);
+              running = false;
+              hero.removeEventListener("pointermove", onPointerMove);
+              hero.removeEventListener("pointerleave", onPointerLeave);
+              hero.style.removeProperty("--hero-parallax-x");
+              hero.style.removeProperty("--hero-parallax-y");
+            };
           });
 
           root.querySelectorAll<HTMLElement>(".home-image-reveal").forEach((element, index) => {
@@ -503,6 +663,13 @@ function MotionRuntime() {
       window.removeEventListener("scroll", onRevealScroll);
       setupFrameIds.forEach((id) => cancelAnimationFrame(id));
       observer?.disconnect();
+      heroObserver?.disconnect();
+      inkTimeline?.kill();
+      root.querySelector<HTMLElement>(".home-hero")?.removeAttribute("data-ambient-paused");
+      root.querySelectorAll<HTMLElement>(".home-hero-ink").forEach((el) => {
+        el.style.maskImage = "";
+        el.style.webkitMaskImage = "";
+      });
       waapiAnimations.forEach((animation) => animation.cancel());
       extraTriggers.forEach((trigger) => trigger.kill());
       revealTweens.forEach((tween) => tween.kill());
