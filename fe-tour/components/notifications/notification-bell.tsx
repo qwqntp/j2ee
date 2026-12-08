@@ -49,10 +49,11 @@ export function NotificationBell({ account, variant, className = "" }: Props) {
   const effectiveUnread = Math.max(unreadCount, recentUnread);
   const badge = formatUnreadCount(effectiveUnread);
   const hasUnread = effectiveUnread > 0;
+  const isEmpty = !recentLoading && !recentError && recent.length === 0;
+  const showMarkAll = !isEmpty && hasUnread;
   const buttonSurface = variant === "console"
     ? "rounded-lg border border-line/80 bg-white text-forest hover:bg-ivory"
     : "rounded-full border border-forest/15 bg-ivory/70 text-forest backdrop-blur hover:border-forest/30 hover:bg-ivory";
-  const panelSurface = variant === "console" ? "rounded-xl bg-white" : "rounded-lg bg-ivory";
 
   function toggle() {
     const next = !open;
@@ -88,12 +89,17 @@ export function NotificationBell({ account, variant, className = "" }: Props) {
         data-state={open ? "open" : "closed"}
         aria-hidden={open ? undefined : true}
         inert={open ? undefined : true}
-        className={`notification-panel absolute right-0 top-full z-30 mt-2 flex flex-col overflow-hidden border border-line shadow-panel ${panelSurface}`}
-        style={{ width: "min(22rem, calc(100vw - 5rem))", maxHeight: "70vh" }}
+        className="notification-panel absolute right-0 top-full z-30 mt-2 flex max-xl:-right-12 flex-col overflow-hidden rounded-md border border-line/90 shadow-panel"
+        style={{ width: "min(24rem, calc(100vw - 4rem))", maxHeight: "min(70vh, 36rem)" }}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-3">
-          <h2 className="font-display text-lg leading-none text-charcoal">Notifications</h2>
-          <p className="text-xs text-muted">
+        <div className="flex items-end justify-between gap-4 border-b border-line/70 px-4 pb-3 pt-3.5">
+          <div className="min-w-0">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-[#8d4e32]">
+              Travel dispatches
+            </p>
+            <h2 className="mt-1 font-display text-[1.35rem] leading-none text-charcoal">Notifications</h2>
+          </div>
+          <p className="shrink-0 pb-0.5 text-[11px] text-muted" aria-live="polite">
             {recentLoading ? "Checking…" : effectiveUnread > 0 ? `${effectiveUnread} unread` : "All caught up"}
           </p>
         </div>
@@ -124,14 +130,16 @@ export function NotificationBell({ account, variant, className = "" }: Props) {
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-line/70 px-3 py-2">
-          <button type="button" onClick={() => { void markAllRead(); }}
-            disabled={!hasUnread || markingAll}
-            className="min-h-11 rounded-md px-2 text-xs font-semibold text-forest hover:bg-sage/20 disabled:cursor-not-allowed disabled:opacity-50">
-            {markingAll ? "Marking…" : "Mark all as read"}
-          </button>
+          {showMarkAll ? (
+            <button type="button" onClick={() => { void markAllRead(); }}
+              disabled={markingAll}
+              className="min-h-11 rounded-[5px] px-2 text-[11px] font-semibold text-forest transition-colors hover:text-forest-deep hover:underline hover:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50">
+              {markingAll ? "Marking…" : "Mark all as read"}
+            </button>
+          ) : null}
           <Link href={notificationsPath(variant)} onClick={() => setOpen(false)}
-            className="flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-forest hover:bg-sage/20">
-            View all notifications
+            className="ml-auto flex min-h-11 items-center rounded-[5px] px-2 text-[11px] font-semibold text-forest transition-colors hover:text-forest-deep hover:underline hover:underline-offset-4">
+            {isEmpty ? "View notification history" : "View all notifications"}
           </Link>
         </div>
       </div>

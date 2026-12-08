@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import { Dancing_Script, Inter, Playfair_Display } from "next/font/google";
 import { FlashToast } from "@/components/flash-toast";
 import "lenis/dist/lenis.css";
 import "./globals.css";
@@ -19,6 +19,13 @@ const playfair = Playfair_Display({
   style: ["normal", "italic"],
 });
 
+const dancingScript = Dancing_Script({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-dancing",
+  display: "swap",
+  weight: "600",
+});
+
 export const metadata: Metadata = {
   title: {
     default: "Hành Trình — Vietnam, unhurried",
@@ -30,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${playfair.variable} h-full`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${playfair.variable} ${dancingScript.variable} h-full`}>
       <body className="flex min-h-full flex-col bg-ivory text-charcoal antialiased">
         <script
           dangerouslySetInnerHTML={{

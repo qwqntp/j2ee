@@ -30,7 +30,7 @@ import type { Booking } from "@/lib/types";
 import { openVnpayCheckout, vnpayCheckoutEnabled, vnpayReconcileError, vnpayReconcileNotice } from "@/lib/vnpay";
 import type { VnpayReconcileNotice } from "@/lib/vnpay";
 import { EmptyState } from "./empty-state";
-import { IconArrowRight } from "./icons";
+import { IconArrowRight, IconChevronLeft } from "./icons";
 import { TripDetailSkeleton } from "./skeleton";
 import { TourImage } from "./tour-image";
 import { TourRatings } from "./tour-ratings";
@@ -566,17 +566,46 @@ export function TripDetail({
           ) : null}
         </div>
 
-        <aside className="lg:sticky lg:top-28">
+        <aside>
           <div className="relative lg:-rotate-[0.8deg]">
             <span
               aria-hidden="true"
-              className="absolute left-1/2 top-0 z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_35%_28%,#d9695b_0%,#b23a2f_48%,#7f251d_100%)] shadow-[0_3px_6px_rgba(60,20,15,0.4)] ring-1 ring-[#7f251d]/30"
+              className="memorandum-pin-shadow absolute left-1/2 top-0 z-[9] -translate-x-1/2 translate-y-[0.2rem] rotate-[-2deg]"
             />
-            <div className="border border-forest/20 bg-[#fffdf6] px-5 pb-6 pt-7 shadow-[0_22px_44px_-34px_rgba(38,51,45,0.55)] sm:px-6">
-              <p className="eyebrow text-muted">Manage booking</p>
-              <p className="mt-2 text-xs leading-5 text-muted">
-                Payment and trip controls for this ticket.
-              </p>
+            <span
+              aria-hidden="true"
+              className="memorandum-pin absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2"
+            />
+            <div className="memorandum-paper relative px-5 pb-7 pt-6 sm:px-7 sm:pt-7">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 240 240"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1"
+                className="memorandum-watermark"
+              >
+                <path d="M40 166c-8-25 10-52 39-61 31-10 66 1 79 22 13 22 1 49-27 60-29 12-62 8-79-2-7-4-10-10-12-19Z" />
+                <path d="M57 161c-6-18 9-38 31-45 25-8 52 0 62 16 11 17 2 39-20 48-23 10-49 7-62-1-6-3-9-9-11-18Z" />
+                <path d="M76 156c-4-12 7-26 22-31 18-5 36 0 43 11 8 12 1 27-14 33-16 7-34 5-43-1-4-2-7-6-8-12Z" />
+                <path d="M96 151c-3-7 4-15 13-18 10-3 21 0 25 7 5 7 1 15-8 19-9 4-20 3-25-1-2-1-4-4-5-7Z" />
+                <path d="M121 183c18-4 31-15 38-29M54 196c22 6 51 5 76-3" />
+              </svg>
+              <div className="relative z-10">
+                <header className="memorandum-letterhead">
+                  <p className="memorandum-bureau">HÀNH TRÌNH · TRAVEL BUREAU</p>
+                  {booking.bookingCode ? (
+                    <p className="memorandum-ref">REF. {booking.bookingCode}</p>
+                  ) : null}
+                </header>
+                <div aria-hidden="true" className="memorandum-rule" />
+                <div className="mt-6">
+                  <p className="memorandum-kicker">Travel memorandum</p>
+                  <h2 className="memorandum-title">Manage Booking</h2>
+                  <p className="mt-2 text-xs leading-5 text-muted">
+                    Payment and trip controls for this ticket.
+                  </p>
+                </div>
 
           {cancelConflict ? (
             <div
@@ -604,8 +633,8 @@ export function TripDetail({
           ) : null}
 
           {booking.status === "PENDING" ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-terracotta">Payment pending</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label memorandum-label--terracotta">Payment pending</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Your seats are held. This booking stays pending until payment is confirmed.
               </p>
@@ -646,8 +675,8 @@ export function TripDetail({
               </button>
             </section>
           ) : booking.status === "PAID" ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-forest">Payment received</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label memorandum-label--forest">Payment received</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Paid in full. Confirm the booking to secure the trip.
               </p>
@@ -667,15 +696,16 @@ export function TripDetail({
                   <IconArrowRight className="h-4 w-4" />
                 </button>
                 {canViewInvoice(booking) ? (
-                  <Link href={`/invoices/${booking.id}`} className="btn-secondary w-full text-center">
+                  <Link href={`/invoices/${booking.id}`} className="memorandum-doc-link mt-1">
                     View invoice
+                    <IconArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 ) : null}
               </div>
             </section>
           ) : booking.status === "CONFIRMED" ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-forest">Booking confirmed</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label memorandum-label--forest">Booking confirmed</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Your seats are secured. Once the trip is over, you can mark the booking
                 completed.
@@ -703,27 +733,32 @@ export function TripDetail({
                   </p>
                 )}
                 {canViewInvoice(booking) ? (
-                  <Link href={`/invoices/${booking.id}`} className="btn-secondary w-full text-center">
+                  <Link href={`/invoices/${booking.id}`} className="memorandum-doc-link mt-1">
                     View invoice
+                    <IconArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 ) : null}
               </div>
             </section>
           ) : booking.status === "COMPLETED" ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-forest">Trip completed</p>
+            <section className="memorandum-section">
+              <p className="memorandum-status">
+                <span aria-hidden="true" className="memorandum-status__check">✓</span>
+                Trip completed
+              </p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 This journey is complete. Your invoice is available below.
               </p>
-              <Link href={`/invoices/${booking.id}`} className="btn-secondary mt-4 w-full text-center">
+              <Link href={`/invoices/${booking.id}`} className="memorandum-doc-link mt-4">
                 View invoice
+                <IconArrowRight className="h-3.5 w-3.5" />
               </Link>
             </section>
           ) : null}
 
           {canCancelBooking(booking) ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-terracotta">Need to change plans?</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label memorandum-label--terracotta">Need to change plans?</p>
               {confirming ? (
                 <div role="alert">
                   <p className="mt-2 text-sm leading-6 text-muted">
@@ -773,32 +808,33 @@ export function TripDetail({
               )}
             </section>
           ) : booking.status === "PAID" || booking.status === "CONFIRMED" ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-muted">Cancellation unavailable</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label">Cancellation unavailable</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Paid and confirmed bookings cannot be cancelled because refunds are not supported.
               </p>
             </section>
           ) : booking.status === "CANCELLED" ? (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-muted">Cancelled</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label">Cancelled</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 This booking is closed and its seats have been released.
               </p>
-              <Link href="/tours" className="btn-secondary mt-4 w-full">
+              <Link href="/tours" className="memorandum-doc-link mt-4">
                 Find another journey
+                <IconArrowRight className="h-3.5 w-3.5" />
               </Link>
             </section>
           ) : (
-            <section className="mt-6 border-t border-dashed border-forest/20 pt-5">
-              <p className="eyebrow text-forest">Need help?</p>
+            <section className="memorandum-section">
+              <p className="memorandum-label memorandum-label--forest">Need help?</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 To change a paid or confirmed booking, talk to us and we will find the best
                 option.
               </p>
               <a
                 href="mailto:hello@hanhtrinh.example"
-                className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-forest hover:underline"
+                className="memorandum-doc-link memorandum-doc-link--quiet mt-1"
               >
                 Contact us
                 <IconArrowRight className="h-4 w-4" />
@@ -806,17 +842,19 @@ export function TripDetail({
             </section>
           )}
 
-              <div className="mt-6 space-y-2 border-t border-dashed border-forest/20 pt-5">
+              <div className="memorandum-actions">
                 {tour ? (
-                  <Link href={`/tours/${tour.tourId}`} className="btn-secondary w-full">
-                    View journey
-                    <IconArrowRight className="h-4 w-4" />
+                  <Link href={`/tours/${tour.tourId}`} className="memorandum-primary group">
+                    <span>View journey</span>
+                    <IconArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </Link>
                 ) : null}
 
-                <Link href={basePath} className="btn-secondary w-full">
+                <Link href={basePath} className="memorandum-back mt-2">
+                  <IconChevronLeft className="h-3.5 w-3.5" />
                   Back to {backLabel.toLowerCase()}
                 </Link>
+              </div>
               </div>
             </div>
           </div>

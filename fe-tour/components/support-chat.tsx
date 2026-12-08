@@ -190,7 +190,7 @@ export function SupportChat() {
         aria-controls={PANEL_ID}
         aria-label={open ? "Close travel companion chat" : "Open travel companion chat"}
         onClick={() => setOpen((value) => !value)}
-        className="group fixed bottom-4 right-4 z-50 flex h-[52px] min-w-[52px] items-center justify-center gap-2.5 rounded-full bg-forest px-0 text-sm font-semibold text-white shadow-panel ring-1 ring-white/20 transition hover:bg-forest-deep active:scale-95 motion-reduce:active:scale-100 sm:bottom-5 sm:right-5 sm:min-w-[148px] sm:px-5"
+        className="group fixed bottom-4 right-4 z-50 flex h-[52px] min-w-[52px] print:hidden items-center justify-center gap-2.5 rounded-full bg-forest px-0 text-sm font-semibold text-white shadow-panel ring-1 ring-white/20 transition hover:bg-forest-deep active:scale-95 motion-reduce:active:scale-100 sm:bottom-5 sm:right-5 sm:min-w-[148px] sm:px-5"
       >
         <span className="relative transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transform-none" aria-hidden="true">
           {open ? <IconX className="h-5 w-5" /> : <IconChat className="h-5 w-5" />}
@@ -213,7 +213,7 @@ export function SupportChat() {
             id={PANEL_ID}
             role="dialog"
             aria-label="Travel companion chat"
-            className="fixed inset-x-3 bottom-20 z-50 flex h-[calc(100dvh-6.5rem)] max-h-[36rem] origin-bottom-right flex-col overflow-hidden rounded-[1.25rem] border border-forest/20 bg-ivory text-charcoal shadow-panel ring-1 ring-forest/10 sm:inset-x-auto sm:left-auto sm:bottom-24 sm:right-5 sm:h-[32rem] sm:w-[min(24rem,calc(100vw-2.5rem))]"
+            className="fixed inset-x-3 bottom-20 z-50 flex h-[calc(100dvh-6.5rem)] max-h-[36rem] print:hidden origin-bottom-right flex-col overflow-hidden rounded-[1.25rem] border border-forest/20 bg-ivory text-charcoal shadow-panel ring-1 ring-forest/10 sm:inset-x-auto sm:left-auto sm:bottom-24 sm:right-5 sm:h-[32rem] sm:w-[min(24rem,calc(100vw-2.5rem))]"
           >
             <div className="relative flex items-center gap-3 overflow-hidden bg-forest-deep px-4 py-3.5 text-white">
               <svg

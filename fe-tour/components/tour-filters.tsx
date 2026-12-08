@@ -121,13 +121,13 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
             <input type="search" maxLength={100} value={draft.keyword} onChange={(e) => change("keyword", e.target.value)} placeholder="Search a place or a mood" />
           </label>
           <div className="catalogue-desktop-filters">{fields("desktop")}</div>
-          <button type="button" className="catalogue-mobile-trigger" onClick={() => dialog.current?.showModal()}>Filters</button>
-          <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Filtering…" : "Apply filters"}</button>
+          <button type="button" className="catalogue-mobile-trigger" aria-haspopup="dialog" aria-controls="catalogue-filter-drawer" onClick={() => dialog.current?.showModal()}>Filters</button>
+          <button type="submit" className="catalogue-apply" disabled={pending}>{pending ? "Filtering…" : "Apply filters"}</button>
         </div>
         <p className="catalogue-filter-note">Price and date filters match the same upcoming departure.</p>
         {error ? <p role="alert" className="catalogue-filter-error">{error}</p> : null}
         <div className="catalogue-result-bar">
-          <p aria-live="polite">{countLabel}{active && countLabel ? " match your filters" : ""}</p>
+          <p aria-live="polite">{countLabel}{active && countLabel ? " matching your filters" : ""}</p>
           <label>Sort by
             <select value={draft.sort} onChange={(e) => changeSort(e.target.value as TourSort | "")} disabled={pending}>
               <option value="">Default order</option>
@@ -147,16 +147,19 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
           <Link href="/tours" className="catalogue-clear">Clear all</Link>
         </div>
       ) : null}
-      <dialog ref={dialog} data-lenis-prevent className="catalogue-drawer" aria-labelledby="catalogue-drawer-title">
+      <dialog ref={dialog} id="catalogue-filter-drawer" data-lenis-prevent className="catalogue-drawer" aria-labelledby="catalogue-drawer-title">
         <form onSubmit={apply}>
           <div className="catalogue-drawer-heading">
-            <h2 id="catalogue-drawer-title">Filter journeys</h2>
+            <div>
+              <p className="catalogue-eyebrow">Refine the collection</p>
+              <h2 id="catalogue-drawer-title">Filter journeys</h2>
+            </div>
             <button type="button" onClick={() => dialog.current?.close()} aria-label="Close filters">×</button>
           </div>
           <div className="catalogue-drawer-fields">{fields("mobile")}</div>
           <p className="catalogue-filter-note">Price and date filters match the same upcoming departure.</p>
           {error ? <p role="alert" className="catalogue-filter-error">{error}</p> : null}
-          <button type="submit" className="btn-primary" disabled={pending}>Apply filters</button>
+          <button type="submit" className="catalogue-apply" disabled={pending}>Apply filters</button>
         </form>
       </dialog>
     </div>

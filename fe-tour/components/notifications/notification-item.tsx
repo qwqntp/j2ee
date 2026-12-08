@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   formatRelativeTime,
+  notificationCategory,
   notificationHref,
   notificationVisual,
   type InAppNotification,
@@ -20,30 +21,38 @@ export function NotificationItem({ notification, variant, compact = false, onSel
   const unread = notification.readAt === null;
   const relative = formatRelativeTime(notification.createdAt);
   const classes = [
-    "flex w-full items-start gap-3 rounded-md text-left transition-colors",
-    compact ? "min-h-14 px-2.5 py-2.5" : "min-h-16 px-3 py-4 sm:px-4",
-    unread ? "border-l-2 border-forest bg-sage/15" : "border-l-2 border-transparent bg-transparent",
+    "group flex w-full items-start gap-3 text-left transition-colors",
+    compact ? "px-3.5 py-3" : "px-4 py-4",
+    unread ? "bg-[#efe8d8]/55" : "bg-transparent",
   ].join(" ");
-  const interactive = `${classes} hover:bg-sage/25`;
+  const interactive = `${classes} hover:bg-[#efe8d8]/80`;
 
   const content = (
     <>
-      <NotificationIcon visual={notificationVisual(notification.type)} />
+      <NotificationIcon
+        visual={notificationVisual(notification.type)}
+        className={compact ? "mt-0.5 size-8" : "mt-0.5 size-9"}
+      />
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2">
-          <span className="truncate text-sm font-semibold text-charcoal">{notification.title}</span>
+        <span className="flex items-center gap-2">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.17em] text-[#8d4e32]">
+            {notificationCategory(notification.type)}
+          </span>
+          {unread ? <span aria-hidden="true" className="size-1.5 rounded-full bg-terracotta" /> : null}
           {relative ? (
-            <time dateTime={notification.createdAt} className="ml-auto shrink-0 whitespace-nowrap text-[11px] text-muted">
+            <time dateTime={notification.createdAt} className="ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums text-muted">
               {relative}
             </time>
           ) : null}
         </span>
-        <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted sm:text-sm">
+        <span className="mt-1 block truncate text-sm font-semibold leading-snug text-charcoal">
+          {notification.title}
+        </span>
+        <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-muted">
           {notification.message}
         </span>
         {unread ? <span className="sr-only">Unread</span> : null}
       </span>
-      {unread ? <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-forest" /> : null}
     </>
   );
 

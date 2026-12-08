@@ -23,6 +23,33 @@ export function TourGridSkeleton({ count = 3 }: { count?: number }) {
   );
 }
 
+export function JourneyGridSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading journeys…</span>
+      <div className="catalogue-grid" aria-hidden="true">
+        {Array.from({ length: count }).map((_, index) => (
+          <div key={index} className="journey-entry">
+            <div className="journey-entry-media animate-pulse bg-sage/20" />
+            <div className="journey-entry-body">
+              <div className="flex items-center justify-between gap-4">
+                <div className="h-2.5 w-24 animate-pulse bg-sage/25" />
+                <div className="h-2.5 w-16 animate-pulse bg-sage/25" />
+              </div>
+              <div className="mt-4 h-6 w-3/4 animate-pulse bg-sage/25" />
+              <div className="mt-2 h-6 w-1/2 animate-pulse bg-sage/25" />
+              <div className="mt-6 flex justify-between gap-4 border-t border-line pt-4">
+                <div className="h-10 w-24 animate-pulse bg-sage/25" />
+                <div className="h-10 w-20 animate-pulse bg-sage/25" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function TourDetailSkeleton() {
   return (
     <div role="status" aria-live="polite" className="shell py-12 sm:py-16">

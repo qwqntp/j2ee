@@ -1183,4 +1183,36 @@ JOIN tours t ON t.tour_name = v.name
 JOIN tourist_destinations d ON d.destination_name = v.destination
 ON CONFLICT DO NOTHING;
 
+-- Demo notifications for the signed-in customer (idempotent by fixed event ids).
+INSERT INTO inapp_notifications
+    (recipient_id, event_id, event_type, title, message, resource_type, resource_id,
+     read_at, created_at, recipient_scope)
+SELECT a.account_id, v.event_id::uuid, v.event_type, v.title, v.message,
+       v.resource_type,
+       CASE WHEN v.resource_type = 'ACCOUNT' THEN a.account_id ELSE b.booking_id END,
+       v.read_at, v.created_at, 'OWNER'
+FROM (VALUES
+    ('11111111-1111-4111-8111-111111111101', 'DEPARTURE_REMINDER', 'Upcoming tour departure',
+     'Hội An - Đà Nẵng Cổ Kính is coming up. Review your meeting point and traveler details.',
+     'BOOKING', 'BK-DEMO-0004', NULL::timestamptz, now() - interval '3 hours'),
+    ('11111111-1111-4111-8111-111111111102', 'PAYMENT_SUCCEEDED', 'Payment received',
+     'We received ₫7,722,000 for Quy Nhơn - Kỳ Co Eo Gió. Your booking is confirmed.',
+     'BOOKING', 'BK-DEMO-0012', NULL::timestamptz, now() - interval '1 day'),
+    ('11111111-1111-4111-8111-111111111103', 'BOOKING_CONFIRMED', 'Booking confirmed',
+     'Hội An - Đà Nẵng Cổ Kính is confirmed. Your seats are secured.',
+     'BOOKING', 'BK-DEMO-0004', NULL::timestamptz, now() - interval '3 days'),
+    ('11111111-1111-4111-8111-111111111104', 'BOOKING_CREATED', 'Booking created',
+     'Hạ Long Di Sản 2N1Đ is reserved. Complete payment before the hold expires.',
+     'BOOKING', 'BK-DEMO-0015', now() - interval '6 days', now() - interval '6 days'),
+    ('11111111-1111-4111-8111-111111111105', 'BOOKING_CANCELLED', 'Booking cancelled',
+     'Vũng Tàu - Long Sơn Cuối Tuần was cancelled. Our travel desk can help you rebook.',
+     'BOOKING', 'BK-DEMO-0009', now() - interval '8 days', now() - interval '8 days'),
+    ('11111111-1111-4111-8111-111111111106', 'PAYMENT_SUCCEEDED', 'Payment received',
+     'We received ₫4,580,000 for Cần Thơ - Chợ Nổi Cái Răng. Thank you for travelling with Hành Trình.',
+     'BOOKING', 'BK-DEMO-0006', now() - interval '18 days', now() - interval '18 days')
+) AS v(event_id, event_type, title, message, resource_type, booking_code, read_at, created_at)
+JOIN accounts a ON a.username = 'demo_user3'
+LEFT JOIN bookings b ON b.booking_code = v.booking_code AND b.account_id = a.account_id
+ON CONFLICT (event_id, recipient_id) DO NOTHING;
+
 COMMIT;

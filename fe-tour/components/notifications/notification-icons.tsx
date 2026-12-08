@@ -24,23 +24,23 @@ const icons = {
 } satisfies Record<NotificationIconName, ComponentType<{ className?: string }>>;
 
 const toneClasses: Record<NotificationTone, string> = {
-  positive: "bg-sage/30 text-forest",
-  warning: "bg-terracotta/15 text-terracotta",
-  danger: "bg-terracotta/20 text-[#8d392a]",
-  neutral: "bg-sage/20 text-forest",
+  positive: "border-forest/20 bg-sage/25 text-forest",
+  warning: "border-[#8d4e32]/25 bg-terracotta/10 text-[#8d4e32]",
+  danger: "border-[#8d392a]/25 bg-terracotta/15 text-[#8d392a]",
+  neutral: "border-forest/15 bg-[#efe8d8]/60 text-forest",
 };
 
 export function NotificationIcon({
   visual,
-  className = "size-10",
+  className = "size-9",
 }: {
   visual: NotificationVisual;
   className?: string;
 }) {
   const Icon = icons[visual.icon];
   return (
-    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full ${toneClasses[visual.tone]} ${className}`}>
-      <Icon className="size-5" />
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full border ${toneClasses[visual.tone]} ${className}`}>
+      <Icon className="size-[17px]" />
     </span>
   );
 }

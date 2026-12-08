@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CatalogueAtlas } from "@/components/catalogue-atlas";
 import { EmptyState } from "@/components/empty-state";
+import { IconCompass } from "@/components/icons";
+import { JourneyEntry } from "@/components/journey-entry";
 import { Pagination } from "@/components/pagination";
-import { TourGridSkeleton } from "@/components/skeleton";
-import { TourCard } from "@/components/tour-card";
+import { JourneyGridSkeleton } from "@/components/skeleton";
 import { TourFiltersForm } from "@/components/tour-filters";
 import { ApiError } from "@/lib/api";
 import {
@@ -28,12 +30,26 @@ type Props = { searchParams: Promise<TourSearchParams> };
 export default function ToursPage({ searchParams }: Props) {
   return (
     <div className="catalogue-page">
-      <section className="shell catalogue-intro page-intro">
-        <h1>Journeys</h1>
-        <p>A small collection of routes we know well, with room to wander.</p>
+      <CatalogueAtlas />
+      <section className="shell catalogue-intro">
+        <div className="catalogue-intro-inner">
+          <div>
+            <p className="catalogue-eyebrow">Hành trình · The collection</p>
+            <h1>Journeys worth taking.</h1>
+          </div>
+          <div className="catalogue-intro-aside">
+            <span className="catalogue-mark" aria-hidden="true">
+              <IconCompass className="h-5 w-5" />
+            </span>
+            <p>
+              A collection of thoughtful journeys through Vietnam&apos;s landscapes, culture and
+              quieter corners.
+            </p>
+          </div>
+        </div>
       </section>
       <section className="shell catalogue-results">
-        <Suspense fallback={<TourGridSkeleton count={6} />}>
+        <Suspense fallback={<JourneyGridSkeleton count={6} />}>
           <TourResults searchParams={searchParams} />
         </Suspense>
       </section>
@@ -91,7 +107,7 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
       <TourFiltersForm key={buildTourHref(filters)} filters={filters} destinations={destinations} countLabel={countLabel} />
 
       {result.content.length === 0 ? (
-        <div className="mt-8">
+        <div className="catalogue-empty">
           <EmptyState
             title={outOfRange ? "No journeys on this page." : "No journeys found."}
             description={
@@ -113,9 +129,9 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
           />
         </div>
       ) : (
-        <div className="catalogue-grid mt-8 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="catalogue-grid">
           {result.content.map((tour) => (
-            <TourCard key={tour.id} tour={tour} />
+            <JourneyEntry key={tour.id} tour={tour} />
           ))}
         </div>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IconBellOff } from "@/components/icons";
+import { IconBell, IconCheck } from "@/components/icons";
 import { useSession } from "@/lib/auth";
 import {
   listNotifications,
@@ -29,12 +29,12 @@ export function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {
       <span className="sr-only">Loading notifications…</span>
       <div className="divide-y divide-line/60" aria-hidden="true">
         {Array.from({ length: rows }, (_, index) => (
-          <div key={index} className="flex items-start gap-3 px-2 py-4">
-            <span className="size-10 shrink-0 animate-pulse rounded-full bg-sage/25" />
+          <div key={index} className="flex items-start gap-3 px-3.5 py-4">
+            <span className="size-8 shrink-0 animate-pulse rounded-full bg-sage/25" />
             <span className="min-w-0 flex-1 space-y-2">
+              <span className="block h-2.5 w-1/4 animate-pulse rounded bg-sage/25" />
               <span className="block h-3.5 w-1/2 animate-pulse rounded bg-sage/25" />
               <span className="block h-3 w-11/12 animate-pulse rounded bg-sage/20" />
-              <span className="block h-3 w-3/4 animate-pulse rounded bg-sage/20" />
             </span>
           </div>
         ))}
@@ -45,13 +45,16 @@ export function NotificationListSkeleton({ rows = 4 }: { rows?: number }) {
 
 export function NotificationEmpty() {
   return (
-    <div role="status" className="px-4 py-12 text-center">
-      <span className="mx-auto mb-4 grid size-11 place-items-center rounded-full bg-sage/20 text-forest">
-        <IconBellOff className="size-5" />
+    <div role="status" className="px-5 py-9 text-center">
+      <span className="relative mx-auto mb-3 grid size-12 place-items-center rounded-full border border-line/80 bg-white/40 text-forest">
+        <IconBell className="size-5" />
+        <span className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full border-2 border-ivory bg-forest text-white">
+          <IconCheck className="size-2.5" />
+        </span>
       </span>
-      <p className="font-display text-xl text-charcoal">You&apos;re all caught up</p>
-      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">
-        Booking, payment and account updates will appear here when there is something new.
+      <p className="font-display text-lg text-charcoal">No new dispatches</p>
+      <p className="mx-auto mt-1.5 max-w-[19rem] text-[13px] leading-6 text-muted">
+        Your booking, payment and account updates will find their way here.
       </p>
     </div>
   );

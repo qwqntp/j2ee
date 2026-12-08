@@ -88,8 +88,27 @@ export function notificationVisual(type: string): NotificationVisual {
     case "BOOKING_CANCELLED": return { icon: "cancelled", tone: "danger" };
     case "BOOKING_EXPIRED": return { icon: "expired", tone: "warning" };
     case "DEPARTURE_RESCHEDULED": return { icon: "rescheduled", tone: "warning" };
+    case "DEPARTURE_REMINDER": return { icon: "rescheduled", tone: "neutral" };
+    case "PAYMENT_DEADLINE_REMINDER": return { icon: "expired", tone: "warning" };
     case "PASSWORD_CHANGED": return { icon: "security", tone: "neutral" };
     default: return { icon: "default", tone: "neutral" };
+  }
+}
+
+/** Short editorial label shown above each dispatch title. */
+export function notificationCategory(type: string): string {
+  switch (type) {
+    case "BOOKING_CREATED":
+    case "BOOKING_CONFIRMED":
+    case "BOOKING_CANCELLED":
+    case "BOOKING_EXPIRED": return "Booking";
+    case "PAYMENT_SUCCEEDED":
+    case "PAYMENT_FAILED":
+    case "PAYMENT_DEADLINE_REMINDER": return "Payment";
+    case "DEPARTURE_RESCHEDULED":
+    case "DEPARTURE_REMINDER": return "Departure";
+    case "PASSWORD_CHANGED": return "Account";
+    default: return "Update";
   }
 }
 

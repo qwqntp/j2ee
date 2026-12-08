@@ -23,7 +23,6 @@
 .details dd { line-height: 1.6; color: var(--color-muted); }
 .details dd a { display: flex; gap: .4rem; align-items: center; color: var(--color-forest); margin-top: .35rem; }
 .details dd a svg { width: 1rem; }
-.reviews > section { border: 0; border-top: 1px solid var(--color-line); background: transparent; padding: 2rem 0 0; }
 .aside { align-self: start; }
 .booking { padding: 1.75rem; background: white; border: 1px solid var(--color-line); }
 .booking h2 { font-family: var(--font-playfair), Georgia, serif; font-size: 1.7rem; }

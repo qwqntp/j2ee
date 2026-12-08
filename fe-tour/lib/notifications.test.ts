@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatRelativeTime,
   formatUnreadCount,
+  notificationCategory,
   notificationHref,
   notificationsPath,
   notificationVisual,
@@ -120,5 +121,23 @@ describe("event visuals", () => {
     ["", { icon: "default", tone: "neutral" }],
   ])("maps %s", (type, expected) => {
     expect(notificationVisual(type)).toEqual(expected);
+  });
+});
+
+describe("dispatch categories", () => {
+  it.each<[string, string]>([
+    ["BOOKING_CREATED", "Booking"],
+    ["BOOKING_CONFIRMED", "Booking"],
+    ["BOOKING_CANCELLED", "Booking"],
+    ["BOOKING_EXPIRED", "Booking"],
+    ["PAYMENT_SUCCEEDED", "Payment"],
+    ["PAYMENT_FAILED", "Payment"],
+    ["PAYMENT_DEADLINE_REMINDER", "Payment"],
+    ["DEPARTURE_RESCHEDULED", "Departure"],
+    ["DEPARTURE_REMINDER", "Departure"],
+    ["PASSWORD_CHANGED", "Account"],
+    ["SOMETHING_NEW", "Update"],
+  ])("labels %s as %s", (type, expected) => {
+    expect(notificationCategory(type)).toBe(expected);
   });
 });
