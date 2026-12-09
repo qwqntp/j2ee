@@ -7,7 +7,7 @@ import "./tour-gallery.module.css";
 
 const styles = new Proxy({} as Record<string, string>, { get: (_, key) => String(key) });
 
-export function TourGallery({ images, fallback, name }: { images: string[]; fallback: string | null; name: string }) {
+export function TourGallery({ images, fallback, name, caption }: { images: string[]; fallback: string | null; name: string; caption?: string }) {
   const pictures = images.length ? images : fallback ? [fallback] : [];
   const [index, setIndex] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,6 +36,7 @@ export function TourGallery({ images, fallback, name }: { images: string[]; fall
           </button>
         ))}
       </div>
+      {caption && <p className={styles.caption}>{caption}</p>}
       <dialog ref={dialog} data-lenis-prevent className={styles.viewer} aria-label={`${name} photo gallery`}
         onClose={() => trigger.current?.focus()}
         onKeyDown={(event) => {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { IconAlert, IconChat, IconCompass, IconCreditCard, IconSearch, IconSend, IconTicket, IconUser, IconX } from "@/components/icons";
+import { IconAlert, IconChevronLeft, IconCompass, IconCreditCard, IconSearch, IconSend, IconTicket, IconUser, IconX } from "@/components/icons";
 import { useSession } from "@/lib/auth";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion/config";
 import { isSameAccount, messagesForAccount, sendSupportMessage, supportErrorMessage } from "@/lib/support-chat";
@@ -76,6 +76,7 @@ export function SupportChat() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     setMessages([]);
@@ -84,6 +85,15 @@ export function SupportChat() {
     pendingRef.current = false;
     setOpen(false);
   }, [accountId]);
+
+  // The launcher is visibility:hidden while open, so returning focus must
+  // wait until the closed state has rendered it visible again.
+  useEffect(() => {
+    if (!open && wasOpenRef.current) {
+      launcherRef.current?.focus();
+    }
+    wasOpenRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -186,36 +196,52 @@ export function SupportChat() {
       <button
         ref={launcherRef}
         type="button"
+        data-open={open}
         aria-expanded={open}
         aria-controls={PANEL_ID}
         aria-label={open ? "Close travel companion chat" : "Open travel companion chat"}
         onClick={() => setOpen((value) => !value)}
-        className="group fixed bottom-4 right-4 z-50 flex h-[52px] min-w-[52px] print:hidden items-center justify-center gap-2.5 rounded-full bg-forest px-0 text-sm font-semibold text-white shadow-panel ring-1 ring-white/20 transition hover:bg-forest-deep active:scale-95 motion-reduce:active:scale-100 sm:bottom-5 sm:right-5 sm:min-w-[148px] sm:px-5"
+        className="companion-peek group fixed bottom-0 right-3 z-50 h-[88px] w-[196px] print:hidden rounded-t-xl bg-forest px-4 pt-3.5 text-white shadow-[0_-8px_20px_rgba(6,24,19,0.35)] ring-1 ring-white/15 hover:bg-forest-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta sm:right-5 sm:h-[96px] sm:w-[224px] sm:px-5"
       >
-        <span className="relative transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transform-none" aria-hidden="true">
-          {open ? <IconX className="h-5 w-5" /> : <IconChat className="h-5 w-5" />}
-          {!open ? (
-            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-300 ring-2 ring-forest" />
-          ) : null}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-[6px] top-[6px] bottom-0 rounded-t-[7px] border border-b-0 border-dashed border-white/30" />
+        <span className="relative z-10 flex w-full items-center gap-3">
+          <span aria-hidden="true" className="flex shrink-0">
+            <IconCompass className="h-6 w-6 text-white/85" />
+          </span>
+          <span className="min-w-0 flex-1 text-left leading-none">
+            <span className="block whitespace-nowrap text-[10px] font-semibold tracking-[0.2em] sm:text-[11px]">COMPANION</span>
+            <span className="mt-1.5 block whitespace-nowrap text-[7px] font-medium uppercase tracking-[0.12em] text-white/55 sm:text-[8px] sm:tracking-[0.16em]">Your travel journal</span>
+          </span>
+          <IconChevronLeft
+            aria-hidden="true"
+            className={`h-3.5 w-3.5 shrink-0 text-white/70 transition-transform duration-300 motion-reduce:transition-none ${open ? "-rotate-90" : "rotate-90 group-hover:-translate-y-0.5"}`}
+          />
         </span>
-        <span className="hidden sm:inline">{open ? "Close" : "Companion"}</span>
-        <span className="sr-only sm:hidden">{open ? "Close" : "Companion"}</span>
       </button>
 
       <AnimatePresence>
         {open ? (
           <motion.section
             key={PANEL_ID}
-            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.97 }}
-            transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE }}
+            initial={reduce ? false : { opacity: 0, y: 72, clipPath: "inset(100% 0% 0% 0%)" }}
+            animate={{ opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0%)" }}
+            exit={
+              reduce
+                ? undefined
+                : {
+                    opacity: 0,
+                    y: 56,
+                    clipPath: "inset(100% 0% 0% 0%)",
+                    transition: { duration: MOTION_DURATION.normal, ease: MOTION_EASE },
+                  }
+            }
+            transition={{ duration: MOTION_DURATION.editorial, ease: MOTION_EASE }}
             id={PANEL_ID}
             role="dialog"
             aria-label="Travel companion chat"
-            className="fixed inset-x-3 bottom-20 z-50 flex h-[calc(100dvh-6.5rem)] max-h-[36rem] print:hidden origin-bottom-right flex-col overflow-hidden rounded-[1.25rem] border border-forest/20 bg-ivory text-charcoal shadow-panel ring-1 ring-forest/10 sm:inset-x-auto sm:left-auto sm:bottom-24 sm:right-5 sm:h-[32rem] sm:w-[min(24rem,calc(100vw-2.5rem))]"
+            className="fixed inset-x-3 bottom-3 z-50 flex h-[min(36rem,calc(100dvh-4.5rem))] print:hidden origin-bottom flex-col overflow-hidden rounded-t-[1.25rem] rounded-b-lg border border-forest/25 bg-ivory text-charcoal shadow-panel ring-1 ring-forest/10 sm:inset-x-auto sm:bottom-5 sm:left-auto sm:right-5 sm:h-[min(32rem,calc(100dvh-4.5rem))] sm:w-[min(24rem,calc(100vw-2.5rem))]"
           >
-            <div className="relative flex items-center gap-3 overflow-hidden bg-forest-deep px-4 py-3.5 text-white">
+            <div className="relative flex items-center gap-3 overflow-hidden bg-forest-deep px-4 pb-[13px] pt-[11px] text-white">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 200 120"
@@ -259,7 +285,7 @@ export function SupportChat() {
               aria-label="Conversation"
               aria-busy={pending}
               data-lenis-prevent
-              className="support-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [overscroll-behavior:contain]"
+              className="support-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4 pt-3 [overscroll-behavior:contain]"
             >
               {isEmpty ? (
                 <div className="flex items-end gap-2">

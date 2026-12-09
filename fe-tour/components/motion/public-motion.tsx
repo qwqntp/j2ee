@@ -6,7 +6,6 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { shouldEnableSmoothScroll } from "@/lib/motion/config";
-import { shouldPinHomeStory } from "@/lib/motion/home-story";
 
 // GSAP's power2.out / power3.out easing curves as CSS/WAAPI beziers.
 const EASE_OUT = "cubic-bezier(0.215, 0.61, 0.355, 1)";
@@ -555,30 +554,6 @@ function MotionRuntime() {
             extraTriggers.push(trigger);
           });
 
-          mm.add("(min-width: 1024px)", () => {
-            if (!shouldPinHomeStory(window.innerWidth, reducedMotion)) return;
-            const story = root.querySelector<HTMLElement>(".home-story-chapters");
-            if (!story) return;
-            const chapters = gsap.utils.toArray<HTMLElement>(".home-story-chapter", story);
-            if (chapters.length < 2) return;
-            story.classList.add("is-pinned");
-            gsap.set(chapters.slice(1), { opacity: 0 });
-            const timeline = gsap.timeline({
-              scrollTrigger: {
-                trigger: story,
-                start: "center center",
-                end: "+=180%",
-                pin: true,
-                scrub: 0.5,
-                invalidateOnRefresh: true,
-              },
-            });
-            chapters.slice(1).forEach((chapter, index) => {
-              timeline.to(chapters[index], { opacity: 0, duration: 0.4 }, index)
-                .fromTo(chapter, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5 }, index);
-            });
-            return () => story.classList.remove("is-pinned");
-          });
           mm.add("(min-width: 768px)", () => {
             const animations: Animation[] = [];
             gsap.utils.toArray<HTMLElement>(".parallax img", root).forEach((img) => {

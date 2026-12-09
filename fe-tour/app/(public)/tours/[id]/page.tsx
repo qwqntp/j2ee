@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { IconCalendar, IconClock, IconMapPin, IconPhone, IconStar, IconUsers } from "@/components/icons";
+import { IconArrowRight, IconClock, IconMapPin, IconPhone, IconStar, IconUsers } from "@/components/icons";
 import { TourDetailSkeleton } from "@/components/skeleton";
 import { LiveDepartureSeats } from "@/components/live-departure-seats";
+import { ItineraryTimeline } from "@/components/itinerary-timeline";
 import { TourGallery } from "@/components/tour-gallery";
+import { TourImage } from "@/components/tour-image";
 import { TourRatings } from "@/components/tour-ratings";
 import { ApiError } from "@/lib/api";
 import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
@@ -25,6 +27,13 @@ export const metadata: Metadata = {
 };
 
 type Props = { params: Promise<{ id: string }> };
+
+// Drop a leading "Ngày N:" label only when it matches the item position;
+// the numbered waypoint already carries the day number.
+function stripDayPrefix(item: string, index: number): string {
+  const match = item.match(/^Ngày\s*(\d+)\s*:\s*/i);
+  return match && Number(match[1]) === index + 1 ? item.slice(match[0].length) : item;
+}
 
 export default function TourDetailPage({ params }: Props) {
   return <Suspense fallback={<TourDetailSkeleton />}><TourDetailContent params={params} /></Suspense>;
@@ -66,27 +75,31 @@ async function TourDetailContent({ params }: Props) {
             {tour.destinationNames.map((destination) => <span key={destination}><IconMapPin />{destination}</span>)}
           </div>
         </div>
-        <TourGallery images={tour.imageUrls} fallback={fallback} name={tour.name} />
+        <TourGallery images={tour.imageUrls} fallback={fallback} name={tour.name} caption={tour.destinationNames.length ? tour.destinationNames.join(" · ") : undefined} />
       </section>
 
       <div className={`shell ${styles.body}`}>
         <div className={styles.story}>
           {tour.itinerary.length > 0 && <section className={styles.section}>
             <h2>Your itinerary</h2>
-            <ol className={styles.timeline}>
-              {tour.itinerary.map((item, index) => <li key={`${index}-${item}`} className="reveal">
-                <span className={styles.day}>{String(index + 1).padStart(2, "0")}</span>
-                <div><h3>Day {index + 1}</h3><p>{item}</p></div>
+            <ItineraryTimeline className={styles.timeline}>
+              {tour.itinerary.map((item, index) => <li key={`${index}-${item}`}>
+                <div className={styles.rail} aria-hidden="true">
+                  <svg className={styles.waypoint} viewBox="0 0 44 44"><circle className={styles.waypointCircle} cx="22" cy="22" r="21" transform="rotate(-90 22 22)" /></svg>
+                  <span className={styles.dayNumber}>{String(index + 1).padStart(2, "0")}</span>
+                  {index < tour.itinerary.length - 1 && <svg className={styles.connectorSvg} viewBox="0 0 44 100" preserveAspectRatio="none"><path className={styles.connectorPath} d="M22 0 V100" vectorEffect="non-scaling-stroke" /></svg>}
+                </div>
+                <div className={styles.timelineBody}><h3>Day {String(index + 1).padStart(2, "0")}</h3><p>{stripDayPrefix(item, index)}</p></div>
               </li>)}
-            </ol>
+            </ItineraryTimeline>
           </section>}
           <section className={`${styles.section} reveal`}>
             <h2>Journey details</h2>
             <dl className={styles.details}>
-              {tour.accommodationName && <div><dt><IconStar /> Accommodation</dt><dd>{tour.accommodationName}{tour.accommodationType ? ` · ${tour.accommodationType}` : ""}{tour.accommodationRating != null ? ` · ${tour.accommodationRating} / 5` : ""}</dd></div>}
-              {tour.guideName && <div><dt><IconUsers /> Guide</dt><dd>{tour.guideName}{tour.guidePhone && <a href={`tel:${tour.guidePhone.replace(/\s/g, "")}`}><IconPhone /> {tour.guidePhone}</a>}</dd></div>}
-              {tour.destinationNames.length > 0 && <div><dt><IconMapPin /> Destinations</dt><dd>{tour.destinationNames.join(", ")}</dd></div>}
-              {tour.vehicleTypes.length > 0 && <div><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="14" rx="3" /><path d="M4 12h16M7 18v2m10-2v2M8 15h.01M16 15h.01" /></svg> Transport</dt><dd>{tour.vehicleTypes.join(", ")}</dd></div>}
+              {tour.accommodationName && <div><dt><IconStar /> Accommodation</dt><dd><strong className={styles.detailLead}>{tour.accommodationName}</strong>{(tour.accommodationType || tour.accommodationRating != null) && <span className={styles.detailMeta}> · {[tour.accommodationType, tour.accommodationRating != null ? `${tour.accommodationRating} / 5` : null].filter(Boolean).join(" · ")}</span>}</dd></div>}
+              {tour.guideName && <div><dt><IconUsers /> Guide</dt><dd><strong className={styles.detailLead}>{tour.guideName}</strong>{tour.guidePhone && <a href={`tel:${tour.guidePhone.replace(/\s/g, "")}`}><IconPhone /> {tour.guidePhone}</a>}</dd></div>}
+              {tour.destinationNames.length > 0 && <div><dt><IconMapPin /> Destinations</dt><dd>{tour.destinationNames.join(" · ")}</dd></div>}
+              {tour.vehicleTypes.length > 0 && <div><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="14" rx="3" /><path d="M4 12h16M7 18v2m10-2v2M8 15h.01M16 15h.01" /></svg> Transport</dt><dd>{tour.vehicleTypes.join(" · ")}</dd></div>}
               {!tour.accommodationName && !tour.guideName && !tour.destinationNames.length && !tour.vehicleTypes.length && <div><dd>Details will be confirmed when available.</dd></div>}
             </dl>
           </section>
@@ -94,16 +107,24 @@ async function TourDetailContent({ params }: Props) {
         </div>
         <aside className={styles.aside} aria-label="Booking summary">
           <div className={styles.booking}>
-            <h2>Plan your journey</h2>
-            {price !== null ? <p className={styles.price}><small>From</small> {formatPrice(price)} <small>per traveller</small></p> : <p className={styles.notice}>No available departures at present.</p>}
-            <dl className={styles.summary}>
-              {duration && <div><dt><IconClock /> Duration</dt><dd>{duration}</dd></div>}
-              {next && <div><dt><IconCalendar /> Next departure</dt><dd>{formatDate(next.startDate)}</dd></div>}
-              {next && <div><dt><IconUsers /> Group size</dt><dd>Up to {next.capacity}</dd></div>}
-              {next?.meetingPoint && <div><dt><IconMapPin /> Meeting point</dt><dd>{next.meetingPoint}</dd></div>}
-            </dl>
-            <Link href="#departures" className="btn-primary w-full">See departure dates</Link>
-            <p className={styles.paymentNotice}>{CHECKOUT_PAYMENT_NOTICE}</p>
+            <div className={styles.poster}>
+              <TourImage src={tour.imageUrls[0] ?? null} fallbackSrc={fallback} alt="" className={styles.posterImage} />
+              <p className={styles.annotation}><span aria-hidden="true" className={styles.annotationRule} />Destination · {tour.destinationNames[0] ?? "Vietnam"}</p>
+            </div>
+            <div className={styles.bookingBody}>
+              <p className={styles.kicker}><span aria-hidden="true" className={styles.kickerRule} />Plan your journey</p>
+              <h2>Your next journey.</h2>
+              {price !== null ? <p className={styles.price}><small>From · Per traveller</small><span>{formatPrice(price)}</span></p> : <p className={styles.notice}>No available departures at present.</p>}
+              <dl className={styles.summary}>
+                {duration && <div><dt>Duration</dt><dd>{duration}</dd></div>}
+                {next && <div><dt>Next departure</dt><dd>{formatDate(next.startDate)}</dd></div>}
+                {next && <div><dt>Group size</dt><dd>Up to {next.capacity}</dd></div>}
+                {next?.meetingPoint && <div className={styles.summaryWide}><dt>Meeting point</dt><dd>{next.meetingPoint}</dd></div>}
+              </dl>
+              <div className={styles.perforation} aria-hidden="true" />
+              <Link href="#departures" className="btn-primary w-full">See departure dates <IconArrowRight className="h-4 w-4" /></Link>
+              <p className={styles.paymentNotice}>{CHECKOUT_PAYMENT_NOTICE}</p>
+            </div>
           </div>
         </aside>
       </div>
