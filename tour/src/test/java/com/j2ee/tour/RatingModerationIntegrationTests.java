@@ -15,6 +15,7 @@ import com.j2ee.tour.repository.AccommodationRepository;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.TourDepartureRepository;
 import com.j2ee.tour.repository.TourGuideRepository;
+import com.j2ee.tour.repository.TourRatingRepository;
 import com.j2ee.tour.repository.TourRepository;
 import com.j2ee.tour.security.AuthPrincipal;
 import com.j2ee.tour.service.TourRatingService;
@@ -45,6 +46,7 @@ class RatingModerationIntegrationTests {
     @Autowired private AccountRepository accountRepository;
     @Autowired private AccommodationRepository accommodationRepository;
     @Autowired private TourGuideRepository tourGuideRepository;
+    @Autowired private TourRatingRepository tourRatingRepository;
     @Autowired private TourRepository tourRepository;
     @Autowired private TourDepartureRepository tourDepartureRepository;
 
@@ -89,8 +91,8 @@ class RatingModerationIntegrationTests {
 
         TourDeparture departure = new TourDeparture();
         departure.setTour(tour);
-        departure.setDepartureStartDate(LocalDateTime.now().plusDays(1));
-        departure.setDepartureEndDate(LocalDateTime.now().plusDays(3));
+        departure.setDepartureStartDate(LocalDateTime.now().minusDays(5));
+        departure.setDepartureEndDate(LocalDateTime.now().minusDays(3));
         departure.setDepartureCapacity(2);
         departure.setDepartureBookedSlots(0);
         departure.setDeparturePrice(new BigDecimal("500.00"));
@@ -132,5 +134,51 @@ class RatingModerationIntegrationTests {
         var publicPage = ratingService.list(tour.getTourId(), PageRequest.of(0, 20));
         assertEquals(1, publicPage.ratingCount());
         assertEquals(new BigDecimal("5.00"), publicPage.averageRating());
+    }
+
+    @Test
+    void completedBookingBeforeDepartureEndsCannotBeRated() {
+        TourDeparture departure = booking.getDeparture();
+        departure.setDepartureStartDate(LocalDateTime.now().plusDays(1));
+        departure.setDepartureEndDate(LocalDateTime.now().plusDays(3));
+        tourDepartureRepository.save(departure);
+        booking.setBookingStatus("COMPLETED");
+        booking = bookingRepository.save(booking);
+
+        ApiException error = assertThrows(ApiException.class, () -> ratingService.create(
+                tour.getTourId(), new TourRatingRequest(booking.getBookingId(), 5, "Great"), principal));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    }
+
+    @Test
+    void rejectedRatingIsExcludedFromPublicAverage() {
+        booking.setBookingStatus("COMPLETED");
+        booking = bookingRepository.save(booking);
+        var created = ratingService.create(tour.getTourId(),
+                new TourRatingRequest(booking.getBookingId(), 5, "Great"), principal);
+
+        var rating = tourRatingRepository.findById(created.id()).orElseThrow();
+        rating.setRatingStatus("REJECTED");
+        tourRatingRepository.save(rating);
+
+        var publicPage = ratingService.list(tour.getTourId(), PageRequest.of(0, 20));
+        assertEquals(0, publicPage.ratingCount());
+        assertEquals(new BigDecimal("0.00"), publicPage.averageRating());
+    }
+
+    @Test
+    void adminDeleteDropsPublicAverage() {
+        booking.setBookingStatus("COMPLETED");
+        booking = bookingRepository.save(booking);
+        var created = ratingService.create(tour.getTourId(),
+                new TourRatingRequest(booking.getBookingId(), 4, "Good"), principal);
+        assertEquals(1, ratingService.list(tour.getTourId(), PageRequest.of(0, 20)).ratingCount());
+
+        ratingService.delete(created.id());
+
+        var publicPage = ratingService.list(tour.getTourId(), PageRequest.of(0, 20));
+        assertEquals(0, publicPage.ratingCount());
+        assertEquals(new BigDecimal("0.00"), publicPage.averageRating());
     }
 }

@@ -1,5 +1,6 @@
 package com.j2ee.tour.controller;
 
+import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.common.GlobalExceptionHandler;
 import com.j2ee.tour.dto.response.TourRatingPageResponse;
 import com.j2ee.tour.dto.response.TourRatingResponse;
@@ -14,6 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -102,5 +104,32 @@ class TourRatingControllerTest {
                         .content("{\"bookingId\":30,\"rating\":5,\"comment\":\"Great\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.rating").value(5));
+    }
+
+    @Test
+    void ratingOfZeroIsRejected() throws Exception {
+        mockMvc.perform(post("/api/tours/1/ratings")
+                        .contentType("application/json")
+                        .content("{\"bookingId\":30,\"rating\":0,\"comment\":\"Bad\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ratingOfSixIsRejected() throws Exception {
+        mockMvc.perform(post("/api/tours/1/ratings")
+                        .contentType("application/json")
+                        .content("{\"bookingId\":30,\"rating\":6,\"comment\":\"Great\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void invalidSortPropertyReturnsBadRequest() throws Exception {
+        when(ratingService.list(eq(1L), any(Pageable.class)))
+                .thenThrow(new ApiException(HttpStatus.BAD_REQUEST,
+                        "Unsupported sort property: accountPassword"));
+
+        mockMvc.perform(get("/api/tours/1/ratings").param("sort", "accountPassword,desc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unsupported sort property: accountPassword"));
     }
 }

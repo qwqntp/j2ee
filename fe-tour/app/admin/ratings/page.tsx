@@ -3,7 +3,7 @@ import { AdminRatings } from "@/components/admin-ratings";
 
 export const metadata: Metadata = {
   title: "Admin ratings",
-  description: "Review and moderate tour ratings.",
+  description: "Delete tour ratings from public tour pages.",
 };
 
 

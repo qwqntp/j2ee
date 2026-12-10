@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import { ensureSession } from "@/lib/auth";
 import { ApiError, createTourRating, getTourRatings } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { ratingsPageControls, ratingsPageRequest } from "@/lib/tour-ratings";
+import {
+  ratingsListView,
+  ratingsPageControls,
+  ratingsPageRequest,
+  ratingsStateAfterCreate,
+  type RatingsListState,
+} from "@/lib/tour-ratings";
 import type { TourRatingPage } from "@/lib/types";
 
 type Props = {
@@ -80,7 +86,9 @@ function PostmarkWaves() {
 
 export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
   const [page, setPage] = useState<TourRatingPage | null>(null);
-  const [pageNumber, setPageNumber] = useState(0);
+  const [listState, setListState] = useState<RatingsListState>({ pageNumber: 0, reloadKey: 0 });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -90,12 +98,21 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
 
   useEffect(() => {
     let active = true;
-    const { page: requestedPage, size } = ratingsPageRequest(pageNumber);
+    const { page: requestedPage, size } = ratingsPageRequest(listState.pageNumber);
     getTourRatings(tourId, requestedPage, size)
-      .then((result) => { if (active) setPage(result); })
-      .catch(() => { if (active) setPage(null); });
+      .then((result) => {
+        if (!active) return;
+        setPage(result);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setPage(null);
+        setLoadError(err instanceof ApiError ? err.message : "Could not load reviews. Try again.");
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [tourId, pageNumber]);
+  }, [tourId, listState.pageNumber, listState.reloadKey]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,6 +132,9 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
         comment: comment.trim() || null,
       });
       setComment("");
+      setLoading(true);
+      setLoadError(null);
+      setListState((current) => ratingsStateAfterCreate(current));
       setNotice("Thanks — your rating is now public.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -129,6 +149,12 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
 
   const ratings = page?.content ?? [];
   const controls = page ? ratingsPageControls(page) : null;
+  const view = ratingsListView({
+    loading,
+    loadError,
+    hasPage: page != null,
+    ratingCount: page?.ratingCount ?? 0,
+  });
 
   return (
     <section className="postcard-paper rounded-[4px] border border-forest/25 p-6 sm:p-8">
@@ -138,7 +164,11 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
           <h2 className="mt-2 font-display text-2xl tracking-tight text-charcoal/90 sm:text-3xl">
             {page && page.ratingCount > 0
               ? `${page.averageRating.toFixed(2)} out of 5`
-              : "No reviews yet"}
+              : loadError && !page
+                ? "Reviews unavailable"
+                : loading && !page
+                  ? "Loading reviews…"
+                  : "No reviews yet"}
           </h2>
         </div>
         {page && page.ratingCount > 0 ? (
@@ -157,7 +187,30 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
         ) : null}
       </div>
 
-      {ratings.length ? (
+      {view === "loading" ? (
+        <div className="postcard vintage-postcard mt-6 p-5 pt-6 sm:p-6 sm:pt-7" aria-busy="true">
+          <p className="font-display text-sm italic leading-6 text-[#5b4a3a]">Loading reviews…</p>
+          <div aria-hidden="true" className="postcard-lines mt-4 min-h-14 border-t border-dashed border-[#8a6d4f]/40 pt-2" />
+        </div>
+      ) : view === "error" ? (
+        <div className="postcard vintage-postcard mt-6 p-5 pt-6 sm:p-6 sm:pt-7" role="alert">
+          <p className="font-script text-3xl leading-none text-forest/85">Could not load reviews</p>
+          <p className="mt-2 font-display text-sm italic leading-6 text-[#5b4a3a]">
+            {loadError} Your earlier postcards are safe — try loading them again.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setLoadError(null);
+              setListState((current) => ({ ...current, reloadKey: current.reloadKey + 1 }));
+            }}
+            className="btn-secondary min-h-11 mt-4 border-forest/35 bg-[#fffdf8] px-4 py-2 text-forest-deep shadow-sm hover:border-forest hover:bg-white"
+          >
+            Retry
+          </button>
+        </div>
+      ) : view === "list" ? (
         <ul className="mt-6 space-y-4">
           {ratings.map((ratingItem, index) => (
             <li key={ratingItem.id} className="postcard vintage-postcard p-4 pt-5 sm:p-5 sm:pt-6">
@@ -241,7 +294,11 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
             <button
               type="button"
               disabled={controls.previousDisabled}
-              onClick={() => setPageNumber((current) => Math.max(0, current - 1))}
+              onClick={() => {
+                setLoading(true);
+                setLoadError(null);
+                setListState((current) => ({ ...current, pageNumber: Math.max(0, current.pageNumber - 1) }));
+              }}
               className="btn-secondary min-h-11 border-forest/35 bg-[#fffdf8] px-4 py-2 text-forest-deep shadow-sm hover:border-forest hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
             >
               Previous
@@ -249,7 +306,11 @@ export function TourRatings({ tourId, bookingId, detailPage = false }: Props) {
             <button
               type="button"
               disabled={controls.nextDisabled}
-              onClick={() => setPageNumber((current) => current + 1)}
+              onClick={() => {
+                setLoading(true);
+                setLoadError(null);
+                setListState((current) => ({ ...current, pageNumber: current.pageNumber + 1 }));
+              }}
               className="btn-secondary min-h-11 border-forest/35 bg-[#fffdf8] px-4 py-2 text-forest-deep shadow-sm hover:border-forest hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
             >
               Next

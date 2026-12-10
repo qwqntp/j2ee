@@ -11,6 +11,7 @@ import {
   AdminTableRegion,
   AdminPagination,
 } from "@/components/admin/admin-ui";
+import { adminRatingsPageAfterDelete } from "@/lib/admin-ratings";
 import { ApiError, deleteRating, listAdminRatings } from "@/lib/api";
 import type { AdminTourRating } from "@/lib/types";
 
@@ -24,6 +25,8 @@ export function AdminRatings() {
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState("");
   const [tourId, setTourId] = useState("");
+  const [draftStatus, setDraftStatus] = useState("");
+  const [draftTourId, setDraftTourId] = useState("");
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [hasNext, setHasNext] = useState(false);
@@ -65,7 +68,12 @@ export function AdminRatings() {
       if (!session) return;
       await deleteRating(session.accessToken, id);
       publishFlash("Rating deleted.");
-      setReloadKey((key) => key + 1);
+      const nextPage = adminRatingsPageAfterDelete(page, ratings.length);
+      if (nextPage !== page) {
+        setPage(nextPage);
+      } else {
+        setReloadKey((key) => key + 1);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not delete the rating. Try again.");
     } finally {
@@ -77,25 +85,30 @@ export function AdminRatings() {
     <div>
       <AdminPageHeading
         title="Tour ratings"
-        description="Reviews appear on public tour pages as soon as travellers submit them. Delete a review to remove it."
+        description="Reviews are public as soon as travellers submit them — there is no moderation step. Delete a review to remove it."
         action={<button type="button" onClick={() => setReloadKey((key) => key + 1)} className="btn-secondary min-h-0 px-4 py-2 text-xs">Refresh</button>}
       />
 
       <form aria-label="Filter ratings" className="admin-filter-bar admin-toolbar mt-5"
-        onSubmit={(event) => { event.preventDefault(); setPage(0); setReloadKey((key) => key + 1); }}>
+        onSubmit={(event) => {
+          event.preventDefault();
+          setStatus(draftStatus);
+          setTourId(draftTourId);
+          setPage(0);
+          setReloadKey((key) => key + 1);
+        }}>
         <div className="admin-toolbar-row">
           <label className="admin-toolbar-control">Status
-            <select className="field" value={status}
-              onChange={(event) => { setStatus(event.target.value); setPage(0); }}>
+            <select className="field" value={draftStatus}
+              onChange={(event) => setDraftStatus(event.target.value)}>
               <option value="">All statuses</option>
-              <option value="PENDING">PENDING</option>
               <option value="APPROVED">APPROVED</option>
               <option value="REJECTED">REJECTED</option>
             </select>
           </label>
           <label className="admin-toolbar-control">Tour ID
-            <input type="number" min={1} className="field" value={tourId}
-              onChange={(event) => { setTourId(event.target.value); setPage(0); }} />
+            <input type="number" min={1} className="field" value={draftTourId}
+              onChange={(event) => setDraftTourId(event.target.value)} />
           </label>
           <button type="submit" className="btn-secondary min-h-0 px-4 py-2 text-xs">Apply</button>
         </div>
@@ -129,14 +142,14 @@ export function AdminRatings() {
                     <td className="px-3 py-3">
                       <AdminStatusBadge
                         tone={rating.status === "APPROVED" ? "positive"
-                          : rating.status === "REJECTED" ? "danger" : "warning"}
+                          : rating.status === "REJECTED" ? "danger" : "neutral"}
                       >
                         {rating.status}
                       </AdminStatusBadge>
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" disabled={busyId === rating.id}
+                        <button type="button" disabled={busyId !== null}
                           onClick={() => void remove(rating.id)}
                           className="btn-secondary min-h-0 px-3 py-1 text-xs text-terracotta">Delete</button>
                       </div>

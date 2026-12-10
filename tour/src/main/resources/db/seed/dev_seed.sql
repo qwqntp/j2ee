@@ -492,8 +492,8 @@ WHERE b.booking_code LIKE 'BK-DEMO-%'
   AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id = b.booking_id);
 
 -- demo ratings for the three COMPLETED bookings
-INSERT INTO tour_ratings (tour_id, account_id, booking_id, rating_value, rating_comment, rating_created_at)
-SELECT t.tour_id, b.account_id, b.booking_id, v.rating, v.comment, NOW() - (v.days_ago || ' days')::interval
+INSERT INTO tour_ratings (tour_id, account_id, booking_id, rating_value, rating_comment, rating_status, rating_created_at)
+SELECT t.tour_id, b.account_id, b.booking_id, v.rating, v.comment, 'APPROVED', NOW() - (v.days_ago || ' days')::interval
 FROM (VALUES
   ('BK-DEMO-0006', 5, 'Tour miền Tây dễ thương, cô hướng dẫn viên nhiệt tình, đồ ăn ngon!', 47),
   ('BK-DEMO-0007', 4, 'Biển đẹp, lịch trình hợp lý. Hơi đông người vào cuối tuần nhưng vẫn rất đáng tiền.', 13),

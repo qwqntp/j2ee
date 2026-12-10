@@ -24,10 +24,17 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.Set;
 
 @Service
 public class TourRatingService {
+
+    private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of(
+            "ratingCreatedAt", "ratingId", "ratingValue");
+    private static final Set<String> ALLOWED_STATUSES = Set.of(
+            "APPROVED", "REJECTED", "PENDING");
 
     private final TourRatingRepository ratingRepository;
     private final BookingRepository bookingRepository;
@@ -47,6 +54,9 @@ public class TourRatingService {
     @Transactional
     public TourRatingResponse create(Long tourId, TourRatingRequest request,
                                      AuthPrincipal principal) {
+        if (principal == null || principal.id() == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
         tourRepository.findById(tourId)
                 .orElseThrow(() -> new NoSuchElementException("Tour not found"));
         Booking booking = bookingRepository.findById(request.bookingId())
@@ -66,6 +76,11 @@ public class TourRatingService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Booking does not belong to this tour");
         }
+        if (booking.getDeparture().getDepartureEndDate() == null
+                || !booking.getDeparture().getDepartureEndDate().isBefore(LocalDateTime.now(clock))) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Only completed journeys can be rated");
+        }
         if (ratingRepository.existsByBookingBookingId(booking.getBookingId())) {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Booking has already been rated");
@@ -84,6 +99,7 @@ public class TourRatingService {
 
     @Transactional(readOnly = true)
     public TourRatingPageResponse list(Long tourId, Pageable pageable) {
+        requireAllowedSort(pageable);
         tourRepository.findById(tourId)
                 .orElseThrow(() -> new NoSuchElementException("Tour not found"));
 
@@ -118,7 +134,8 @@ public class TourRatingService {
 
     @Transactional(readOnly = true)
     public PageResponse<AdminTourRatingResponse> listAll(Pageable pageable, String status, Long tourId) {
-        String normalized = status == null || status.isBlank() ? null : status.trim();
+        requireAllowedSort(pageable);
+        String normalized = normalizeStatus(status);
         Page<TourRating> page = tourId != null && normalized != null
                 ? ratingRepository.findByTourTourIdAndRatingStatus(tourId, normalized, pageable)
                 : tourId != null
@@ -127,6 +144,30 @@ public class TourRatingService {
                         ? ratingRepository.findByRatingStatus(normalized, pageable)
                         : ratingRepository.findAll(pageable);
         return PageResponse.from(page, AdminTourRatingResponse::from);
+    }
+
+    private String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        String normalized = status.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_STATUSES.contains(normalized)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Unknown rating status: " + status.trim());
+        }
+        return normalized;
+    }
+
+    private void requireAllowedSort(Pageable pageable) {
+        if (pageable == null || !pageable.getSort().isSorted()) {
+            return;
+        }
+        for (Sort.Order order : pageable.getSort()) {
+            if (!ALLOWED_SORT_PROPERTIES.contains(order.getProperty())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "Unsupported sort property: " + order.getProperty());
+            }
+        }
     }
 
     @Transactional

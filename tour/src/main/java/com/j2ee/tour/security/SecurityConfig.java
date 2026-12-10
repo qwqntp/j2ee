@@ -180,6 +180,8 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/support/chat")
                         .hasRole("USER")
+                        .requestMatchers(HttpMethod.POST, "/api/tours/*/ratings")
+                        .hasAnyRole("ADMIN", "USER")
                         .anyRequest().authenticated();
                 })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

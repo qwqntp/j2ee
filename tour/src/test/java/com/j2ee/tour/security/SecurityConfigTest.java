@@ -5,6 +5,7 @@ import com.j2ee.tour.common.GlobalExceptionHandler;
 import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.controller.AdminBookingController;
 import com.j2ee.tour.controller.AdminController;
+import com.j2ee.tour.controller.AdminRatingController;
 import com.j2ee.tour.controller.AuthController;
 import com.j2ee.tour.controller.BookingController;
 import com.j2ee.tour.controller.InvoiceController;
@@ -13,6 +14,7 @@ import com.j2ee.tour.controller.MockPaymentController;
 import com.j2ee.tour.controller.ProfileController;
 import com.j2ee.tour.controller.PspPaymentCallbackController;
 import com.j2ee.tour.controller.SupportChatController;
+import com.j2ee.tour.controller.TourRatingController;
 import com.j2ee.tour.dto.request.AdminBookingFilter;
 import com.j2ee.tour.dto.request.PaymentCallbackRequest;
 import com.j2ee.tour.dto.request.ChangePasswordRequest;
@@ -35,7 +37,9 @@ import com.j2ee.tour.service.InvoiceService;
 import com.j2ee.tour.service.InAppNotificationService;
 import com.j2ee.tour.service.PaymentService;
 import com.j2ee.tour.service.ProfileService;
+import com.j2ee.tour.dto.response.TourRatingResponse;
 import com.j2ee.tour.service.SupportChatService;
+import com.j2ee.tour.service.TourRatingService;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -68,6 +72,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -78,9 +83,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {AuthController.class, AdminController.class,
-        AdminBookingController.class, BookingController.class, InvoiceController.class,
+        AdminBookingController.class, AdminRatingController.class, BookingController.class, InvoiceController.class,
         MockPaymentController.class, ProfileController.class, InAppNotificationController.class,
-        PspPaymentCallbackController.class, SupportChatController.class})
+        PspPaymentCallbackController.class, SupportChatController.class, TourRatingController.class})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
@@ -140,6 +145,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private SupportChatService supportChatService;
+
+    @MockitoBean
+    private TourRatingService ratingService;
 
     @BeforeEach
     void dbBackedPrincipals() {
@@ -708,6 +716,67 @@ class SecurityConfigTest {
     @Test
     void anonymousCannotReadBookingPaymentHistory() throws Exception {
         mockMvc.perform(get("/api/bookings/42/payments"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anonymousCannotCreateRating() throws Exception {
+        mockMvc.perform(post("/api/tours/1/ratings")
+                        .contentType("application/json")
+                        .content("{\"bookingId\":30,\"rating\":5}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staffCannotCreateRating() throws Exception {
+        when(jwtService.parse("staff-token"))
+                .thenReturn(new AuthPrincipal(3L, "staff", "ROLE_STAFF"));
+        when(currentAccountService.load(3L))
+                .thenReturn(new AuthPrincipal(3L, "staff", "ROLE_STAFF"));
+
+        mockMvc.perform(post("/api/tours/1/ratings")
+                        .header("Authorization", "Bearer staff-token")
+                        .contentType("application/json")
+                        .content("{\"bookingId\":30,\"rating\":5}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void userCanCreateRating() throws Exception {
+        when(jwtService.parse("user-token"))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+        when(ratingService.create(eq(1L), any(), any(AuthPrincipal.class)))
+                .thenReturn(new TourRatingResponse(7L, 1L, 5, "Great", "APPROVED", LocalDateTime.now()));
+
+        mockMvc.perform(post("/api/tours/1/ratings")
+                        .header("Authorization", "Bearer user-token")
+                        .contentType("application/json")
+                        .content("{\"bookingId\":30,\"rating\":5,\"comment\":\"Great\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.rating").value(5));
+    }
+
+    @Test
+    void userCannotListAdminRatings() throws Exception {
+        when(jwtService.parse("user-token"))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+
+        mockMvc.perform(get("/api/admin/ratings").header("Authorization", "Bearer user-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void userCannotDeleteAdminRating() throws Exception {
+        when(jwtService.parse("user-token"))
+                .thenReturn(new AuthPrincipal(1L, "user01", "ROLE_USER"));
+
+        mockMvc.perform(delete("/api/admin/ratings/7").header("Authorization", "Bearer user-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymousCannotListAdminRatings() throws Exception {
+        mockMvc.perform(get("/api/admin/ratings"))
                 .andExpect(status().isUnauthorized());
     }
 }

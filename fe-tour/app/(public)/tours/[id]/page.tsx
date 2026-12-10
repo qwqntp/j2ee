@@ -103,7 +103,7 @@ async function TourDetailContent({ params }: Props) {
               {!tour.accommodationName && !tour.guideName && !tour.destinationNames.length && !tour.vehicleTypes.length && <div><dd>Details will be confirmed when available.</dd></div>}
             </dl>
           </section>
-          <section className={`${styles.reviews} reveal`}><TourRatings tourId={tour.id} detailPage /></section>
+          <section className={`${styles.reviews} reveal`}><TourRatings key={tour.id} tourId={tour.id} detailPage /></section>
         </div>
         <aside className={styles.aside} aria-label="Booking summary">
           <div className={styles.booking}>

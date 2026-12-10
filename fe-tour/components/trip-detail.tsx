@@ -559,9 +559,9 @@ export function TripDetail({
             ) : null}
           </article>
 
-          {tour && canRateBooking(booking.status) ? (
+          {tour && canRateBooking(booking.status, tour.endDate) ? (
             <div className="mt-8">
-              <TourRatings tourId={tour.tourId} bookingId={booking.id} />
+              <TourRatings key={tour.tourId} tourId={tour.tourId} bookingId={booking.id} />
             </div>
           ) : null}
         </div>
