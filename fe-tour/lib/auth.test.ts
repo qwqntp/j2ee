@@ -285,5 +285,83 @@ describe("auth session", () => {
     expect(auth.getStoredSession()).toBeNull();
     expect(data.get("tour_access_token")).toBe("legacy-bearer");
   });
+
+  it("reuses a freshly validated session instead of calling /me again", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    api.getMe.mockResolvedValue(account);
+    const auth = await import("./auth");
+
+    const first = await auth.ensureSession();
+    const second = await auth.ensureSession();
+
+    expect(api.getMe).toHaveBeenCalledTimes(1);
+    expect(second?.account.username).toBe(first?.account.username);
+  });
+
+  it("revalidates after the freshness window expires", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    api.getMe.mockResolvedValue(account);
+    const auth = await import("./auth");
+    let now = 1_800_000_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      await auth.ensureSession();
+      now += 61_000;
+      await auth.ensureSession();
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    expect(api.getMe).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not reuse freshness after a transient /me failure", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    const { ApiError } = await import("./api");
+    api.getMe.mockRejectedValueOnce(new ApiError(500, "boom")).mockResolvedValue(account);
+    const auth = await import("./auth");
+
+    const first = await auth.ensureSession();
+    const second = await auth.ensureSession();
+
+    expect(first).toEqual(session);
+    expect(api.getMe).toHaveBeenCalledTimes(2);
+    expect(second?.account.username).toBe("lan");
+  });
+
+  it("treats a just-completed sign-in as validated", async () => {
+    installBrowser();
+    api.login.mockResolvedValue(session);
+    const auth = await import("./auth");
+
+    await auth.signIn({ username: "lan", password: "secret" });
+    const current = await auth.ensureSession();
+
+    expect(api.getMe).not.toHaveBeenCalled();
+    expect(current?.account.username).toBe("lan");
+  });
+
+  it("revalidates when the stored account changes in another tab", async () => {
+    const data = installBrowser();
+    seedSession(data, session);
+    api.getMe.mockResolvedValue(account);
+    const auth = await import("./auth");
+    await auth.ensureSession();
+
+    const otherAccount: Account = { ...account, id: 2, username: "bao" };
+    data.set("tour_account", JSON.stringify(otherAccount));
+    data.set("tour_csrf_token", "other-csrf");
+    const storageListener = (window.addEventListener as unknown as { mock: { calls: Array<[string, (event: { key: string }) => void]> } }).mock.calls.find(([type]) => type === "storage")?.[1];
+    storageListener?.({ key: "tour_account" });
+    api.getMe.mockResolvedValue(otherAccount);
+
+    const current = await auth.ensureSession();
+
+    expect(api.getMe).toHaveBeenCalledTimes(2);
+    expect(current?.account.id).toBe(2);
+  });
 });
 

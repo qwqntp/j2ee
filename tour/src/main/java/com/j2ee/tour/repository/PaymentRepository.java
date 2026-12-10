@@ -39,11 +39,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             + "and p.paymentMethod = 'VNPAY' and p.paymentProviderTxnId like 'VNP%'")
     boolean existsUnresolvedVnpayAttempt(@Param("bookingId") Long bookingId);
 
-    long countByPaymentStatus(String status);
-
-    @Query("select coalesce(sum(payment.paymentAmount), 0) from Payment payment "
+    @Query("select count(payment), coalesce(sum(payment.paymentAmount), 0) from Payment payment "
             + "where payment.paymentStatus = :status")
-    BigDecimal sumByPaymentStatus(@Param("status") String status);
+    Object[] aggregateByPaymentStatus(@Param("status") String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select payment from Payment payment where payment.paymentId = :id")
@@ -59,14 +57,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     BigDecimal sumSuccessfulPayments(@Param("bookingId") Long bookingId,
                                      @Param("excludePaymentId") Long excludePaymentId);
 
-    @Query("select coalesce(sum(p.paymentAmount), 0) from Payment p "
+    @Query("select count(p), coalesce(sum(p.paymentAmount), 0) from Payment p "
             + "where p.paymentStatus = 'SUCCESS' and p.paymentPaidAt between :from and :to")
-    BigDecimal sumSuccessfulPaymentsBetween(@Param("from") LocalDateTime from,
-                                            @Param("to") LocalDateTime to);
-
-    @Query("select count(p) from Payment p "
-            + "where p.paymentStatus = 'SUCCESS' and p.paymentPaidAt between :from and :to")
-    long countSuccessfulPaymentsBetween(@Param("from") LocalDateTime from,
+    Object[] aggregateSuccessfulBetween(@Param("from") LocalDateTime from,
                                         @Param("to") LocalDateTime to);
 
     @Query("select p.booking.departure.tour.tourId, p.booking.departure.tour.tourName, "

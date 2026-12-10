@@ -34,7 +34,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>,
 
     boolean existsByDepartureDepartureId(Long departureId);
 
-    long countByBookingStatus(String status);
+    @Query("select b.bookingStatus, count(b) from Booking b group by b.bookingStatus")
+    List<Object[]> countByBookingStatusGrouped();
 
     @Query("select b.departure.tour.tourId, b.departure.tour.tourName, count(b), "
             + "coalesce(sum(b.bookingTotalAmount), 0) from Booking b "

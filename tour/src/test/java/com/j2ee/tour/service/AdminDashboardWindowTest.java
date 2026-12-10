@@ -48,6 +48,12 @@ class AdminDashboardWindowTest {
         when(paymentRepository.findFailedBetween(any(LocalDateTime.class), any(LocalDateTime.class),
                 any(org.springframework.data.domain.Pageable.class)))
                 .thenReturn(List.of());
+        when(bookingRepository.countByBookingStatusGrouped()).thenReturn(List.of());
+        when(paymentRepository.aggregateSuccessfulBetween(any(LocalDateTime.class), any(LocalDateTime.class)))
+                .thenReturn(new Object[]{0L, BigDecimal.ZERO});
+        when(tourRepository.aggregateTourCounts("OPEN")).thenReturn(new Object[]{0L, 0L});
+        when(departureRepository.countUpcomingAggregate(any(LocalDateTime.class), any(LocalDateTime.class), eq(1)))
+                .thenReturn(new Object[]{0L, 0L, 0L});
 
         AdminStatsResponse stats = service.stats(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
 

@@ -65,24 +65,14 @@ public interface TourDepartureRepository extends JpaRepository<TourDeparture, Lo
     @Query("select departure from TourDeparture departure where departure.departureId = :id")
     Optional<TourDeparture> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("select count(d) from TourDeparture d "
+    @Query("select count(d), "
+            + "coalesce(sum(case when d.departureCapacity - d.departureBookedSlots <= :remaining then 1 else 0 end), 0), "
+            + "coalesce(sum(case when d.departureCapacity - d.departureBookedSlots <= 0 then 1 else 0 end), 0) "
+            + "from TourDeparture d "
             + "where d.departureStartDate >= :from and d.departureStartDate < :to "
             + "and d.departureStatus in ('OPEN','FULL')")
-    long countUpcomingOpen(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
-
-    @Query("select count(d) from TourDeparture d "
-            + "where d.departureStartDate >= :from and d.departureStartDate < :to "
-            + "and d.departureCapacity - d.departureBookedSlots <= :remaining "
-            + "and d.departureStatus in ('OPEN','FULL')")
-    long countUpcomingCapacityAtMost(@Param("remaining") int remaining,
-                                     @Param("from") LocalDateTime from,
-                                     @Param("to") LocalDateTime to);
-
-    @Query("select count(d) from TourDeparture d "
-            + "where d.departureStartDate >= :from and d.departureStartDate < :to "
-            + "and d.departureCapacity - d.departureBookedSlots <= 0 "
-            + "and d.departureStatus in ('OPEN','FULL')")
-    long countUpcomingSoldOut(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    Object[] countUpcomingAggregate(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                    @Param("remaining") int remaining);
 
     @Query("select d.departureId, d.tour.tourId, d.tour.tourName, d.departureStartDate, "
             + "d.departureCapacity, d.departureCapacity - d.departureBookedSlots, d.departureStatus "

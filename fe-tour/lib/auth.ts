@@ -22,16 +22,36 @@ export { getStoredSession, useSession };
 
 let sessionCheck: Promise<AuthSession | null> | null = null;
 let sessionEpoch = 0;
+let validatedAccountId: number | null = null;
+let validatedAt = 0;
+
+const SESSION_FRESH_MS = 60_000;
+
+function markSessionValidated(accountId: number): void {
+  validatedAccountId = accountId;
+  validatedAt = Date.now();
+}
+
+function clearSessionValidation(): void {
+  validatedAccountId = null;
+  validatedAt = 0;
+}
+
+function hasFreshValidation(accountId: number): boolean {
+  return validatedAccountId === accountId && Date.now() - validatedAt < SESSION_FRESH_MS;
+}
 
 export function saveSession(session: AuthSession): void {
   sessionEpoch += 1;
   sessionCheck = null;
+  markSessionValidated(session.account.id);
   saveStoredSession(session);
 }
 
 export function clearSession(): void {
   sessionEpoch += 1;
   sessionCheck = null;
+  clearSessionValidation();
   clearStoredSession();
 }
 
@@ -77,6 +97,10 @@ export async function signOut(): Promise<void> {
 
 export function ensureSession(): Promise<AuthSession | null> {
   if (sessionCheck) return sessionCheck;
+  const stored = getStoredSession();
+  if (stored && hasFreshValidation(stored.account.id)) {
+    return Promise.resolve(stored);
+  }
   const epoch = sessionEpoch;
   const pending = resolveSession(epoch);
   sessionCheck = pending;
@@ -92,7 +116,9 @@ async function resolveSession(epoch: number): Promise<AuthSession | null> {
     try {
       const account = await getMe();
       if (epoch !== sessionEpoch) return getStoredSession();
-      return updateStoredAccount(stored.account.id, account);
+      const updated = updateStoredAccount(stored.account.id, account);
+      if (updated) markSessionValidated(updated.account.id);
+      return updated;
     } catch (error) {
       if (epoch !== sessionEpoch) return getStoredSession();
       if (!isUnauthorized(error)) {

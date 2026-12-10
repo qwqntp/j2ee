@@ -56,19 +56,10 @@ class AdminStatsServiceTest {
 
     @Test
     void statsReturnsExplicitZeroState() {
-        when(bookingRepository.count()).thenReturn(0L);
-        when(bookingRepository.countByBookingStatus("PENDING")).thenReturn(0L);
-        when(bookingRepository.countByBookingStatus("PAID")).thenReturn(0L);
-        when(bookingRepository.countByBookingStatus("CONFIRMED")).thenReturn(0L);
-        when(bookingRepository.countByBookingStatus("COMPLETED")).thenReturn(0L);
-        when(bookingRepository.countByBookingStatus("CANCELLED")).thenReturn(0L);
-        when(paymentRepository.countByPaymentStatus("SUCCESS")).thenReturn(0L);
-        when(paymentRepository.sumByPaymentStatus("SUCCESS")).thenReturn(null);
-        when(tourRepository.count()).thenReturn(0L);
-        when(tourRepository.countByTourStatus("OPEN")).thenReturn(0L);
-        when(departureRepository.countUpcomingOpen(any(), any())).thenReturn(0L);
-        when(departureRepository.countUpcomingCapacityAtMost(eq(1), any(), any())).thenReturn(0L);
-        when(departureRepository.countUpcomingSoldOut(any(), any())).thenReturn(0L);
+        when(bookingRepository.countByBookingStatusGrouped()).thenReturn(List.of());
+        when(paymentRepository.aggregateByPaymentStatus("SUCCESS")).thenReturn(new Object[]{0L, BigDecimal.ZERO});
+        when(tourRepository.aggregateTourCounts("OPEN")).thenReturn(new Object[]{0L, 0L});
+        when(departureRepository.countUpcomingAggregate(any(), any(), eq(1))).thenReturn(new Object[]{0L, 0L, 0L});
         when(bookingRepository.findTopToursByBookingCount(any())).thenReturn(List.of());
         when(departureRepository.findCapacityRisks(any(), anyInt(), any())).thenReturn(List.of());
 
@@ -87,18 +78,15 @@ class AdminStatsServiceTest {
 
     @Test
     void statsReturnsPopulatedValues() {
-        when(bookingRepository.countByBookingStatus("PENDING")).thenReturn(2L);
-        when(bookingRepository.countByBookingStatus("PAID")).thenReturn(1L);
-        when(bookingRepository.countByBookingStatus("CONFIRMED")).thenReturn(0L);
-        when(bookingRepository.countByBookingStatus("COMPLETED")).thenReturn(1L);
-        when(bookingRepository.countByBookingStatus("CANCELLED")).thenReturn(0L);
-        when(paymentRepository.countByPaymentStatus("SUCCESS")).thenReturn(2L);
-        when(paymentRepository.sumByPaymentStatus("SUCCESS")).thenReturn(new BigDecimal("150.00"));
-        when(tourRepository.count()).thenReturn(4L);
-        when(tourRepository.countByTourStatus("OPEN")).thenReturn(1L);
-        when(departureRepository.countUpcomingOpen(any(), any())).thenReturn(7L);
-        when(departureRepository.countUpcomingCapacityAtMost(eq(1), any(), any())).thenReturn(3L);
-        when(departureRepository.countUpcomingSoldOut(any(), any())).thenReturn(1L);
+        when(bookingRepository.countByBookingStatusGrouped()).thenReturn(List.<Object[]>of(
+                new Object[]{"PENDING", 2L},
+                new Object[]{"PAID", 1L},
+                new Object[]{"COMPLETED", 1L}));
+        when(paymentRepository.aggregateByPaymentStatus("SUCCESS"))
+                .thenReturn(new Object[]{2L, new BigDecimal("150.00")});
+        when(tourRepository.aggregateTourCounts("OPEN")).thenReturn(new Object[]{4L, 1L});
+        when(departureRepository.countUpcomingAggregate(any(), any(), eq(1)))
+                .thenReturn(new Object[]{7L, 3L, 1L});
         when(bookingRepository.findTopToursByBookingCount(any())).thenReturn(List.<Object[]>of(
                 new Object[]{1L, "Da Nang", 3L, new BigDecimal("300.00")}));
         when(departureRepository.findCapacityRisks(any(), anyInt(), any())).thenReturn(List.<Object[]>of(

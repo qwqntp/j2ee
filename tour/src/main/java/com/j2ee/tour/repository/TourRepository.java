@@ -5,6 +5,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -20,5 +22,6 @@ public interface TourRepository extends JpaRepository<Tour, Long>, TourSearchRep
 
     boolean existsByTourIdAndTourStatus(Long tourId, String tourStatus);
 
-    long countByTourStatus(String tourStatus);
+    @Query("select count(t), coalesce(sum(case when t.tourStatus = :status then 1 else 0 end), 0) from Tour t")
+    Object[] aggregateTourCounts(@Param("status") String status);
 }

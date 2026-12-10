@@ -8,11 +8,17 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -46,6 +52,94 @@ class CurrentAccountServiceTest {
                 .thenReturn(Optional.of(account(8L, "disabled", "ROLE_ADMIN", 0, 1)));
 
         assertUnauthorized(() -> service.load(8L));
+    }
+
+    @Test
+    void cachesPrincipalWithinTtl() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-10T00:00:00Z"));
+        CurrentAccountService caching = new CurrentAccountService(accountRepository, clock);
+        when(accountRepository.findById(7L))
+                .thenReturn(Optional.of(account(7L, "user07", "ROLE_STAFF", 1, 1)));
+
+        AuthPrincipal first = caching.load(7L);
+        AuthPrincipal second = caching.load(7L);
+
+        assertThat(second).isEqualTo(first);
+        verify(accountRepository, times(1)).findById(7L);
+    }
+
+    @Test
+    void reloadsPrincipalAfterTtlExpires() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-10T00:00:00Z"));
+        CurrentAccountService caching = new CurrentAccountService(accountRepository, clock);
+        when(accountRepository.findById(7L))
+                .thenReturn(Optional.of(account(7L, "user07", "ROLE_STAFF", 1, 1)));
+
+        caching.load(7L);
+        clock.advance(Duration.ofSeconds(31));
+        caching.load(7L);
+
+        verify(accountRepository, times(2)).findById(7L);
+    }
+
+    @Test
+    void cachesPrincipalsPerAccountId() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-10T00:00:00Z"));
+        CurrentAccountService caching = new CurrentAccountService(accountRepository, clock);
+        when(accountRepository.findById(7L))
+                .thenReturn(Optional.of(account(7L, "user07", "ROLE_STAFF", 1, 1)));
+        when(accountRepository.findById(8L))
+                .thenReturn(Optional.of(account(8L, "user08", "ROLE_USER", 1, 1)));
+
+        caching.load(7L);
+        caching.load(8L);
+        caching.load(7L);
+        caching.load(8L);
+
+        verify(accountRepository, times(1)).findById(7L);
+        verify(accountRepository, times(1)).findById(8L);
+    }
+
+    @Test
+    void doesNotCacheRejectedAccounts() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-12-10T00:00:00Z"));
+        CurrentAccountService caching = new CurrentAccountService(accountRepository, clock);
+        when(accountRepository.findById(9L))
+                .thenReturn(Optional.of(account(9L, "disabled", "ROLE_ADMIN", 0, 1)))
+                .thenReturn(Optional.of(account(9L, "enabled", "ROLE_ADMIN", 1, 1)));
+
+        assertUnauthorized(() -> caching.load(9L));
+        AuthPrincipal principal = caching.load(9L);
+
+        assertThat(principal.username()).isEqualTo("enabled");
+        verify(accountRepository, times(2)).findById(9L);
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant now;
+
+        private MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        private void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 
     private static void assertUnauthorized(ThrowingCallable action) {
