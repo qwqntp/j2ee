@@ -1,0 +1,203 @@
+Redesign the Website into an Immersive Editorial Travel Experience
+Use the attached reference screenshot as the primary visual and interaction inspiration.
+I want to transform the website into a premium, immersive travel experience inspired by high-end travel editorial websites such as Niarra.
+This is not simply a visual refresh. The goal is to create a cinematic, storytelling-driven browsing experience with sophisticated scroll-based animations, beautiful imagery, refined typography, and fluid transitions.
+The four signature motion effects — Hero Parallax, Image Reveal, Pinned Storytelling, and Text Stagger Reveal — are explicit implementation requirements, not optional suggestions.
+1. Overall Art Direction
+Establish a visual direction centered around:
+•	Cinematic travel photography and full-bleed landscape imagery.
+•	Elegant editorial layouts with generous whitespace.
+•	Large, expressive serif headlines paired with clean sans-serif supporting text.
+•	Minimal, sophisticated navigation.
+•	Natural, earthy color tones with restrained dark green accents.
+•	Smooth, intentional motion rather than excessive decorative animation.
+The result should feel premium, immersive, calm, and visually memorable.
+Avoid generic SaaS layouts, conventional card-heavy sections, excessive borders, and overly dense content.
+2. Cinematic Hero Section
+Redesign the landing page hero as a full-viewport visual experience.
+Requirements:
+•	Use a high-quality landscape image or video as the background, covering the entire viewport.
+•	Apply a carefully balanced dark overlay or gradient to maintain text readability without hiding the scenery.
+•	Place the navigation transparently over the hero.
+•	Center a large editorial headline with elegant serif typography.
+•	Combine a short uppercase eyebrow label, expressive headline, and optional supporting copy.
+•	Introduce subtle entrance animations for the eyebrow, headline, and supporting elements.
+•	Include a cinematic scroll indicator near the bottom.
+•	Include an optional play-video interaction if suitable video assets are available.
+The hero should immediately establish an emotional connection with the destination.
+Signature Effect 1: Hero Parallax
+Implement a cinematic parallax experience:
+•	The background image should move at a slower rate than the foreground content as the user scrolls.
+•	Introduce a subtle scale transformation on the background to create a sense of depth.
+•	Animate the headline and supporting content independently from the background.
+•	Gradually fade and translate hero content as the user leaves the hero section.
+•	Create a seamless transition into the next section without abrupt visual changes.
+Keep the effect restrained and natural. The background should remain visually stable rather than appearing to move excessively.
+3. Navigation Design
+Create a minimal floating navigation experience.
+•	Transparent navigation over the hero.
+•	White or high-contrast navigation text depending on the background.
+•	Refined spacing and understated hover transitions.
+•	On scrolling past the hero, transition into a more readable sticky navigation state.
+•	Avoid abrupt changes in background, position, or dimensions.
+•	Ensure the navigation remains accessible and usable on mobile.
+4. Scroll-driven Animations and Storytelling
+This is one of the most important parts of the redesign.
+I want the website to feel alive as the user scrolls through it.
+Signature Effect 2: Image Reveal
+Implement cinematic image reveal animations throughout selected content sections.
+•	Use clip-path, masking, or carefully controlled scale transformations to reveal images as they enter the viewport.
+•	Images may reveal vertically, horizontally, or through a subtle expanding mask depending on their composition.
+•	Use a smooth easing curve and natural duration.
+•	Combine image reveals with subtle parallax where appropriate.
+•	Ensure the image is fully visible once the reveal finishes.
+•	Avoid using the same reveal direction and timing for every image.
+Prioritize large destination photographs and editorial feature images rather than animating every small thumbnail.
+Signature Effect 3: Pinned Storytelling
+Create at least one meaningful pinned storytelling section to make the browsing experience more immersive.
+Potential implementation:
+•	Pin a featured destination section while the user scrolls through its content.
+•	Progressively reveal different destination images, descriptions, or visual elements as the scroll position changes.
+•	Alternatively, use a controlled horizontal image/story progression inside a vertically scrolling section.
+•	Synchronize text and image transitions so they feel like parts of one narrative.
+•	Release the pinned section naturally when the story is complete.
+Requirements:
+•	The user must remain in control of the scrolling experience.
+•	Avoid excessive pinning or unnecessarily long scroll distances.
+•	Do not introduce horizontal overflow or trap users in a scrolling interaction.
+•	On mobile, simplify or disable complex pinning when it would harm usability or performance.
+Use pinned storytelling as a deliberate visual highlight, not as a layout pattern for every section.
+Signature Effect 4: Text Stagger Reveal
+Use sophisticated typography animations to enhance the editorial feel.
+•	Reveal important headlines line by line or word by word.
+•	Introduce supporting paragraphs with subtle staggered vertical movement and opacity transitions.
+•	Animate eyebrow labels independently from the main heading.
+•	Use carefully controlled delays so the text feels coordinated rather than slow.
+•	Keep text readable and avoid excessive character-by-character animations.
+•	Trigger animations based on the element's viewport visibility or scroll progress where appropriate.
+Use this effect for the hero headline, brand introduction, destination titles, and selected section headings.
+Additional Motion Treatments
+Combine the four signature effects with:
+•	Subtle image hover scaling.
+•	Smooth section transitions.
+•	Staggered content reveals.
+•	Gentle parallax between foreground and background elements.
+•	Refined navigation transitions.
+•	Subtle opacity and transform animations.
+Avoid making every element move simultaneously. Establish a clear motion hierarchy and give the user visual breathing room.
+5. Recommended Page Structure
+Build a cohesive landing-page experience using the following structure where appropriate:
+01. Cinematic Hero
+•	Full-screen landscape image or video.
+•	Transparent navigation.
+•	Large editorial headline.
+•	Hero Parallax and Text Stagger Reveal.
+02. Brand Introduction / Travel Philosophy
+•	Editorial typography.
+•	Generous whitespace.
+•	Large supporting image.
+•	Text Stagger Reveal and Image Reveal.
+03. Featured Destinations
+•	Visually rich destination layouts.
+•	Large landscape imagery.
+•	Elegant titles and supporting information.
+•	Image Reveal and subtle hover interactions.
+04. Immersive Destination Story
+•	A carefully designed Pinned Storytelling experience.
+•	Progressively changing imagery and text.
+•	Smooth transitions synchronized with scroll progress.
+05. Curated Travel Experiences
+•	Editorial layouts rather than conventional repetitive cards.
+•	Strong imagery and refined content hierarchy.
+•	Subtle reveal and hover interactions.
+06. Travel Stories / Journal
+•	Beautiful editorial image compositions.
+•	Clear typography and understated interactions.
+07. Closing Call-to-Action
+•	Strong visual composition.
+•	Clear and elegant call-to-action.
+•	Smooth entrance animation.
+08. Refined Footer
+•	Clean information hierarchy.
+•	Consistent typography and spacing.
+•	Subtle interaction feedback.
+Preserve relevant existing content and functionality. Do not invent business information, destinations, prices, or travel claims.
+The sections should feel like chapters of one continuous journey rather than disconnected website components.
+6. Motion Design Principles
+Animation quality is more important than animation quantity.
+Motion should follow a consistent visual language:
+•	Smooth easing curves.
+•	Natural movement and restrained transforms.
+•	Consistent animation timing.
+•	Clear entrance and exit behavior.
+•	Scroll-linked animations where they provide meaningful visual feedback.
+•	Trigger-based animations for content that does not need continuous scroll synchronization.
+Prioritize the four signature effects:
+1.	Hero Parallax — establish depth and atmosphere.
+2.	Image Reveal — create cinematic transitions between visual sections.
+3.	Pinned Storytelling — make selected destination content feel like an interactive narrative.
+4.	Text Stagger Reveal — give typography an elegant editorial entrance.
+Avoid:
+•	Excessive bouncing.
+•	Unnecessary rotation.
+•	Random floating elements.
+•	Aggressive parallax.
+•	Long delays that make the website feel unresponsive.
+•	Animations that interfere with reading or navigation.
+•	Repetitive animation patterns across every section.
+7. Technical Implementation
+Before implementing, inspect the existing codebase, framework, dependencies, component structure, and current page layout.
+Choose an animation approach that fits the existing architecture:
+•	Reuse the animation library already installed when practical.
+•	Consider GSAP with ScrollTrigger for complex pinned and scroll-linked storytelling sequences.
+•	Consider Framer Motion / Motion for component-level transitions and simpler scroll effects.
+•	Do not introduce multiple animation libraries without a clear reason.
+Implementation requirements:
+•	Use performant transforms and opacity animations wherever possible.
+•	Avoid expensive layout recalculations during scrolling.
+•	Avoid excessive scroll event listeners.
+•	Avoid unnecessary scroll hijacking.
+•	Clean up animation instances and observers correctly.
+•	Prevent layout shifts during image loading.
+•	Use responsive image sizes and appropriate loading strategies.
+•	Respect prefers-reduced-motion.
+•	Ensure animations degrade gracefully on mobile and lower-powered devices.
+•	Avoid conflicts between overlapping scroll-triggered animations.
+•	Ensure pinned sections have correct start/end positions and release behavior.
+8. Responsive Experience
+Do not simply shrink the desktop design.
+For mobile:
+•	Maintain the cinematic hero experience.
+•	Adjust typography and image positioning for portrait screens.
+•	Simplify complex pinned animations where necessary.
+•	Avoid horizontal overflow and scroll-jank.
+•	Keep navigation, calls to action, and content fully accessible.
+•	Prioritize smooth performance over visual effects.
+9. Implementation Constraints
+•	Preserve existing business logic, routing, APIs, and functional interactions.
+•	Do not break destination filtering, search, booking, or other existing functionality.
+•	Reuse existing content and assets where appropriate.
+•	Do not rebuild unrelated pages unnecessarily.
+•	Keep components reusable and maintainable.
+•	Maintain consistent visual language throughout the website.
+10. Testing and Final Quality Expectations
+The finished result should look and feel like a premium travel brand website, not a standard travel booking template.
+Prioritize:
+1.	Visual storytelling.
+2.	Cinematic photography.
+3.	Sophisticated typography.
+4.	Fluid scroll-driven motion.
+5.	Strong composition and spacing.
+6.	Responsive performance.
+7.	Functional reliability.
+After implementation:
+•	Test the complete page through actual scrolling at desktop and mobile viewport sizes.
+•	Verify all four signature effects individually and in combination.
+•	Check that pinned sections release correctly.
+•	Verify image loading and reveal behavior.
+•	Inspect navigation transitions between hero and scrolled states.
+•	Ensure text remains readable throughout animations.
+•	Test reduced-motion behavior.
+•	Confirm that existing filtering, search, booking, and navigation functionality still works.
+Do not stop after creating a static visual redesign. Implement the actual interactions and animations, then validate the experience through real browser interaction.
+The final experience should feel like exploring a beautifully art-directed travel documentary — immersive, fluid, elegant, and effortless.
