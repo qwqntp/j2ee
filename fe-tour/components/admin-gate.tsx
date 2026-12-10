@@ -24,6 +24,21 @@ export function useAdminAccess() {
   return access;
 }
 
+/**
+ * A validated session stays reusable for the same account inside the recheck
+ * window. Stored session objects are rebuilt on every validation (fresh
+ * account payload, possibly rotated CSRF token), so freshness keys on the
+ * account id, never on object identity.
+ */
+export function isFreshAdminValidation(
+  validated: AuthSession,
+  current: AuthSession | null,
+  recheckAt: number,
+  now: number,
+): boolean {
+  return current !== null && validated.account.id === current.account.id && now < recheckAt;
+}
+
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null | undefined>(undefined);
   const stored = useSession();
@@ -38,7 +53,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
       setSession(null);
       return null;
     }
-    if (cached?.session && cached.session === current && Date.now() < cached.recheckAt) {
+    if (cached?.session && isFreshAdminValidation(cached.session, current, cached.recheckAt, Date.now())) {
       return cached.session;
     }
 
