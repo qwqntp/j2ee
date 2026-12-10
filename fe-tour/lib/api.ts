@@ -66,7 +66,11 @@ export class ApiError extends Error {
 const BASE_URL = (
   process.env.API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:8080"
+  // Production builds default to the deployed backend until the hosting
+  // environment sets NEXT_PUBLIC_API_URL; dev/test keep the local backend.
+  (process.env.NODE_ENV === "production"
+    ? "https://be-tour-cb9a2402bda7.herokuapp.com"
+    : "http://localhost:8080")
 ).replace(/\/$/, "");
 
 type RequestOptions = {
