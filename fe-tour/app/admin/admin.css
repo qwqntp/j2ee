@@ -380,6 +380,21 @@
   --admin-motion: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes adminContentIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes adminDialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes adminBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .admin-workspace :is(.btn-primary, .btn-secondary, .admin-row-action, .admin-danger-action,
     .admin-destructive, .admin-toolbar-ghost, .admin-copy-action, .admin-pagination button) {
@@ -393,6 +408,30 @@
 
   .admin-workspace :is(.admin-panel, .admin-stat-card, .admin-analytics-panel) {
     transition: box-shadow 200ms ease, transform 200ms var(--admin-motion), border-color 200ms ease;
+  }
+
+  .admin-content > * {
+    animation: adminContentIn 180ms ease-out;
+  }
+
+  .admin-content dialog {
+    animation: adminDialogIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .admin-content dialog::backdrop {
+    animation: adminBackdropIn 200ms ease-out;
+  }
+
+  .admin-sidebar nav a svg {
+    transition: transform 150ms var(--admin-motion);
+  }
+
+  .admin-sidebar nav a:hover svg {
+    transform: translateX(2px);
+  }
+
+  .admin-table > table > tbody > tr {
+    transition: background-color 120ms ease;
   }
 }
 
