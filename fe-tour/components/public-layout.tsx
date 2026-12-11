@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { PublicMotionProvider } from "@/components/motion/public-motion";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -18,7 +19,10 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <SiteFooter />
-        <SupportChat />
+        {/* usePathname needs a Suspense boundary under cacheComponents. */}
+        <Suspense fallback={null}>
+          <SupportChat />
+        </Suspense>
       </PublicMotionProvider>
     </div>
   );
