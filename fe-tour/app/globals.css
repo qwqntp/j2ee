@@ -283,14 +283,17 @@ button.brochure-index-btn:hover { color: var(--color-forest); }
 .brochure-nav:hover { background: var(--color-forest); color: var(--color-ivory); }
 .brochure-progress { flex: 1; height: 2px; margin-left: .5rem; background: var(--color-line); }
 .brochure-progress span { display: block; height: 100%; background: var(--color-terracotta); }
-.companion-peek { transform: translateY(31px); visibility: visible; transition: transform .5s cubic-bezier(.22, 1, .36, 1) var(--peek-delay, 0s), visibility 0s linear var(--peek-vis-delay, 0s); background-image: linear-gradient(165deg, rgba(255, 255, 255, .07), transparent 45%), radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1.4px); background-size: auto, 21px 21px; }
+.companion-peek { --peek-offset: 23px; --peek-hover: 13px; transform: translateY(var(--peek-offset)); visibility: visible; transition: transform .5s cubic-bezier(.22, 1, .36, 1) var(--peek-delay, 0s), visibility 0s linear var(--peek-vis-delay, 0s); background-image: linear-gradient(165deg, rgba(255, 255, 255, .07), transparent 45%), radial-gradient(rgba(255, 255, 255, .035) 1px, transparent 1.4px); background-size: auto, 21px 21px; }
 .companion-peek[data-open="true"] { transform: translateY(105%); visibility: hidden; pointer-events: none; --peek-vis-delay: .45s; }
 .companion-peek[data-open="false"] { --peek-delay: .28s; }
 .companion-peek::before { content: ""; position: absolute; top: 0; right: 6px; width: 8px; height: 28px; background: var(--color-terracotta); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); opacity: .92; }
-.companion-peek[data-open="false"]:hover { transform: translateY(21px); }
+.companion-peek[data-open="false"]:hover { transform: translateY(var(--peek-hover)); }
+@media (min-width: 640px) {
+  .companion-peek { --peek-offset: 31px; --peek-hover: 21px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .companion-peek { transition: none; --peek-delay: 0s; --peek-vis-delay: 0s; }
-  .companion-peek[data-open="false"]:hover { transform: translateY(31px); }
+  .companion-peek[data-open="false"]:hover { transform: translateY(var(--peek-offset)); }
 }
 @media (max-width: 560px) {
   .brochure-tape { width: 62px; height: 20px; }
