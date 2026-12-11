@@ -28,25 +28,39 @@ class SupportTourToolsTest {
         when(tourService.listTours(eq(0), eq(5), any()))
                 .thenReturn(new PageResponse<>(List.of(), 0, 5, 0, 0, true));
 
-        tools.searchTours("Hoi An", new BigDecimal("3000000"));
+        tools.searchTours("Hoi An", new BigDecimal("3000000"), null);
 
         ArgumentCaptor<TourSearchCriteria> captor = ArgumentCaptor.forClass(TourSearchCriteria.class);
         verify(tourService).listTours(eq(0), eq(5), captor.capture());
         assertThat(captor.getValue().keyword()).isEqualTo("Hoi An");
         assertThat(captor.getValue().maxPrice()).isEqualByComparingTo(new BigDecimal("3000000"));
+        assertThat(captor.getValue().sort()).isEqualTo(TourSearchCriteria.Sort.DEFAULT);
     }
 
     @Test
-    void searchToursTruncatesKeywordAndDropsNegativeMaxPrice() {
+    void searchToursTruncatesKeywordAndDropsNegativeMaxPriceAndUnknownSort() {
         when(tourService.listTours(eq(0), eq(5), any()))
                 .thenReturn(new PageResponse<>(List.of(), 0, 5, 0, 0, true));
 
-        tools.searchTours("x".repeat(200), new BigDecimal("-1"));
+        tools.searchTours("x".repeat(200), new BigDecimal("-1"), "bogus");
 
         ArgumentCaptor<TourSearchCriteria> captor = ArgumentCaptor.forClass(TourSearchCriteria.class);
         verify(tourService).listTours(eq(0), eq(5), captor.capture());
         assertThat(captor.getValue().keyword()).hasSize(100);
         assertThat(captor.getValue().maxPrice()).isNull();
+        assertThat(captor.getValue().sort()).isEqualTo(TourSearchCriteria.Sort.DEFAULT);
+    }
+
+    @Test
+    void searchToursPassesPriceSortThrough() {
+        when(tourService.listTours(eq(0), eq(5), any()))
+                .thenReturn(new PageResponse<>(List.of(), 0, 5, 0, 0, true));
+
+        tools.searchTours(null, null, "priceDesc");
+
+        ArgumentCaptor<TourSearchCriteria> captor = ArgumentCaptor.forClass(TourSearchCriteria.class);
+        verify(tourService).listTours(eq(0), eq(5), captor.capture());
+        assertThat(captor.getValue().sort()).isEqualTo(TourSearchCriteria.Sort.PRICE_DESC);
     }
 
     @Test
@@ -54,7 +68,7 @@ class SupportTourToolsTest {
         when(tourService.listTours(eq(0), eq(5), any()))
                 .thenThrow(new RuntimeException("secret detail"));
 
-        assertThat(tools.searchTours("Hoi An", null)).isEqualTo("No matching tours found");
+        assertThat(tools.searchTours("Hoi An", null, null)).isEqualTo("No matching tours found");
     }
 
     @Test
@@ -73,10 +87,11 @@ class SupportTourToolsTest {
 
     @Test
     void searchToursDescriptionRequiresAccentedRetry() throws Exception {
-        var tool = SupportTourTools.class.getMethod("searchTours", String.class, BigDecimal.class)
+        var tool = SupportTourTools.class.getMethod("searchTours", String.class, BigDecimal.class, String.class)
                 .getAnnotation(org.springframework.ai.tool.annotation.Tool.class);
 
-        assertThat(tool.description()).contains("diacritic").contains("retry").contains("Hội An");
+        assertThat(tool.description()).contains("diacritic").contains("retry").contains("Hội An")
+                .contains("priceDesc").contains("most expensive");
     }
 
     @Test
