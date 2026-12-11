@@ -34,6 +34,7 @@ import { useAdminAccess } from "@/components/admin-gate";
 import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminPagination, AdminTableRegion } from "@/components/admin/admin-ui";
 import { lastAvailablePage } from "@/lib/admin-pagination";
 import { useAdminQueryState } from "@/lib/use-admin-query-state";
+import { useAdminTextDraft } from "@/lib/use-admin-text-draft";
 import { AdminFormSkeleton, AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
@@ -107,10 +108,10 @@ function displayError(error: unknown, fallback: string, deletion = false): strin
   return fallback;
 }
 
-async function fetchRows(resource: CatalogResource, token: string, page: number): Promise<PageData<CatalogRow>> {
+async function fetchRows(resource: CatalogResource, token: string, page: number, search = ""): Promise<PageData<CatalogRow>> {
   switch (resource) {
     case "destinations":
-      return listDestination(token, page, 10);
+      return listDestination(token, page, 10, search);
     case "accommodations":
       return listAccommodation(token, page, 10);
     case "vehicles":
@@ -204,6 +205,11 @@ export function AdminCatalog() {
   const [notice, setNotice] = useState<string | null>(null);
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [destinationSearch, setDestinationSearch] = useState("");
+  const [searchDraft, changeSearch] = useAdminTextDraft(destinationSearch, (value) => {
+    setDestinationSearch(value.trim());
+    updateRef.current({ page: null }, "replace");
+  });
 
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -231,7 +237,7 @@ export function AdminCatalog() {
         const session = await getSession();
         if (!active || !session) return;
         const [loadedRows, loadedTours] = await Promise.all([
-          fetchRows(resource, session.accessToken, page),
+          fetchRows(resource, session.accessToken, page, resource === "destinations" ? destinationSearch : ""),
           resource === "images"
             ? listAdminTours(session.accessToken, 0, 100).then((page) => page.content)
             : Promise.resolve<AdminTour[]>([]),
@@ -258,7 +264,7 @@ export function AdminCatalog() {
     return () => {
       active = false;
     };
-  }, [resource, page, reloadKey, getSession]);
+  }, [resource, page, reloadKey, destinationSearch, getSession]);
 
   function selectTab(next: CatalogResource) {
     if (next === resource) return;
@@ -537,6 +543,22 @@ export function AdminCatalog() {
       </AdminFormDialog>
 
       <AdminListPanel busy={loading && !initialLoading}>
+      {resource === "destinations" ? (
+        <div className="admin-filter-bar admin-toolbar">
+          <label className="admin-toolbar-search">
+            <span className="sr-only">Search destinations</span>
+            <AdminIcon name="search" className="size-4" />
+            <input
+              type="search"
+              className="field"
+              placeholder="Name or location"
+              maxLength={100}
+              value={searchDraft}
+              onChange={(event) => changeSearch(event.target.value)}
+            />
+          </label>
+        </div>
+      ) : null}
       <div className="admin-filter-bar flex flex-wrap gap-2" role="group" aria-label="Catalog sections">
         {tabs.map((tab) => (
           <button key={tab.resource} type="button" aria-pressed={resource === tab.resource}
@@ -548,7 +570,14 @@ export function AdminCatalog() {
       {initialLoading ? (
         <AdminTableSkeleton label={`Loading ${activeLabel.toLowerCase()}…`} embedded />
       ) : rows.length === 0 ? (
-        !error && <AdminEmptyState title={`No ${activeLabel.toLowerCase()} yet`} description="Use Add record to create an entry." />
+        !error && <AdminEmptyState
+          title={resource === "destinations" && destinationSearch
+            ? `No destinations match "${destinationSearch}"`
+            : `No ${activeLabel.toLowerCase()} yet`}
+          description={resource === "destinations" && destinationSearch
+            ? "Try a different name or location."
+            : "Use Add record to create an entry."}
+        />
       ) : (
         <AdminTableRegion label={activeLabel}>
           <table className="w-full min-w-[48rem] text-left text-sm">

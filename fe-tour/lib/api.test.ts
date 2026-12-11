@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   apiRequest, cancelBooking, createAdminAccount, deleteAdminAccount, forgotPassword, getBooking,
-  getInvoiceByBooking, getVnpayStatus, googleSignIn, listAdminBookings, listInvoices,
+  getInvoiceByBooking, getVnpayStatus, googleSignIn, listAdminBookings, listDestination, listInvoices,
   getRevenueCsv, reconcileVnpayBooking, resetPassword, startVnpay,
   uploadImage, verifyVnpayReturn,
 } from "./api";
@@ -27,6 +27,19 @@ function jsonResponse(data: unknown, status = 200) {
     success: true, message: "Success", data, timestamp: "2026-11-24T00:00:00",
   }), { status, headers: { "Content-Type": "application/json" } });
 }
+
+describe("listDestination", () => {
+  it("passes the search term to the catalog endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ content: [], number: 2, size: 10,
+      totalElements: 0, totalPages: 0, last: true, hasNext: false, hasPrevious: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listDestination("token", 2, 10, "Ha Long");
+
+    expect(String(fetchMock.mock.calls[0][0]))
+      .toContain("/api/tourist-destinations?page=2&size=10&search=Ha%20Long");
+  });
+});
 
 describe("apiRequest", () => {
   it("reads fresh booking status and aborts the fetch when polling stops", async () => {
