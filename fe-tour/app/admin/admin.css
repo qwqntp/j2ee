@@ -395,6 +395,11 @@
   to { opacity: 1; }
 }
 
+@keyframes adminDrawerIn {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .admin-workspace :is(.btn-primary, .btn-secondary, .admin-row-action, .admin-danger-action,
     .admin-destructive, .admin-toolbar-ghost, .admin-copy-action, .admin-pagination button) {
@@ -419,6 +424,14 @@
   }
 
   .admin-content dialog::backdrop {
+    animation: adminBackdropIn 200ms ease-out;
+  }
+
+  #admin-navigation-drawer {
+    animation: adminDrawerIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #admin-navigation-drawer::backdrop {
     animation: adminBackdropIn 200ms ease-out;
   }
 

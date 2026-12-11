@@ -45,6 +45,7 @@ import { saveSession } from "./session";
 import { buildBookingListQuery, type BookingListFilters } from "./booking-list";
 import { buildInvoiceListQuery, type InvoiceListFilters } from "./admin-invoices";
 import { buildTourApiQuery, type TourFilters } from "./tour-filters";
+import { buildAdminTourListQuery, type AdminTourFilters } from "./admin-tours";
 
 type Envelope<T> = {
   success: boolean;
@@ -703,8 +704,9 @@ export function listAdminTours(
   token: string,
   page = 0,
   size = 50,
+  filters: AdminTourFilters = {},
 ): Promise<PageData<AdminTour>> {
-  return apiRequest<PageData<AdminTour>>(`/api/admin/tours?page=${page}&size=${size}`, {
+  return apiRequest<PageData<AdminTour>>(`/api/admin/tours?${buildAdminTourListQuery(page, size, filters)}`, {
     token,
   });
 }

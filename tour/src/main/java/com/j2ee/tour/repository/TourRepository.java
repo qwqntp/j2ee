@@ -18,6 +18,12 @@ public interface TourRepository extends JpaRepository<Tour, Long>, TourSearchRep
 
     Page<Tour> findByTourStatus(String tourStatus, org.springframework.data.domain.Pageable pageable);
 
+    @EntityGraph(attributePaths = {"accommodation", "tourGuide"})
+    @Query("select t from Tour t where (:status is null or t.tourStatus = :status) "
+            + "and (:q is null or lower(function('unaccent', t.tourName)) "
+            + "like lower(concat('%', function('unaccent', :q), '%')) escape '!')")
+    Page<Tour> searchAdmin(@Param("q") String q, @Param("status") String status, Pageable pageable);
+
     Optional<Tour> findByTourIdAndTourStatus(Long tourId, String tourStatus);
 
     boolean existsByTourIdAndTourStatus(Long tourId, String tourStatus);

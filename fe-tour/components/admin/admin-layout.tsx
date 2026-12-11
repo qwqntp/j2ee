@@ -62,7 +62,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-30 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3">
         Skip to admin content
       </a>
-      <aside id="admin-desktop-sidebar" className={`hidden min-h-0 min-[768px]:block print:hidden ${collapsed ? "w-[4.5rem]" : "w-60"}`}>
+      <aside id="admin-desktop-sidebar" className={`hidden min-h-0 min-[768px]:block print:hidden transition-[width] duration-200 ease-out motion-reduce:transition-none ${collapsed ? "w-[4.5rem]" : "w-60"}`}>
         <AdminSidebar {...sidebarProps} collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
       </aside>
       <div className="flex min-h-0 min-w-0 flex-col">

@@ -40,6 +40,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import org.mockito.ArgumentCaptor;
+
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -80,13 +82,37 @@ class TourServiceTest {
     @Test
     void adminListKeepsFullDescriptionForEditing() {
         Tour tour = tour();
-        when(tourRepository.findAll(any(Pageable.class)))
+        when(tourRepository.searchAdmin(eq(null), eq(null), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(tour), PageRequest.of(0, 50), 1));
 
         PageResponse<TourResponse> page = tourService.list(PageRequest.of(0, 50));
 
         assertThat(page.content()).hasSize(1);
         assertThat(page.content().get(0).description()).isEqualTo(tour.getTourDescription());
+    }
+
+    @Test
+    void adminListFiltersByKeywordStatusAndSort() {
+        Tour tour = tour();
+        when(tourRepository.searchAdmin(eq("100!%!_"), eq("OPEN"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(tour), PageRequest.of(0, 10), 1));
+
+        PageResponse<TourResponse> page = tourService.list(PageRequest.of(0, 10), " 100%_ ", "open", "newest");
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(tourRepository).searchAdmin(eq("100!%!_"), eq("OPEN"), captor.capture());
+        assertThat(captor.getValue().getSort().getOrderFor("tourId").isDescending()).isTrue();
+        assertThat(page.content()).hasSize(1);
+    }
+
+    @Test
+    void adminListRejectsInvalidStatusAndSort() {
+        assertThatThrownBy(() -> tourService.list(PageRequest.of(0, 10), null, "BOGUS", null))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> tourService.list(PageRequest.of(0, 10), null, null, "random"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
     @Test

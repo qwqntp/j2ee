@@ -53,7 +53,12 @@ type TourForm = {
 };
 
 const TOUR_STATUSES = ["DRAFT", "OPEN", "CLOSED", "CANCELLED"];
-const QUERY_SCHEMA = { page: { kind: "page" } } as const;
+const QUERY_SCHEMA = {
+  page: { kind: "page" },
+  q: { kind: "text", maxLength: 100 },
+  status: { kind: "enum", allowed: TOUR_STATUSES },
+  sort: { kind: "enum", allowed: ["newest", "oldest", "nameAsc", "nameDesc"], defaultValue: "newest" },
+} as const;
 
 const EMPTY_TOUR: TourForm = {
   name: "",
@@ -73,6 +78,20 @@ export function AdminTours() {
   const [tours, setTours] = useState<AdminTour[]>([]);
   const { params, update } = useAdminQueryState(QUERY_SCHEMA);
   const page = Number(params.get("page") ?? "1") - 1;
+  const q = params.get("q") ?? "";
+  const status = params.get("status") ?? "";
+  const sort = params.get("sort") ?? "newest";
+  const filtersActive = q !== "" || status !== "" || sort !== "newest";
+  const [searchDraft, setSearchDraft] = useState<{ key: string; value: string } | null>(null);
+  const searchInput = searchDraft !== null && searchDraft.key === q ? searchDraft.value : q;
+  useEffect(() => {
+    if (searchInput.trim() === q.trim()) return;
+    const timer = setTimeout(() => update({ q: searchInput.trim() || null, page: "1" }, "replace"), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, q, update]);
+  function clearFilters() {
+    update({ q: null, status: null, sort: null, page: "1" }, "replace");
+  }
   const updateRef = useRef(update);
   useEffect(() => { updateRef.current = update; }, [update]);
   const [pagination, setPagination] = useState({ totalPages: 0, totalElements: 0, hasNext: false });
@@ -104,7 +123,7 @@ export function AdminTours() {
       try {
         const session = await getSession();
         if (!active || !session) return;
-        const result = await listAdminTours(session.accessToken, page, 10);
+        const result = await listAdminTours(session.accessToken, page, 10, { q, status, sort });
         if (!active) return;
         const validPage = lastAvailablePage(page, result.totalPages);
         if (page !== validPage) { updateRef.current({ page: String(validPage + 1) }, "replace"); return; }
@@ -126,7 +145,7 @@ export function AdminTours() {
     return () => {
       active = false;
     };
-  }, [page, reloadKey, getSession]);
+  }, [page, q, status, sort, reloadKey, getSession]);
 
   useEffect(() => {
     let active = true;
@@ -213,6 +232,7 @@ export function AdminTours() {
       if (editingTourId === null) {
         const created = await createAdminTour(session.accessToken, input);
         createdTourId = created.id;
+        updateRef.current({ q: null, status: null, sort: null, page: "1" }, "replace");
         publishFlash(`Tour "${created.name}" created.`);
         setSelectedTourId(created.id);
       } else {
@@ -475,8 +495,38 @@ export function AdminTours() {
       </AdminFormDialog>
 
       <AdminListPanel busy={loading}>
+      <div className="admin-filter-bar">
+        <div className="admin-toolbar-row">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="admin-tours-search" className="sr-only">Search tours by name</label>
+            <input id="admin-tours-search" className="field w-full" type="search" placeholder="Search by tour name…"
+              value={searchInput} onChange={(event) => setSearchDraft({ key: q, value: event.target.value })} />
+          </div>
+          <label className="admin-toolbar-control">Status
+            <select className="field" value={status}
+              onChange={(event) => update({ status: event.target.value || null, page: "1" }, "replace")}>
+              <option value="">All statuses</option>
+              {TOUR_STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="admin-toolbar-control">Sort
+            <select className="field" value={sort}
+              onChange={(event) => update({ sort: event.target.value || null, page: "1" }, "replace")}>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="nameAsc">Name A–Z</option>
+              <option value="nameDesc">Name Z–A</option>
+            </select>
+          </label>
+          {filtersActive && (
+            <button type="button" className="admin-toolbar-ghost" onClick={clearFilters}>Clear</button>
+          )}
+        </div>
+      </div>
       {tours.length === 0 ? (
-        !error && <AdminEmptyState title="No tours yet" description="Create a tour before adding departures." />
+        !error && (filtersActive
+          ? <AdminEmptyState title="No tours match your filters" description="Try a different search, or clear the filters." />
+          : <AdminEmptyState title="No tours yet" description="Create a tour before adding departures." />)
       ) : (
         <AdminTableRegion label="Tours">
           <table className="w-full min-w-[48rem] text-left text-sm">

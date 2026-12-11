@@ -18,18 +18,19 @@ type Props = {
 export function AdminSidebar({
   pathname, activeHref, roleName, collapsed, signingOut, onToggle, onClose, onSignOut,
 }: Props) {
+  const labelClass = `overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ease-out motion-reduce:transition-none ${collapsed ? "max-w-0 opacity-0" : "max-w-40 opacity-100"}`;
   return (
     <div className="admin-sidebar flex h-full min-h-0 flex-col bg-forest-deep text-ivory">
       <div className="flex min-h-16 shrink-0 items-center gap-2 border-b border-white/15 px-3">
         <Link href={consoleHome(roleName)} onNavigate={onClose} aria-label="Hành Trình workspace home"
-          className="flex min-h-11 min-w-0 items-center gap-3 rounded-md px-2">
+          className={`flex min-h-11 min-w-0 items-center rounded-md px-2 ${collapsed ? "gap-0" : "gap-3"}`}>
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/20">
             <IconCompass className="size-5" />
           </span>
-          {!collapsed && <span className="min-w-0">
+          <span className={`min-w-0 ${labelClass}`}>
             <span className="block truncate font-display text-xl leading-tight">Hành Trình</span>
             <span className="block truncate text-xs text-ivory/75">Admin workspace</span>
-          </span>}
+          </span>
         </Link>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close navigation"
@@ -40,7 +41,7 @@ export function AdminSidebar({
       </div>
 
       <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5">
-        {!collapsed && <p className="mb-2 px-3 text-xs font-medium text-ivory/75">Management</p>}
+        <p className={`overflow-hidden px-3 text-xs font-medium whitespace-nowrap text-ivory/75 transition-all duration-200 ease-out motion-reduce:transition-none ${collapsed ? "h-0 opacity-0" : "mb-2 h-4 opacity-100"}`}>Management</p>
         <ul className="space-y-1">
           {getAdminSections(roleName).map(({ href, label, icon }) => {
             const active = activeHref === href;
@@ -48,14 +49,14 @@ export function AdminSidebar({
               <li key={href}>
                 <Link href={href} onNavigate={onClose} title={collapsed ? label : undefined}
                   aria-current={pathname === href ? "page" : active ? "location" : undefined}
-                  className={`relative flex min-h-11 items-center gap-3 rounded-lg border px-3 text-sm transition-colors ${
-                    collapsed ? "justify-center" : ""
+                  className={`relative flex min-h-11 items-center rounded-lg border px-3 text-sm transition-[background-color,color,transform] duration-150 motion-reduce:transition-none active:scale-[0.99] motion-reduce:active:scale-100 ${
+                    collapsed ? "justify-center gap-0" : "gap-3"
                   } ${
                      active ? "border-white/20 bg-white/15 font-semibold text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sage"
                       : "border-transparent text-ivory/85 hover:bg-white/10 hover:text-white"
                   }`}>
                   <AdminIcon name={icon} className="size-5 shrink-0" />
-                  <span className={collapsed ? "sr-only" : ""}>{label}</span>
+                  <span className={labelClass}>{label}</span>
                 </Link>
               </li>
             );
@@ -68,18 +69,18 @@ export function AdminSidebar({
           <button type="button" onClick={onToggle} aria-expanded={!collapsed}
             aria-controls="admin-desktop-sidebar"
             title={collapsed ? "Expand sidebar" : undefined}
-            className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm hover:bg-white/10 ${collapsed ? "justify-center" : ""}`}>
+            className={`flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 text-sm transition-colors duration-150 hover:bg-white/10 motion-reduce:transition-none ${collapsed ? "justify-center gap-0" : "gap-3"}`}>
             <AdminIcon name="panel" className="size-5 shrink-0" />
-            <span className={collapsed ? "sr-only" : ""}>
+            <span className={labelClass}>
               {collapsed ? "Expand sidebar" : "Collapse sidebar"}
             </span>
           </button>
         )}
         <button type="button" onClick={onSignOut} disabled={signingOut}
           title={collapsed ? "Sign out" : undefined}
-          className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm hover:bg-white/10 disabled:opacity-60 ${collapsed ? "justify-center" : ""}`}>
+          className={`flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 text-sm transition-colors duration-150 hover:bg-white/10 disabled:opacity-60 motion-reduce:transition-none ${collapsed ? "justify-center gap-0" : "gap-3"}`}>
           <AdminIcon name="logout" className="size-5 shrink-0" />
-          <span className={collapsed ? "sr-only" : ""}>{signingOut ? "Signing out…" : "Sign out"}</span>
+          <span className={labelClass}>{signingOut ? "Signing out…" : "Sign out"}</span>
         </button>
       </div>
     </div>

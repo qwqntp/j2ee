@@ -29,6 +29,7 @@ import com.j2ee.tour.repository.TravelVehicleRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,8 +38,10 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -201,10 +204,37 @@ public class TourService {
         }
     }
 
+    private static final Set<String> ADMIN_TOUR_STATUSES = Set.of("DRAFT", "OPEN", "CLOSED", "CANCELLED");
+
     public PageResponse<TourResponse> list(Pageable pageable) {
-        return PageResponse.from(tourRepository.findAll(pageable),
+        return list(pageable, null, null, null);
+    }
+
+    public PageResponse<TourResponse> list(Pageable pageable, String q, String status, String sort) {
+        String normalizedStatus = status == null || status.isBlank() ? null : status.strip().toUpperCase(Locale.ROOT);
+        if (normalizedStatus != null && !ADMIN_TOUR_STATUSES.contains(normalizedStatus)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid tour status");
+        }
+        String normalizedQ = q == null || q.isBlank() ? null : escapeLike(q.strip());
+        Pageable effective = pageable;
+        if (sort != null && !sort.isBlank()) {
+            Sort parsed = switch (sort.strip()) {
+                case "newest" -> Sort.by(Sort.Direction.DESC, "tourId");
+                case "oldest" -> Sort.by(Sort.Direction.ASC, "tourId");
+                case "nameAsc" -> Sort.by(Sort.Direction.ASC, "tourName");
+                case "nameDesc" -> Sort.by(Sort.Direction.DESC, "tourName");
+                default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid sort");
+            };
+            effective = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), parsed);
+        }
+        return PageResponse.from(tourRepository.searchAdmin(normalizedQ, normalizedStatus, effective),
                 tour -> TourMapper.toAdminDetail(tour,
                         tour.getDepartures() == null ? List.of() : tour.getDepartures()));
+    }
+
+    private static String escapeLike(String value) {
+        String trimmed = value.length() > 100 ? value.substring(0, 100) : value;
+        return trimmed.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     public TourResponse get(Long id) {

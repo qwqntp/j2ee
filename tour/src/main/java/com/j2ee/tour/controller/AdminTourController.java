@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,8 +33,11 @@ public class AdminTourController {
     private final TourService tourService;
 
     @GetMapping
-    public ApiResponse<PageResponse<TourResponse>> list(Pageable pageable) {
-        return ApiResponse.success(tourService.list(pageable));
+    public ApiResponse<PageResponse<TourResponse>> list(Pageable pageable,
+                                                       @RequestParam(required = false) String q,
+                                                       @RequestParam(required = false) String status,
+                                                       @RequestParam(required = false) String sort) {
+        return ApiResponse.success(tourService.list(pageable, q, status, sort));
     }
 
     @PostMapping
