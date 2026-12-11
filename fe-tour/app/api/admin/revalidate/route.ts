@@ -23,7 +23,12 @@ export async function POST(request: Request) {
   let identity: Response;
   try {
     const authorization = request.headers.get("authorization");
-    identity = await fetch(`${BASE_URL}/api/auth/me`, {
+    // A Bearer token here is a purpose=revalidate token minted by
+    // POST /api/auth/revalidate-token. Only the purpose-scoped identity
+    // endpoint accepts it; /api/auth/me correctly rejects that purpose.
+    // Without Authorization, fall back to the cookie-authenticated /me check.
+    const identityPath = authorization ? "/api/auth/revalidate-identity" : "/api/auth/me";
+    identity = await fetch(`${BASE_URL}${identityPath}`, {
       headers: {
         Accept: "application/json",
         ...(authorization
@@ -37,7 +42,9 @@ export async function POST(request: Request) {
   }
 
   if (!identity.ok) {
-    return NextResponse.json({ message: "Authentication required" }, { status: 401 });
+    return identity.status === 403
+      ? NextResponse.json({ message: "Access denied" }, { status: 403 })
+      : NextResponse.json({ message: "Authentication required" }, { status: 401 });
   }
 
   let account: { roleName?: string } | null = null;

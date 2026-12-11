@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +24,7 @@ import java.time.LocalDate;
 public class AdminReportController {
     private final RevenueReportService revenueReportService;
 
-    @GetMapping(value = "/revenue-by-tour.csv", produces = {"text/csv", "application/json"})
+    @GetMapping("/revenue-by-tour.csv")
     public ResponseEntity<String> revenueByTourCsv(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -31,11 +32,12 @@ public class AdminReportController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "from and to are required");
         }
         return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"revenue-by-tour.csv\"")
                 .body(revenueReportService.byTourCsv(from, to));
     }
 
-    @GetMapping(value = "/revenue.csv", produces = {"text/csv", "application/json"})
+    @GetMapping("/revenue.csv")
     public ResponseEntity<String> revenueCsv(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -43,6 +45,7 @@ public class AdminReportController {
             throw new ApiException(HttpStatus.BAD_REQUEST, "from and to are required");
         }
         return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"revenue.csv\"")
                 .body(revenueReportService.csv(from, to));
     }

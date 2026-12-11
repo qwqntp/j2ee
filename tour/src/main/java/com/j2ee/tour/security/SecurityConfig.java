@@ -21,6 +21,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -85,7 +86,16 @@ public class SecurityConfig {
                         .csrfTokenRepository(csrfTokenRepository)
                         // The token is a plain UUID, not the XOR-encoded value the default
                         // handler expects. Read X-XSRF-TOKEN verbatim instead.
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        // Header-only: never accept the token from the _csrf request
+                        // parameter (it can leak via URLs/logs); cookie clients must echo
+                        // it in X-XSRF-TOKEN. Bearer-only requests skip CSRF entirely.
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler() {
+                            @Override
+                            public String resolveCsrfTokenValue(HttpServletRequest request,
+                                                                CsrfToken token) {
+                                return request.getHeader(token.getHeaderName());
+                            }
+                        })
                         // JWT authentication is reconstructed on every stateless request.
                         // AuthController rotates CSRF on login/refresh/password change; the
                         // default session strategy would otherwise delete it on every request.
@@ -121,6 +131,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/tours/**",
                                 "/actuator/health", "/actuator/health/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/tours/**")
+                        .permitAll()
+                        // Exact path only: the controller itself validates the
+                        // purpose=revalidate Bearer token and ROLE_ADMIN.
+                        .requestMatchers(HttpMethod.GET, "/api/auth/revalidate-identity")
                         .permitAll();
                     authorize
                         .requestMatchers(HttpMethod.POST,
@@ -155,7 +171,9 @@ public class SecurityConfig {
                                 "/api/invoices/by-booking/{id:[0-9]+}")
                         .hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST,
-                                "/api/admin/payments/{id:[0-9]+}/reconcile", "/api/payments")
+                                "/api/admin/payments/{id:[0-9]+}/reconcile")
+                        .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/payments")
                         .hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST, "/api/bookings")
                         .hasAnyRole("ADMIN", "USER")

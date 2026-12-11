@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
+
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AdminPassengers } from "@/components/admin-passengers";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 
+
+export const metadata: Metadata = {
+  title: "Admin departure passengers",
+  description: "Passenger manifest for a tour departure.",
+};
 
 export const instant = false;
 export default function PassengerPage({ params }: { params: Promise<{ id: string }> }) {

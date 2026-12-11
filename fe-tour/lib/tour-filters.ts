@@ -152,6 +152,16 @@ export function parseTourPage(values: TourSearchParams): number {
   return Number.isInteger(raw) && raw > 0 ? raw : 0;
 }
 
+/**
+ * Href of the last page when the requested page is past the end of the
+ * collection, or null when the requested page is in range (or there are no
+ * results at all, which the empty state already covers).
+ */
+export function tourOutOfRangeRedirectHref(filters: TourFilters, page: number, totalPages: number): string | null {
+  if (totalPages <= 0 || page < totalPages) return null;
+  return buildTourHref(filters, totalPages - 1);
+}
+
 /** FormData is a record of strings; this keeps the form and URL parser in one place. */
 export function tourFiltersFromFormData(data: FormData): TourFilters {
   const values: TourSearchParams = {};

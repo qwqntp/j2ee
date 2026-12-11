@@ -53,13 +53,38 @@ type Envelope<T> = {
   timestamp: string;
 };
 
+export type ApiFieldErrors = Record<string, string>;
+
+function formatFieldErrorDetails(message: string, fieldErrors: ApiFieldErrors): string {
+  const details = Object.entries(fieldErrors)
+    .map(([field, problem]) => `${field}: ${problem}`)
+    .join("; ");
+  if (!details || message.includes(details)) return message;
+  return message ? `${message}: ${details}` : details;
+}
+
+/** Validation failures carry a field -> message map in the envelope data. */
+export function parseApiFieldErrors(data: unknown): ApiFieldErrors | null {
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return null;
+  const entries = Object.entries(data as Record<string, unknown>);
+  if (entries.length === 0 || entries.some(([, value]) => typeof value !== "string")) return null;
+  return Object.fromEntries(entries) as ApiFieldErrors;
+}
+
+export function formatApiError(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError)) return fallback;
+  if (error.fieldErrors) return formatFieldErrorDetails(error.message, error.fieldErrors);
+  return error.message || fallback;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly retryAfterSeconds: number | null = null,
+    readonly fieldErrors: ApiFieldErrors | null = null,
   ) {
-    super(message);
+    super(fieldErrors ? formatFieldErrorDetails(message, fieldErrors) : message);
     this.name = "ApiError";
   }
 }
@@ -164,6 +189,7 @@ async function requestOnce<T>(path: string, options: RequestOptions, isRetry: bo
         response.status,
         envelope?.message || `Request failed (${response.status})`,
         retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null,
+        parseApiFieldErrors(envelope?.data),
       );
     }
 
@@ -172,7 +198,12 @@ async function requestOnce<T>(path: string, options: RequestOptions, isRetry: bo
     }
 
     if (!envelope || !envelope.success) {
-      throw new ApiError(response.status, envelope?.message || "Unexpected API response");
+      throw new ApiError(
+        response.status,
+        envelope?.message || "Unexpected API response",
+        null,
+        parseApiFieldErrors(envelope?.data),
+      );
     }
 
     if (envelope.data === null && !options.allowEmpty) {
@@ -692,6 +723,44 @@ export function updateAdminTour(
     token,
     body: input,
   });
+}
+
+export function deleteAdminTour(token: string, id: number): Promise<void> {
+  return apiRequest<void>(`/api/admin/tours/${id}`, {
+    method: "DELETE",
+    token,
+    allowEmpty: true,
+  });
+}
+
+/** Duration is optional, but when set it must be a whole number of days >= 1. */
+export function tourDurationError(durationDays: string): string | null {
+  const value = durationDays.trim();
+  if (value === "") return null;
+  const days = Number(value);
+  return Number.isInteger(days) && days >= 1
+    ? null
+    : "Duration must be a whole number of at least 1 day.";
+}
+
+/** Every tour image URL must be an http(s) URL of at most 512 characters. */
+export function validateTourImageUrls(imageUrls: string[]): string | null {
+  for (const imageUrl of imageUrls) {
+    const url = imageUrl.trim();
+    if (url.length > 512) {
+      return "Each image URL must be at most 512 characters.";
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return `Image URL "${url}" must be a valid http(s) URL.`;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return `Image URL "${url}" must be a valid http(s) URL.`;
+    }
+  }
+  return null;
 }
 
 export function listDepartures(

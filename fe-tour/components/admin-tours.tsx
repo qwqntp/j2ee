@@ -4,14 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   createAdminTour,
+  deleteAdminTour,
+  formatApiError,
   listAdminTours,
   revalidateAdminCache,
+  tourDurationError,
   updateAdminTour,
   uploadImage,
+  validateTourImageUrls,
 } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin-gate";
 import { publishFlash } from "@/lib/flash";
 import { TourDeparturesDialog } from "@/components/admin/tour-departures-dialog";
+import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
 import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminPagination, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
 import { lastAvailablePage } from "@/lib/admin-pagination";
@@ -83,6 +88,8 @@ export function AdminTours() {
   const [imageError, setImageError] = useState<string | null>(null);
 
   const [selectedTourId, setSelectedTourId] = useState<number | null>(null);
+  const [tourToDelete, setTourToDelete] = useState<AdminTour | null>(null);
+  const [deletingTourId, setDeletingTourId] = useState<number | null>(null);
   const [accommodations, setAccommodations] = useState<AccommodationRow[]>([]);
   const [guides, setGuides] = useState<GuideRow[]>([]);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -175,6 +182,20 @@ export function AdminTours() {
   async function saveTour(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tourForm) return;
+    const durationProblem = tourDurationError(tourForm.durationDays);
+    if (durationProblem) {
+      setError(durationProblem);
+      return;
+    }
+    const imageUrls = tourForm.imageUrls
+      .split("\n")
+      .map((url) => url.trim())
+      .filter(Boolean);
+    const imageProblem = validateTourImageUrls(imageUrls);
+    if (imageProblem) {
+      setError(imageProblem);
+      return;
+    }
     setSavingTour(true);
     let createdTourId: number | null = null;
     setError(null);
@@ -186,10 +207,7 @@ export function AdminTours() {
         description: tourForm.description.trim() || undefined,
         durationDays: tourForm.durationDays ? Number(tourForm.durationDays) : undefined,
         status: tourForm.status,
-        imageUrls: tourForm.imageUrls
-          .split("\n")
-          .map((url) => url.trim())
-          .filter(Boolean),
+        imageUrls,
         ...toTourRelationIds(tourForm),
       };
       if (editingTourId === null) {
@@ -210,9 +228,33 @@ export function AdminTours() {
       setEditingTourId(null);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save the tour.");
+      setError(formatApiError(err, "Could not save the tour."));
     } finally {
       setSavingTour(false);
+    }
+  }
+
+  async function removeTour(tour: AdminTour) {
+    if (deletingTourId !== null) return;
+    setDeletingTourId(tour.id);
+    setError(null);
+    try {
+      const session = await getSession();
+      if (!session) return;
+      await deleteAdminTour(session.accessToken, tour.id);
+      publishFlash(`Tour "${tour.name}" deleted.`);
+      if (selectedTourId === tour.id) setSelectedTourId(null);
+      if (page > 0 && tours.length === 1) update({ page: String(page) }, "replace");
+      try {
+        await revalidateAdminCache(tour.id);
+      } catch {
+        setError("Tour deleted, but the public cache could not be refreshed.");
+      }
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(formatApiError(err, "Could not delete the tour."));
+    } finally {
+      setDeletingTourId(null);
     }
   }
 
@@ -298,7 +340,8 @@ export function AdminTours() {
               <input
                 id="tour-duration"
                 type="number"
-                min={0}
+                min={1}
+                step={1}
                 className="field"
                 value={tourForm.durationDays}
                 onChange={(event) =>
@@ -467,6 +510,15 @@ export function AdminTours() {
                       </button>
                       <button
                         type="button"
+                        disabled={deletingTourId !== null}
+                        onClick={() => setTourToDelete(tour)}
+                        className={adminActionStyles.delete}
+                        aria-label={`Delete ${tour.name}`} title="Delete"
+                      >
+                        <AdminIcon name="delete" className="size-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => {
                           setSelectedTourId(tour.id);
                         }}
@@ -489,6 +541,13 @@ export function AdminTours() {
         <TourDeparturesDialog tour={selectedTour} loading={loading} loadError={error} onDismiss={() => setSelectedTourId(null)}
           onReload={() => setReloadKey((key) => key + 1)} />
       ) : null}
+
+      <AdminConfirmDialog title="Delete tour?" target={tourToDelete?.name ?? null}
+        consequence="This permanently deletes the tour if the system permits deletion. Tours that still have departures cannot be deleted."
+        confirmLabel="Delete tour"
+        onDismiss={() => setTourToDelete(null)}
+        onConfirm={() => { if (tourToDelete) void removeTour(tourToDelete); }}
+      />
     </div>
   );
 }

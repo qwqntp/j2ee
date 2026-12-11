@@ -38,6 +38,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -150,9 +151,13 @@ public class BookingService {
                     "Tour reservations are available to customer accounts only.");
         }
         List<BookingTravelerRequest> travelerRequests = request.travelers();
-        if (travelerRequests != null && travelerRequests.size() != request.guestCount()) {
+        if (travelerRequests != null && !travelerRequests.isEmpty()
+                && travelerRequests.size() != request.guestCount()) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Traveler list size must match guestCount");
+        }
+        if (travelerRequests != null) {
+            travelerRequests.forEach(traveler -> assertDateOfBirthNotFuture(traveler.dateOfBirth()));
         }
         if (request.guestCount() > maxGuests) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -218,20 +223,33 @@ public class BookingService {
         booking.setBookingSubtotal(subtotal);
         booking.setBookingDiscountAmount(discount);
         booking.setBookingTotalAmount(total);
-        booking.setBookingStatus("PENDING");
+        // Zero-total (100% promo) bookings have nothing to pay: settle immediately.
+        booking.setBookingStatus(total.signum() == 0 ? "PAID" : "PENDING");
         booking.setBookingNote(request.note());
         booking.setDeparture(departure);
         booking.setAccount(account);
         booking.setPromotion(promotion);
 
         Booking saved = bookingRepository.save(booking);
-        if (travelerRequests != null) {
+        if (travelerRequests != null && !travelerRequests.isEmpty()) {
             List<Traveler> travelers = travelerRequests.stream()
                     .map(travelerRequest -> toTraveler(saved, travelerRequest))
                     .toList();
             saved.getTravelers().addAll(travelerRepository.saveAll(travelers));
+        } else {
+            List<Traveler> travelers = new ArrayList<>();
+            for (int i = 0; i < request.guestCount(); i++) {
+                travelers.add(placeholderTraveler(saved));
+            }
+            saved.getTravelers().addAll(travelerRepository.saveAll(travelers));
+        }
+        if (total.signum() == 0) {
+            invoiceService.createForPaidBooking(saved);
         }
         sendBookingConfirmation(saved);
+        if (total.signum() == 0) {
+            outbox.enqueue(saved, "PAYMENT_SUCCEEDED");
+        }
         return BookingResponse.from(saved);
     }
 
@@ -254,6 +272,9 @@ public class BookingService {
         }
         BookingStateMachine.assertTransition(oldStatus,
                 request.status() == null ? oldStatus : request.status());
+        if ("COMPLETED".equals(request.status()) && !"COMPLETED".equals(oldStatus)) {
+            assertTripFinished(booking);
+        }
         if (request.accountId() != null || request.status() != null || request.guestCount() != null) {
             VnpayPaymentService.requireNoUnresolvedAttempt(paymentRepository, id);
         }
@@ -356,6 +377,13 @@ public class BookingService {
     @Transactional
     public BookingResponse confirm(Long id, AuthPrincipal principal) {
         Booking booking = findOwnedForUpdate(id, principal, true);
+        // Legacy zero-total bookings stayed PENDING (nothing to pay); settle them here.
+        if ("PENDING".equals(booking.getBookingStatus()) && isZeroTotal(booking)) {
+            booking.setBookingStatus("PAID");
+            Booking saved = bookingRepository.save(booking);
+            invoiceService.createForPaidBooking(saved);
+            outbox.enqueue(saved, "PAYMENT_SUCCEEDED");
+        }
         if (!"PAID".equals(booking.getBookingStatus())) {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Only paid bookings can be confirmed");
@@ -376,11 +404,7 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT,
                     "Only confirmed bookings can be completed");
         }
-        LocalDateTime tripEnd = booking.getDeparture() == null
-                ? null : booking.getDeparture().getDepartureEndDate();
-        if (tripEnd == null || LocalDateTime.now(clock).isBefore(tripEnd)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Trip has not finished yet");
-        }
+        assertTripFinished(booking);
         booking.setBookingStatus("COMPLETED");
         return BookingResponse.from(bookingRepository.save(booking));
     }
@@ -452,6 +476,8 @@ public class BookingService {
                 .orElseThrow(() -> new NoSuchElementException("Departure not found"));
         if (!"CANCELLED".equals(booking.getBookingStatus())) {
             releaseSeats(departure, booking.getBookingGuestCount());
+            // Cancel already released usage; release here exactly once for live bookings.
+            releasePromotionUsage(booking);
         }
         travelerRepository.deleteAll(booking.getTravelers());
         bookingRepository.delete(booking);
@@ -475,6 +501,38 @@ public class BookingService {
         traveler.setTravelerPhone(request.phone());
         traveler.setTravelerEmail(request.email());
         return traveler;
+    }
+
+    private Traveler placeholderTraveler(Booking booking) {
+        Traveler traveler = new Traveler();
+        traveler.setBooking(booking);
+        Account account = booking.getAccount();
+        traveler.setTravelerName(account != null && account.getUsername() != null
+                && !account.getUsername().isBlank() ? account.getUsername() : "Guest");
+        if (account != null) {
+            traveler.setTravelerEmail(account.getAccountEmail());
+        }
+        return traveler;
+    }
+
+    private void assertDateOfBirthNotFuture(LocalDate dateOfBirth) {
+        if (dateOfBirth != null && dateOfBirth.isAfter(LocalDate.now(clock))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Traveler date of birth cannot be in the future");
+        }
+    }
+
+    private void assertTripFinished(Booking booking) {
+        LocalDateTime tripEnd = booking.getDeparture() == null
+                ? null : booking.getDeparture().getDepartureEndDate();
+        if (tripEnd == null || LocalDateTime.now(clock).isBefore(tripEnd)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Trip has not finished yet");
+        }
+    }
+
+    private boolean isZeroTotal(Booking booking) {
+        return booking.getBookingTotalAmount() != null
+                && booking.getBookingTotalAmount().signum() == 0;
     }
 
     private Promotion findValidPromotion(String rawCode, BigDecimal subtotal) {
@@ -510,7 +568,7 @@ public class BookingService {
         return discount.compareTo(subtotal) > 0 ? subtotal : discount;
     }
 
-    private void releasePromotionUsage(Booking booking) {
+    public void releasePromotionUsage(Booking booking) {
         Promotion promotion = booking.getPromotion();
         if (promotion == null || promotion.getPromotionId() == null) {
             return;

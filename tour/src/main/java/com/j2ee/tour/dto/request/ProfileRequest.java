@@ -3,7 +3,6 @@ import com.j2ee.tour.common.ValidPhone;
 import com.j2ee.tour.common.PhoneNumbers;
 
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
@@ -11,10 +10,11 @@ import java.time.LocalDate;
 
 /**
  * Self-service profile update. Email is optional: an omitted or blank value keeps the current
- * account email. Unknown JSON fields (for example {@code accountId}) are ignored.
+ * account email. Name is likewise optional in the request: an omitted value keeps the existing
+ * customer name, while a blank value is rejected by {@code ProfileService}. Unknown JSON fields
+ * (for example {@code accountId}) are ignored.
  */
 public record ProfileRequest(
-        @NotBlank(message = "Name is required")
         @Size(max = 255, message = "Name must be at most 255 characters")
         String name,
 

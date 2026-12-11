@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -34,13 +33,15 @@ public class ProfileService {
         return toResponse(account, customer);
     }
 
-    /** Upserts customer details without changing the authoritative login email. */
+    /**
+     * Upserts customer details without changing the authoritative login email.
+     * Null request fields keep the existing customer values; blank optional fields clear them.
+     */
     @Transactional
     public ProfileResponse updateProfile(Long accountId, ProfileRequest request) {
         Account account = account(accountId);
         validate(request);
 
-        String name = trim(request.name());
         String email = trim(request.email());
         Customer customer = customerRepository.findByAccountAccountId(accountId)
                 .orElseGet(() -> {
@@ -48,6 +49,11 @@ public class ProfileService {
                     created.setAccount(account);
                     return created;
                 });
+
+        String name = request.name() == null ? customer.getCustomerName() : trim(request.name());
+        if (name == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Name is required");
+        }
 
         boolean emailChanged = email != null
                 && (account.getAccountEmail() == null
@@ -58,9 +64,10 @@ public class ProfileService {
 
         customer.setCustomerName(name);
         customer.setCustomerEmail(account.getAccountEmail());
-        customer.setCustomerPhone(trim(request.phone()));
-        customer.setCustomerAddress(trim(request.address()));
-        customer.setCustomerDateOfBirth(request.dateOfBirth());
+        customer.setCustomerPhone(resolveOptional(request.phone(), customer.getCustomerPhone()));
+        customer.setCustomerAddress(resolveOptional(request.address(), customer.getCustomerAddress()));
+        customer.setCustomerDateOfBirth(request.dateOfBirth() != null
+                ? request.dateOfBirth() : customer.getCustomerDateOfBirth());
         customerRepository.save(customer);
 
         return toResponse(account, customer);
@@ -72,7 +79,9 @@ public class ProfileService {
     }
 
     private void validate(ProfileRequest request) {
-        if (request.name() == null || request.name().isBlank()) {
+        // A null name means "keep the existing name" (resolved after the customer row is
+        // loaded); a blank name is never valid.
+        if (request.name() != null && request.name().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Name is required");
         }
         if (request.dateOfBirth() != null
@@ -95,6 +104,10 @@ public class ProfileService {
                 account.getPasswordSet() == null || account.getPasswordSet(),
                 account.getGoogleSub() != null && !account.getGoogleSub().isBlank(),
                 account.getPendingEmail());
+    }
+
+    private String resolveOptional(String requested, String existing) {
+        return requested == null ? existing : trim(requested);
     }
 
     private String trim(String value) {

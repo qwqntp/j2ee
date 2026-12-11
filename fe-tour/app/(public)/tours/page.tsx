@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CatalogueAtlas } from "@/components/catalogue-atlas";
@@ -15,6 +16,7 @@ import {
   hasActiveTourFilters,
   parseTourPage,
   readTourFilters,
+  tourOutOfRangeRedirectHref,
   type TourSearchParams,
 } from "@/lib/tour-filters";
 import { loadTourDestinations, loadTours } from "@/lib/tours";
@@ -96,6 +98,11 @@ async function TourResults({ searchParams }: { searchParams: Promise<TourSearchP
       </>
     );
   }
+
+  // A page past the end (e.g. ?page=999) redirects to the last page instead
+  // of rendering a "Page 1000 of 8" label above an empty grid.
+  const lastPageHref = tourOutOfRangeRedirectHref(filters, page, result.totalPages);
+  if (lastPageHref) redirect(lastPageHref);
 
   const outOfRange = result.content.length === 0 && result.totalElements > 0;
   const countLabel =

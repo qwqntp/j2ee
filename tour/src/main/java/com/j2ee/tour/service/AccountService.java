@@ -8,8 +8,11 @@ import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.AccountRole;
 import com.j2ee.tour.repository.AccountRepository;
 import com.j2ee.tour.repository.AccountRoleRepository;
+import com.j2ee.tour.repository.BookingRepository;
+import com.j2ee.tour.repository.CustomerRepository;
 import com.j2ee.tour.security.AuthPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,10 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final AccountRoleRepository accountRoleRepository;
     private final PasswordEncoder passwordEncoder;
+    // shortcut: nullable via the legacy constructor so existing unit tests keep compiling;
+    // the @Autowired constructor always receives the beans and call sites guard on null.
+    private final CustomerRepository customerRepository;
+    private final BookingRepository bookingRepository;
     // shortcut: optional setter keeps legacy constructors and their unit tests intact.
     private AuditLogService auditLogService;
 
@@ -40,9 +47,20 @@ public class AccountService {
     public AccountService(AccountRepository accountRepository,
                           AccountRoleRepository accountRoleRepository,
                           PasswordEncoder passwordEncoder) {
+        this(accountRepository, accountRoleRepository, passwordEncoder, null, null);
+    }
+
+    @Autowired
+    public AccountService(AccountRepository accountRepository,
+                          AccountRoleRepository accountRoleRepository,
+                          PasswordEncoder passwordEncoder,
+                          CustomerRepository customerRepository,
+                          BookingRepository bookingRepository) {
         this.accountRepository = accountRepository;
         this.accountRoleRepository = accountRoleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.customerRepository = customerRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -130,6 +148,17 @@ public class AccountService {
     public void delete(Long id) {
         Account account = find(id);
         assertNotLastActiveAdmin(account);
+        if (bookingRepository != null
+                && bookingRepository.findByAccountAccountId(id, PageRequest.of(0, 1)).hasContent()) {
+            throw new IllegalStateException(
+                    "Cannot delete account with existing bookings, payments, or invoices");
+        }
+        if (customerRepository != null) {
+            customerRepository.findByAccountAccountId(id).ifPresent(customer -> {
+                customerRepository.delete(customer);
+                customerRepository.flush();
+            });
+        }
         accountRepository.delete(account);
     }
 

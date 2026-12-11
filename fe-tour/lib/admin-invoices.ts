@@ -1,14 +1,14 @@
 import type { AdminListSort } from "./types";
 
-export type InvoiceStatusFilter = "All" | "PAID" | "UNPAID";
+export type InvoiceStatusFilter = "All" | "PAID" | "UNPAID" | "VOID";
 
 export type InvoiceListFilters = {
-  status?: "PAID" | "UNPAID";
+  status?: "PAID" | "UNPAID" | "VOID";
   q?: string;
   sort?: AdminListSort;
 };
 
-const INVOICE_STATUSES = new Set(["PAID", "UNPAID"]);
+const INVOICE_STATUSES = new Set(["PAID", "UNPAID", "VOID"]);
 const ADMIN_SORTS = new Set<AdminListSort>([
   "createdAt,asc",
   "createdAt,desc",
@@ -39,6 +39,6 @@ export function buildInvoiceListQuery({ page, size, ...filters }: InvoiceListQue
 
 export function toInvoiceStatusParam(
   status: InvoiceStatusFilter,
-): "PAID" | "UNPAID" | undefined {
+): "PAID" | "UNPAID" | "VOID" | undefined {
   return status === "All" ? undefined : status;
 }

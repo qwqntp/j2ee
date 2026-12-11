@@ -24,6 +24,15 @@ type Props = {
 
 type Field = keyof TourFilters;
 
+/**
+ * Chip label for the destination filter. A stale or invalid id (not in the
+ * loaded destination list) shows a readable fallback, never the raw id.
+ */
+export function destinationFilterLabel(destinations: TourDestinationOption[], destinationId: string): string {
+  if (!destinationId) return "";
+  return destinations.find((d) => String(d.id) === destinationId)?.name ?? "Unknown destination";
+}
+
 export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -58,7 +67,7 @@ export function TourFiltersForm({ filters, destinations, countLabel }: Props) {
 
   const groups: { label: string; fields: Field[]; value: string }[] = [
     { label: "Search", fields: ["keyword"], value: filters.keyword },
-    { label: "Destination", fields: ["destinationId"], value: destinations.find((d) => String(d.id) === filters.destinationId)?.name ?? filters.destinationId },
+    { label: "Destination", fields: ["destinationId"], value: destinationFilterLabel(destinations, filters.destinationId) },
     { label: "Min price", fields: ["minPrice"], value: filters.minPrice && `₫${filters.minPrice}` },
     { label: "Max price", fields: ["maxPrice"], value: filters.maxPrice && `₫${filters.maxPrice}` },
     { label: "From", fields: ["startFrom"], value: filters.startFrom },

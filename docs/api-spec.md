@@ -4,7 +4,7 @@ Base path: `/api`
 Default local base URL: `http://localhost:8080`
 
 > **Scope:** endpoints marked **Implemented** exist in the backend today. Booking, payment callback,
-> refund, promotion, traveler, invoice and tour-rating endpoints are implemented. The historical
+> promotion, traveler, invoice and tour-rating endpoints are implemented. Refunds were removed (V16 drops the `refunds` table; there is no `RefundService` or refund endpoint, and cancelling a departure does not refund payments). The historical
 > “Planned booking and payment contract” section at the end is retained for design history and is
 > superseded by the Batch 1–3 additions below.
 
@@ -168,7 +168,7 @@ The in-memory fixed-window limiter applies to these `POST`s:
 | `POST` | `/api/tours/{tourId}/ratings` | Bearer | `201` |
 
 Admin CRUD for accounts, roles, departures, promotions, travelers, tour guides, images,
-accommodations, vehicles, destinations, invoices and refunds remains under the existing admin-only
+accommodations, vehicles, destinations and invoices remains under the existing admin-only
 paths (`/api/admin/**`, `/api/invoices/**`, `/api/payments/**`, and the other resource paths listed
 in `SecurityConfig`).
 
@@ -829,17 +829,20 @@ Errors: `401` unauthenticated, `403` authenticated without `ROLE_ADMIN`.
 - Departure status: `OPEN`, `FULL`, `CLOSED`, `CANCELLED`. Public APIs expose future `OPEN` and
   `FULL` only.
 - Account status: `1` active, `0` disabled.
-- Roles: `ROLE_USER`, `ROLE_ADMIN`.
+- Roles: `ROLE_USER`, `ROLE_ADMIN`, `ROLE_STAFF` (V11 seeds all three).
 - Booking status: `PENDING`, `PAID`, `CONFIRMED`, `COMPLETED`, `CANCELLED`.
 - Payment status: `PENDING`, `SUCCESS`, `FAILED` (plus the existing payment-model values).
-- Invoice status: `PAID`, `UNPAID`.
+- Invoice status: `PAID`, `UNPAID`, `VOID`.
 - Auth token types: `PASSWORD_RESET`, `EMAIL_VERIFICATION`.
 
 ## OpenAPI / Swagger
 
 - Swagger UI: `GET /swagger-ui.html` (redirects to `/swagger-ui/index.html`).
 - OpenAPI JSON: `GET /v3/api-docs`.
-- Both are public in `SecurityConfig`.
+- Swagger is disabled by default (`SWAGGER_ENABLED=false` sets `app.swagger.enabled`,
+  `springdoc.api-docs.enabled` and `springdoc.swagger-ui.enabled` to `false`). The
+  `/v3/api-docs/**` and `/swagger-ui/**` paths are `permitAll` only when Swagger is enabled;
+  unauthenticated requests otherwise get `401`. Docs are not served publicly by default.
 - `OpenApiConfig` sets the title, version, description and the `bearerAuth` HTTP bearer scheme.
 - Use the **Authorize** button in Swagger UI to paste an access token for `/api/auth/me`,
   `/api/bookings/**`, `/api/invoices/me`, `/api/tours/{tourId}/ratings` (`POST`) and the
@@ -849,8 +852,7 @@ Errors: `401` unauthenticated, `403` authenticated without `ROLE_ADMIN`.
 
 ## Planned booking and payment contract (historical)
 
-> **Historical design note — superseded.** The booking, payment-callback, promotion, traveler and
-> refund backend is now implemented; see “Batch 1–3 additions (implemented)” above. This section is
+> **Historical design note — superseded.** The booking, payment-callback, promotion and traveler backend is implemented (refunds were implemented historically, then removed in V16); see “Batch 1–3 additions (implemented)” above. This section is
 > kept only as design history and is not normative. Use the **VNPay Sandbox** section above for
 > the current creation, browser-return, and IPN paths and payloads.
 
@@ -1016,7 +1018,7 @@ amount from the booking. Response:
   method; a newly issued or promoted VNPay invoice sets `paymentMethod` to `VNPAY`.
 - Ratings cannot be edited or deleted through the API.
 - VNPay reconciliation is automatic through signed QueryDr for retry, status, return and
-  reconciliation requests; provider refunds remain manual. A missing or ambiguous IPN leaves the
+  reconciliation requests; the API has no refund flow (refunds removed in V16). A missing or ambiguous IPN leaves the
   attempt unresolved even after the payment URL expires, and customer retries are intentionally
   blocked until VNPay confirms the outcome. If VNPay rejects the lookup itself (for example
   Sandbox `99 Unexpected error`), the API reports `reason: "PROVIDER_REJECTED"` with the safe
@@ -1055,7 +1057,7 @@ All endpoints below require `ROLE_ADMIN` and use the standard response/error env
 This section supersedes earlier blanket statements that all operational reads require
 `ROLE_ADMIN`. Authentication still uses one DB role in the signed JWT `role` claim;
 email login, refresh and existing-account Google login preserve `ROLE_STAFF`. New registrations
-and new Google accounts remain `ROLE_USER`. V10 seeds all three roles idempotently.
+and new Google accounts remain `ROLE_USER`. V11 seeds all three roles idempotently.
 
 ### GET /api/admin/departures
 
@@ -1107,15 +1109,15 @@ unchanged. Staff grants below are **method/path allow-lists**, not prefix grants
 | `POST /api/bookings`, `PUT/DELETE /api/bookings/{id}` | Existing owner rules | 403 | Existing behavior |
 | `GET /api/admin/payments`, `GET /api/payments`, `/{numericId}`, `GET /api/bookings/{id}/payments` | 403 | Allowed | Allowed |
 | `POST /api/payments` | 403 | Only `paymentMethod=CASH`, `status=SUCCESS`; otherwise 403 | Existing methods/statuses |
-| `POST /api/admin/payments/{id}/reconcile` | 403 | Allowed | Allowed |
+| `POST /api/admin/payments/{id}/reconcile` | 403 | 403 | Allowed |
 | `GET /api/admin/customers`, `/{id}/bookings`, `GET /api/customers/{numericId}` | 403 | Read-only | Allowed |
 | `GET /api/invoices`, `/{numericId}`, `/by-booking/{id}` | 403 | Read/print | Allowed |
 | `GET /api/invoices/me` | Own only | Own only | Own only |
 | `GET /api/admin/departures`, `/{id}/passengers` | 403 | Read-only | Allowed |
 | Stats/dashboard/reports; tours/departures/catalog management; departure cancel | 403 (public tour reads unchanged) | 403 | Allowed |
 | Promotions; accounts/roles; customer writes; invoice/payment updates/deletes | 403 | 403 | Allowed |
-| Refunds, signed internal payment callback, PAID-booking cancellation management | 403 | 403 | Admin-only where implemented |
-| **Any unlisted `/api/admin/**` path/method**, including future refunds/reports/image upload | 403 | 403 | Allowed by role |
+| Refunds (removed in V16); signed internal payment callback; PAID-booking cancellation management | 403 (no refund endpoints) | 403 (no refund endpoints) | Callback as before; refunds do not exist and PAID/CONFIRMED bookings cannot be cancelled |
+| **Any unlisted `/api/admin/**` path/method**, including future reports/image upload | 403 | 403 | Allowed by role |
 
 Unauthenticated protected requests return 401; 403 means authenticated but forbidden.
 VNPay customer start/return/status/reconcile and the public signed IPN keep their previous rules.

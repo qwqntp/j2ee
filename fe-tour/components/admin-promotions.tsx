@@ -5,6 +5,7 @@ import {
   ApiError,
   createPromotion,
   deletePromotion,
+  formatApiError,
   listPromotions,
   updatePromotion,
 } from "@/lib/api";
@@ -199,7 +200,7 @@ export function AdminPromotions() {
       setEditingId(null);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save the promotion.");
+      setError(formatApiError(err, "Could not save the promotion."));
     } finally {
       setSaving(false);
     }
@@ -519,7 +520,19 @@ export function AdminPromotions() {
           </table>
         </AdminTableRegion>
       )}
-      <AdminPagination page={page} {...pagination} loading={loading} onPageChange={(next) => update({ page: String(next + 1) })} />
+      {lifecycle === "All" ? (
+        <AdminPagination page={page} {...pagination} loading={loading} onPageChange={(next) => update({ page: String(next + 1) })} />
+      ) : (
+        <nav className="admin-pagination" aria-label="Pagination">
+          <button type="button" className="admin-row-action" disabled={page === 0 || loading}
+            onClick={() => update({ page: String(page) })}>Previous</button>
+          <p className="text-center text-sm text-muted" aria-live="polite">
+            Page {page + 1} of {Math.max(1, pagination.totalPages)} · {visiblePromotions.length} shown on this page
+          </p>
+          <button type="button" className="admin-row-action" disabled={!pagination.hasNext || loading}
+            onClick={() => update({ page: String(page + 2) })}>Next</button>
+        </nav>
+      )}
       </AdminListPanel>
       <AdminConfirmDialog title="Delete promotion?" target={promotionToDelete?.name ?? null}
         consequence="This removes the promotion if the system permits deletion. This action cannot be undone here."

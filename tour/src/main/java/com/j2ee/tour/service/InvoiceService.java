@@ -12,6 +12,7 @@ import com.j2ee.tour.model.Promotion;
 import com.j2ee.tour.repository.BookingRepository;
 import com.j2ee.tour.repository.BookingSpecifications;
 import com.j2ee.tour.repository.InvoiceRepository;
+import com.j2ee.tour.repository.PaymentRepository;
 import com.j2ee.tour.repository.PromotionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,14 +47,26 @@ public class InvoiceService {
     private final Clock clock;
     private final int maxPageSize;
     private final AuditLogService auditLogService;
+    // Null only via the legacy constructors used by unit tests; Spring always injects it.
+    private final PaymentRepository paymentRepository;
 
-    // shortcut: legacy constructor keeps unit tests simple; Spring injects the audit service.
+    // shortcut: legacy constructors keep unit tests simple; Spring injects the audit service.
     public InvoiceService(InvoiceRepository invoiceRepository,
                           BookingRepository bookingRepository,
                           PromotionRepository promotionRepository,
                           Clock clock,
                           int maxPageSize) {
-        this(invoiceRepository, bookingRepository, promotionRepository, clock, maxPageSize, null);
+        this(invoiceRepository, bookingRepository, promotionRepository, clock, maxPageSize, null, null);
+    }
+
+    public InvoiceService(InvoiceRepository invoiceRepository,
+                          BookingRepository bookingRepository,
+                          PromotionRepository promotionRepository,
+                          Clock clock,
+                          int maxPageSize,
+                          AuditLogService auditLogService) {
+        this(invoiceRepository, bookingRepository, promotionRepository, clock, maxPageSize,
+                auditLogService, null);
     }
 
     @Autowired
@@ -62,13 +75,15 @@ public class InvoiceService {
                           PromotionRepository promotionRepository,
                           Clock clock,
                           @Value("${app.admin.list.max-page-size:50}") int maxPageSize,
-                          AuditLogService auditLogService) {
+                          AuditLogService auditLogService,
+                          PaymentRepository paymentRepository) {
         this.invoiceRepository = invoiceRepository;
         this.bookingRepository = bookingRepository;
         this.promotionRepository = promotionRepository;
         this.clock = clock;
         this.maxPageSize = maxPageSize;
         this.auditLogService = auditLogService;
+        this.paymentRepository = paymentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -109,17 +124,30 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceResponse createForPaidBooking(Booking booking, String settlementMethod) {
-        var existing = settlementMethod == null
+        String settlement = settlementMethod != null ? settlementMethod
+                : deriveSettlementMethod(booking);
+        var existing = settlement == null
                 ? invoiceRepository.findByBookingBookingId(booking.getBookingId())
                 : invoiceRepository.findByBookingIdForUpdate(booking.getBookingId());
         return existing
                 .map(invoice -> {
-                    if (settlementMethod != null && "UNPAID".equals(invoice.getStatus())) {
-                        invoice.setStatus("PAID");
-                        invoice.setPaymentMethod(settlementMethod);
-                        return InvoiceResponse.from(invoiceRepository.save(invoice));
+                    if ("VOID".equals(invoice.getStatus())) {
+                        return InvoiceResponse.from(invoice);
                     }
-                    return InvoiceResponse.from(invoice);
+                    boolean changed = false;
+                    if (!"PAID".equals(invoice.getStatus())) {
+                        invoice.setStatus("PAID");
+                        changed = true;
+                        if (settlement != null) {
+                            invoice.setPaymentMethod(settlement);
+                        }
+                    } else if (settlement != null
+                            && (invoice.getPaymentMethod() == null
+                            || invoice.getPaymentMethod().isBlank())) {
+                        invoice.setPaymentMethod(settlement);
+                        changed = true;
+                    }
+                    return InvoiceResponse.from(changed ? invoiceRepository.save(invoice) : invoice);
                 })
                 .orElseGet(() -> {
                     Invoice invoice = new Invoice();
@@ -129,7 +157,7 @@ public class InvoiceService {
                     invoice.setTaxAmount(BigDecimal.ZERO);
                     invoice.setServiceFee(BigDecimal.ZERO);
                     invoice.setTotalAmount(nonNull(booking.getBookingTotalAmount()));
-                    invoice.setPaymentMethod(settlementMethod);
+                    invoice.setPaymentMethod(settlement);
                     invoice.setBooking(booking);
 
                     if (booking.getTravelers() != null && !booking.getTravelers().isEmpty()) {
@@ -166,6 +194,24 @@ public class InvoiceService {
             invoice.setStatus("VOID");
             invoiceRepository.save(invoice);
             audit("INVOICE", invoice.getInvoiceId(), "INVOICE_VOID", null, "booking=" + bookingId);
+        });
+    }
+
+    /**
+     * Downgrades a PAID invoice back to UNPAID when its booking drops to PENDING
+     * (for example after its successful payment is deleted), so an unpaid booking
+     * never keeps a PAID invoice. The settlement method is cleared because the
+     * payment that produced it is gone; a later re-payment sets a fresh one.
+     */
+    @Transactional
+    public void markUnpaidForBooking(Long bookingId) {
+        invoiceRepository.findByBookingBookingId(bookingId).ifPresent(invoice -> {
+            if ("PAID".equals(invoice.getStatus())) {
+                invoice.setStatus("UNPAID");
+                invoice.setPaymentMethod(null);
+                invoiceRepository.save(invoice);
+                audit("INVOICE", invoice.getInvoiceId(), "INVOICE_UNPAID", null, "booking=" + bookingId);
+            }
         });
     }
 
@@ -234,6 +280,20 @@ public class InvoiceService {
     private Invoice find(Long id) {
         return invoiceRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Invoice not found"));
+    }
+
+    // The just-recorded SUCCESS payment belongs to this booking, so its method is the
+    // actual settlement method for cash/mock/callback payments that pass no explicit one.
+    private String deriveSettlementMethod(Booking booking) {
+        if (paymentRepository == null || booking.getBookingId() == null) {
+            return null;
+        }
+        return paymentRepository
+                .findFirstByBookingBookingIdAndPaymentStatusOrderByPaymentIdDesc(
+                        booking.getBookingId(), "SUCCESS")
+                .map(payment -> payment.getPaymentMethod())
+                .filter(method -> method != null && !method.isBlank())
+                .orElse(null);
     }
 
     private BigDecimal nonNull(BigDecimal value) {

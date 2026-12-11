@@ -123,7 +123,7 @@ export function AdminAccounts() {
   return (
     <div>
       <AdminPageHeading title="Accounts"
-        description="Review account status, roles, and email verification. Search and filters apply to the current page."
+        description="Review account status, roles, and email verification. Search and filters apply only to accounts loaded on this page, so an account on another page will not appear here."
         action={<button type="button" className="btn-primary" disabled={roles.length === 0}
           onClick={() => { setEditor({ mode: "add" }); }}>
           <AdminIcon name="plus" className="size-4" /> Add user
@@ -174,7 +174,11 @@ export function AdminAccounts() {
           </AdminTableRegion>
         ) : !error && <AdminEmptyState
           title={accounts.length ? "No accounts match the current filters" : "No accounts on this page"}
-          description={accounts.length ? "Try a different search, role, or status." : undefined}
+          description={accounts.length
+            ? filter.query
+              ? "Search only covers accounts loaded on this page, so a matching account may be on another page. Try a different search or page."
+              : "Try a different search, role, or status."
+            : undefined}
         />}
 
         <div className="admin-pagination">

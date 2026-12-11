@@ -5,10 +5,10 @@ import "./admin.css";
 
 export default function AdminRouteLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <AdminGate>
-      <Suspense fallback={<main className="admin-access" aria-busy="true">Loading admin workspace…</main>}>
+    <Suspense fallback={<main className="admin-access" aria-busy="true">Loading admin workspace…</main>}>
+      <AdminGate>
         <AdminLayout>{children}</AdminLayout>
-      </Suspense>
-    </AdminGate>
+      </AdminGate>
+    </Suspense>
   );
 }

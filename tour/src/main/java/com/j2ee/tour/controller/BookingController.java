@@ -10,6 +10,7 @@ import com.j2ee.tour.dto.response.BookingResponse;
 import com.j2ee.tour.security.AuthPrincipal;
 import com.j2ee.tour.service.BookingService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -44,7 +45,23 @@ public class BookingController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String q,
-            @AuthenticationPrincipal AuthPrincipal principal) {
+            @AuthenticationPrincipal AuthPrincipal principal,
+            HttpServletRequest request) {
+        // Pageable resolver defaults size=0 to 20, so validate the raw param too.
+        String rawSize = request == null ? null : request.getParameter("size");
+        if (rawSize != null) {
+            int requestedSize;
+            try {
+                requestedSize = Integer.parseInt(rawSize.trim());
+            } catch (NumberFormatException ex) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "size must be between 1 and 100");
+            }
+            if (requestedSize < 1 || requestedSize > 100) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "size must be between 1 and 100");
+            }
+        }
         int size = pageable.getPageSize();
         if (size < 1 || size > 100) {
             throw new ApiException(HttpStatus.BAD_REQUEST,

@@ -1,6 +1,6 @@
 # Báo cáo ngữ cảnh dự án — Website đặt tour du lịch J2EE
 
-> **Ngày rà soát:** 2026-12-05. **Phạm vi:** chỉ đọc mã nguồn, migration, cấu hình, tài liệu trong repo `j2ee/`.
+> **Ngày rà soát:** 2026-12-11. **Phạm vi:** chỉ đọc mã nguồn, migration, cấu hình, tài liệu trong repo `j2ee/`.
 > **Không thực hiện:** Git, build, chạy test, kết nối DB/dịch vụ thật, đọc `.env`/bí mật.
 > **Nguyên tắc:** chỉ ghi nhận điều có bằng chứng trong file hiện tại; phân biệt rõ *đã triển khai*, *đã có bằng chứng chạy test*, *mới lên kế hoạch*, và *đã bị gỡ*.
 
@@ -10,12 +10,12 @@ Repo là **monorepo** gồm hai ứng dụng:
 
 | Thư mục | Vai trò | Công nghệ chính |
 |---|---|---|
-| `tour/` | REST API, nghiệp vụ, truy cập DB, xác thực, thanh toán, email, hàng đợi | Spring Boot 4.1.1, Java 21, PostgreSQL, Flyway |
+| `tour/` | REST API, nghiệp vụ, truy cập DB, xác thực, thanh toán, email, hàng đợi, chat hỗ trợ AI | Spring Boot 4.1.1, Java 21, PostgreSQL, Flyway |
 | `fe-tour/` | Giao diện khách hàng và bảng điều khiển nội bộ | Next.js App Router, React 19, TypeScript, Tailwind 4 |
 
 Bài toán: quản lý tour, lịch khởi hành, đặt chỗ theo sức chứa, thanh toán, hóa đơn, đánh giá, khuyến mãi, thông báo và vận hành. Hệ thống có 4 vai trò: khách chưa đăng nhập (Guest), `ROLE_USER`, `ROLE_STAFF`, `ROLE_ADMIN`.
 
-**Kết luận nhanh về độ tin cậy tài liệu:** nhiều tài liệu cũ đã lệch so với mã hiện tại — đặc biệt về **hoàn tiền (đã bị gỡ)**, **phạm vi migration** và **vai trò STAFF**. Báo cáo này ưu tiên mã nguồn.
+**Kết luận nhanh về độ tin cậy tài liệu:** nhiều tài liệu cũ đã lệch so với mã hiện tại — đặc biệt về **hoàn tiền (đã bị gỡ)**, **phạm vi migration**, **vai trò STAFF** và **chat hỗ trợ/RAG (đã triển khai ở V26)**. Báo cáo này ưu tiên mã nguồn.
 
 ## 2. Kiến trúc hệ thống
 
@@ -33,7 +33,7 @@ flowchart LR
     OUT["Outbox + Relay\n(in-app, business email, security email)"]
   end
 
-  DB[("PostgreSQL (Supabase)\nFlyway V1–V25")]
+  DB[("PostgreSQL (Supabase)\nFlyway V1–V29")]
   REDIS[("Redis cache\n(tùy chọn, TTL 10m)")]
   MQ["RabbitMQ / CloudAMQP\n(opt-in, mặc định tắt)"]
   SMTP["SMTP"]
@@ -56,6 +56,9 @@ flowchart LR
 - Backend là **nguồn sự thật duy nhất** và là nơi duy nhất ghi dữ liệu; frontend gọi trực tiếp API, không có lớp BFF.
 - Supabase Realtime **không đọc bảng**: frontend dùng kênh Broadcast công khai; backend không phát sự kiện. Vì vậy số ghế hiển thị là *eventually consistent*, chỉ mang tính hiển thị ([`docs/realtime-seat-availability.md`](realtime-seat-availability.md)).
 - Email giao dịch đi qua **outbox trong DB**; chỉ chuyển tiếp qua RabbitMQ khi bật `RABBITMQ_ENABLED=true` ([`application.properties:114-118`](../tour/src/main/resources/application.properties), [`tour/README.md`](../tour/README.md)).
+- Chat hỗ trợ khách là widget `SupportChat` ở frontend, nhưng việc trả lời do backend thực hiện bằng Spring AI + pgvector RAG trên `support_policy_vectors` (V26); `POST /api/support/chat` chỉ mở cho `ROLE_USER`.
+- RLS đã bật cho các bảng ứng dụng từ V12 và được mở rộng ở V28 cho các bảng tạo sau V12 (audit/outbox/thông báo/vector): `ENABLE`, không thêm policy mở — lớp phòng thủ cho Supabase Data API; backend kết nối bằng quyền schema-owner nên không bị chặn.
+- `/v3/api-docs` và Swagger UI **không công khai theo mặc định**: `app.swagger.enabled` (`SWAGGER_ENABLED`) mặc định `false`; chưa xác thực thì nhận `401` và tài liệu không được phục vụ.
 
 ## 3. Công nghệ và phiên bản (theo file phụ thuộc)
 
@@ -65,6 +68,7 @@ flowchart LR
 - Spring WebMVC, Security, Data JPA, Validation, Cache, Data Redis, Mail, AMQP, Actuator.
 - PostgreSQL driver, Flyway (`flyway-core`, `flyway-database-postgresql`, `spring-boot-flyway`).
 - JJWT **0.13.0** (HS256), springdoc **3.1.1**, Lombok, libphonenumber.
+- Spring AI **2.0.2**: Gemini chat/embedding, pgvector vector store, Tika document reader (cho chat hỗ trợ/RAG) ([`tour/pom.xml`](../tour/pom.xml)).
 - Không dùng MapStruct (mapper viết tay); Cloudinary gọi bằng `java.net.http.HttpClient`, không có SDK.
 
 **Frontend** — [`fe-tour/package.json`](../fe-tour/package.json):
@@ -82,11 +86,15 @@ flowchart LR
 
 Thư mục [`tour/src/main/resources/db/migration/`](../tour/src/main/resources/db/migration):
 
-- Có **V1–V16, V18, V20–V25**; **thiếu V17 và V19**; mới nhất là **V25**.
+- Có **V1–V16, V18, V20–V29**; **thiếu V17 và V19** (chưa bao giờ được dùng); mới nhất là **V29**.
 - Flyway baseline **0**, `baseline-on-migrate=true`; Hibernate `ddl-auto=validate` ([`application.properties:32-36`](../tour/src/main/resources/application.properties)).
 - V16 **xóa bảng `refunds`** ([`V16__drop_refunds.sql`](../tour/src/main/resources/db/migration/V16__drop_refunds.sql)).
 - V12 chứa lệnh bật RLS cho các bảng ứng dụng, thu hồi quyền Data API và mở rộng CHECK hóa đơn thêm `VOID` ([`V12__security_hardening.sql`](../tour/src/main/resources/db/migration/V12__security_hardening.sql)); tài liệu xác minh ghi RLS đã bật từ trước V12.
 - V13 thêm `audit_log`; V14 thêm `accounts.token_version`; V18/V20–V22 là outbox email; V23/V24 là thông báo trong ứng dụng; V25 là nhắc lịch.
+- V26 thêm `support_policy_vectors` (pgvector) cho chat hỗ trợ/RAG ([`V26__support_rag.sql`](../tour/src/main/resources/db/migration/V26__support_rag.sql)).
+- V27 (trên `origin/main`) thêm đổi email an toàn: `pending_email` + token `EMAIL_CHANGE`.
+- V28 bật RLS cho 9 bảng tạo sau V12: `audit_log`, `business_email_outbox`, `business_email_delivery`, `security_email_outbox`, `security_email_secrets`, `security_email_delivery`, `inapp_notification_outbox`, `inapp_notifications`, `support_policy_vectors` — `ENABLE`, không policy mở.
+- V29 thêm tìm kiếm tour không dấu tiếng Việt (`unaccent`, [`V29__search_accent.sql`](../tour/src/main/resources/db/migration/V29__search_accent.sql)).
 
 ### 4.2 ERD (thực thể chính)
 
@@ -164,6 +172,7 @@ Ghi chú schema:
 - `payments` giữ cả giao dịch thất bại để kiểm toán; unique index trên `payment_provider_txn_id` khi khác NULL.
 - `tour_ratings` 1-1 với `bookings` (mỗi booking chỉ đánh giá một lần), có `rating_status` từ V10.
 - Bảng outbox (`business_email_outbox`, `security_email_outbox`, `inapp_notification_outbox`) và `inapp_notifications` là hạ tầng giao nhận, không phải miền nghiệp vụ chính.
+- Bảng `support_policy_vectors` (V26) là kho vector RAG cho chat hỗ trợ, nằm ngoài ERD nghiệp vụ ở trên.
 - Bảng `accounts` có từ schema nền trước Flyway; V3 thêm unique email, V9 thêm `google_sub`/`password_set`, V14 thêm `token_version`.
 
 ## 5. Chức năng đã triển khai
@@ -174,7 +183,8 @@ Ghi chú schema:
 - **Thanh toán:** `CASH | VNPAY | MOMO | CARD`, trạng thái `PENDING | SUCCESS | FAILED`; mock payment mặc định tắt (`PAYMENT_MOCK_ENABLED=false`); VNPay Sandbox ký HMAC-SHA512, cửa sổ 15 phút, cấu hình trống thì fail closed. Hóa đơn `PAID | UNPAID | VOID`, tạo khi thanh toán đủ, bị VOID khi hủy lịch.
 - **Hoàn tiền đã bị gỡ hoàn toàn:** V16 xóa bảng `refunds`; không còn `RefundService`/`RefundController`; `BookingService.cancel` trả 409 “Refund support was removed; paid and confirmed bookings cannot be cancelled”; state machine không cho `PAID|CONFIRMED → CANCELLED` ([`BookingService.java:50-51,388-410`](../tour/src/main/java/com/j2ee/tour/service/BookingService.java)). Hủy lịch khởi hành vẫn hủy booking PENDING/PAID/CONFIRMED, VOID hóa đơn, giải phóng ghế, gửi email nhưng **không hoàn tiền** ([`TourDepartureService.java:103-121`](../tour/src/main/java/com/j2ee/tour/service/TourDepartureService.java)).
 - **Thông báo và tác vụ nền:** thông báo trong ứng dụng (danh sách, chưa đọc, đọc/đọc tất cả); outbox email nghiệp vụ + bảo mật (AES-256-GCM), retry, DLQ, publisher confirm; nhắc thanh toán/khởi hành mặc định tắt, idempotent; job đóng lịch mặc định bật; job hết hạn giữ chỗ mặc định tắt, hold 30 phút.
-- **Khác:** đánh giá 1–5 sao sau hoàn thành có kiểm duyệt; khuyến mãi theo mã/giới hạn lượt/đơn tối thiểu; báo cáo doanh thu CSV; audit log thay đổi quản trị.
+- **Chat hỗ trợ AI:** widget `SupportChat` trong layout công khai; `POST /api/support/chat` chỉ cho `ROLE_USER`; Spring AI (Gemini) + RAG trên `support_policy_vectors` (chính sách nạp từ `classpath:rag/store-policy.docx` khi ingestion bật; cấu hình `app.support.*`, mặc định bật) kèm công cụ tra cứu tour/booking/hồ sơ/thanh toán của chính người dùng.
+- **Khác:** đánh giá 1–5 sao sau hoàn thành có kiểm duyệt; khuyến mãi theo mã/giới hạn lượt/đơn tối thiểu; báo cáo doanh thu CSV; audit log thay đổi quản trị; upload ảnh Cloudinary cho quản trị (`POST /api/admin/uploads`).
 
 ## 6. Luồng nghiệp vụ chính
 
@@ -255,11 +265,13 @@ Nguồn chuẩn: [`SecurityConfig.java:105-181`](../tour/src/main/java/com/j2ee/
 | Thanh toán mock/VNPay cho booking | ❌ | ✅ (của mình) | ❌ | ✅ |
 | Xem hóa đơn của mình | ❌ | ✅ | ✅ | ✅ |
 | Đọc danh sách booking/payment/customer/departure/passenger | ❌ | ❌ | ✅ | ✅ |
-| Ghi payment thủ công, reconcile VNPay | ❌ | ❌ | ✅ | ✅ |
+| Ghi payment thủ công (CASH), xem payment | ❌ | ❌ | ✅ | ✅ |
+| Reconcile VNPay quản trị (`POST /api/admin/payments/{id}/reconcile`) | ❌ | ❌ | ❌ | ✅ |
 | Quản lý tour, lịch, giá, khuyến mãi, tài khoản, ảnh | ❌ | ❌ | ❌ | ✅ |
 | Xóa đánh giá, audit log, báo cáo doanh thu, dashboard | ❌ | ❌ | ❌ | ✅ |
 | Upload ảnh Cloudinary | ❌ | ❌ | ❌ | ✅ |
 | Thông báo trong ứng dụng | ❌ | ✅ (của mình) | ✅ | ✅ |
+| Chat hỗ trợ (`POST /api/support/chat`) | ❌ | ✅ | ❌ | ❌ |
 
 Quy tắc bổ sung trong service:
 
@@ -285,6 +297,7 @@ Các trang thực tế trong [`fe-tour/app/`](../fe-tour/app):
 - `apiRequest` dùng `credentials: "include"`, header `X-XSRF-TOKEN`, timeout và `AbortSignal` ([`lib/api.ts`](../fe-tour/lib/api.ts)).
 - Cache Server Component cho catalogue tĩnh (`"use cache"`, tag `tours`); bộ lọc động bỏ cache ([`lib/tours.ts`](../fe-tour/lib/tours.ts)).
 - Realtime ghế: kênh `tour:<tourId>`, sự kiện `seat-change`; sau sự kiện client gọi lại API để đối soát ([`components/live-departure-seats.tsx`](../fe-tour/components/live-departure-seats.tsx), [`lib/realtime.ts`](../fe-tour/lib/realtime.ts)).
+- Chat hỗ trợ là widget trong `public-layout` (không có route riêng); API chỉ nhận `ROLE_USER`, nên khách chưa đăng nhập gọi API sẽ nhận `401`.
 
 ## 9. Kiểm thử và bằng chứng xác minh
 
@@ -292,12 +305,12 @@ Các trang thực tế trong [`fe-tour/app/`](../fe-tour/app):
 
 | Loại | Số lượng |
 |---|---|
-| File Java trong `tour/src/test` | **112** |
-| Trong đó `*Test.java` | **97** |
+| File Java trong `tour/src/test` | **123** |
+| Trong đó `*Test.java` | **107** |
 | Trong đó `*IntegrationTests.java` | **12** |
-| File test frontend (`*.test.ts` + `*.test.tsx`, không gồm `node_modules`) | **61** (53 + 8) |
+| File test frontend (`*.test.ts` + `*.test.tsx`, không gồm `node_modules`) | **65** (56 + 9) |
 
-Đây là **đếm tĩnh**, không phải số test đã chạy.
+Số đếm tại **HEAD `0f429415`** (2026-12-11), không phải số test đã chạy; sẽ lệch ngay khi release này thêm test. Đếm lại bằng `(Get-ChildItem -Recurse tour/src/test -Filter *.java).Count` (backend) và glob `*.test.ts*` trong `fe-tour` loại `node_modules` (frontend).
 
 ### 9.2 Kết quả đã được ghi lại trong tài liệu
 
@@ -325,12 +338,12 @@ Các trang thực tế trong [`fe-tour/app/`](../fe-tour/app):
 - **Redis:** bật mặc định, TTL 10 phút; có thể tắt bằng `SPRING_CACHE_TYPE=none`. Tài liệu ghi Redis Cloud cấu hình demo, chưa siết TLS/CIDR.
 - **RabbitMQ:** mặc định tắt; bật mới đẩy email qua hàng đợi. Không có cơ chế gửi song song/fallback nếu tắt.
 - **Frontend:** `npm run dev|build|start`; gọi API qua `NEXT_PUBLIC_API_URL`; Realtime cần `NEXT_PUBLIC_SUPABASE_URL` + publishable key, thiếu thì tắt êm.
-- **Đóng gói:** chỉ có `tour/Dockerfile.redis`; **không có** Dockerfile backend/frontend, `docker-compose`, cấu hình Vercel/Render, hay URL triển khai thật trong repo.
+- **Đóng gói:** chỉ có `tour/Dockerfile.redis`; gốc repo có `Procfile` (Heroku) chạy jar backend; **không thấy** Dockerfile backend/frontend, `docker-compose` hay `vercel.json`, và repo không chứa URL triển khai thật.
 - **Trạng thái triển khai:** DB Supabase đã được xác minh read-only; frontend/backend chưa có bằng chứng deploy công khai.
 
 ## 11. Hạn chế và nợ kỹ thuật
 
-1. **Hoàn tiền đã bị gỡ nhưng tài liệu chưa cập nhật.** README, `tour/AGENTS.md`, `docs/feature-list.md`, `docs/api-spec.md` vẫn mô tả refund. Code hiện tại không có refund; hủy PAID/CONFIRMED trả 409.
+1. **Hoàn tiền đã bị gỡ (V16).** README gốc, `tour/AGENTS.md`, `docs/feature-list.md` và `docs/api-spec.md` đã được đồng bộ trong đợt sửa tài liệu F13. Các báo cáo lịch sử (`docs/archive/`, `feature-audit-*`) vẫn nhắc refund đúng với thời điểm chúng được viết và không nên dùng làm đặc tả hiện tại. Code hiện tại không có refund; hủy PAID/CONFIRMED trả 409.
 2. **Hủy lịch khởi hành không đền bù.** Booking đã thanh toán bị hủy, hóa đơn VOID, không hoàn tiền — rủi ro nghiệp vụ và pháp lý cần quyết định lại.
 3. **Đối soát VNPay muộn.** Thanh toán thành công đến sau khi booking hết hạn cần admin reconcile; chưa có cơ chế tự động bền vững (được nêu trong `docs/admin/task-post-merge-audit-result.md`).
 4. **Hủy một phần.** Booking PENDING đã có giao dịch SUCCESS không thể hủy; có thể kẹt trạng thái nếu giao dịch treo.
@@ -338,20 +351,21 @@ Các trang thực tế trong [`fe-tour/app/`](../fe-tour/app):
 6. **Phụ thuộc tùy chọn.** Redis/RabbitMQ/SMTP/VNPay/Cloudinary đều có thể tắt; hệ thống vẫn chạy nhưng mất cache/email/thanh toán/upload tương ứng.
 7. **Realtime không tin cậy tuyệt đối.** Kênh công khai có thể bị gửi số ghế giả; chỉ là hiển thị, API vẫn chặn bán quá.
 8. **Lệch phiên bản frontend.** Tài liệu ghi Next.js cài 16.4.3 trong khi `package.json` khai báo `^16.4.5`; chưa nâng cấp.
-9. **Migration V17/V19 không tồn tại**, trong khi một số tài liệu MQ nhắc V19; lịch sử Flyway trên DB thật mới dừng ở V14 tại thời điểm xác minh.
-10. **RAG/AI mới là thiết kế.** Spec ngày 2026-12-05 ở trạng thái “Draft for review”; không có dependency Spring AI/pgvector/Tika, không có mã nguồn, không có migration V17, không có UI — **không được coi là tính năng đã có**.
+9. **Migration V17/V19 không tồn tại** (chưa bao giờ được dùng); dải migration hiện tại là V1–V29. Lịch sử Flyway trên DB thật mới dừng ở V14 tại thời điểm xác minh 2026-12-02 — cần xác minh lại trước khi áp dụng lên DB dùng chung.
+10. **Chat hỗ trợ/RAG đã triển khai (V26).** Spring AI 2.0.2 (Gemini + pgvector + Tika), bảng `support_policy_vectors`, ingestion chính sách, `SupportChatService` và widget frontend đều có trong repo — không còn là thiết kế dự thảo. Rủi ro còn lại: chất lượng trả lời phụ thuộc cấu hình Gemini/embedding và dữ liệu ingestion; API chỉ mở cho `ROLE_USER`; tắt `app.support.enabled` thì mất tính năng. Đã có test đơn vị (`SupportChatServiceTest`, `SupportChatControllerTest`), chưa có bằng chứng chạy với dịch vụ AI thật trong lần rà soát này.
 11. **Phân quyền admin ở frontend chỉ là UX gate**, không có middleware/proxy; API mới là nơi thực thi quyền. Mọi trang admin đều `instant = false` và tải dữ liệu sau khi mount.
 
 ## 12. Đối chiếu tài liệu cũ với mã hiện tại
 
 | Tài liệu nói | Mã hiện tại |
 |---|---|
-| README: migration `V1–V10` | Thực tế `V1–V16, V18, V20–V25`; thiếu V17/V19 |
-| `tour/AGENTS.md`: còn `RefundService`, refund khi hủy departure | Không còn refund; V16 xóa bảng; hủy departure chỉ VOID hóa đơn |
+| README gốc: migration `V1–V10` | Đã sửa (F13): `V1`–`V29`; thiếu V17/V19 |
+| `tour/AGENTS.md` gốc: còn `RefundService`, refund khi hủy departure | Đã sửa (F13): không còn refund; V16 xóa bảng; hủy departure VOID hóa đơn và **không hoàn tiền** |
 | `docs/feature-audit-2026-12-02.md`: refund “Closed” | Báo cáo đó có trước đợt gỡ refund; hiện không còn `RefundMineController` |
-| `docs/tech-stack.md`: “không có frontend/WebSocket” | Có Next.js và Supabase Realtime (Broadcast) |
+| `docs/tech-stack.md` (bản trước): “không có frontend/WebSocket” | File hiện đã liệt kê Next.js; realtime thực tế là Supabase Realtime Broadcast phía frontend — backend không phát sự kiện, không phải Spring WebSocket/STOMP |
 | `fe-tour/AGENTS.md`: token trong localStorage, admin chỉ ADMIN | Token không còn lưu; có STAFF với allow-list |
-| `docs/feature-list.md`: Flyway `V1–V9` | Thực tế tới V25 |
+| `docs/feature-list.md` gốc: Flyway `V1`–`V9` | Đã sửa (F13): thực tế tới V29 |
+| Báo cáo này (§11 mục 10, bản trước): RAG “mới là thiết kế”, không có mã/migration | Đã triển khai: V26 `support_policy_vectors`, Spring AI/pgvector/Tika trong `pom.xml`, `SupportChatService` + widget frontend |
 | `docs/admin/rabbitmq-integration-plan.md`: MQ chưa xong | MQ1–MQ6 đã có code + test tập trung, nhưng chưa xác minh broker thật |
 | README: email “Spring Mail after-commit” | Có outbox + RabbitMQ opt-in; mặc định không gửi qua MQ |
 
@@ -394,7 +408,7 @@ Các trang thực tế trong [`fe-tour/app/`](../fe-tour/app):
 - Kiến trúc/cấu hình: [`tour/pom.xml`](../tour/pom.xml), [`tour/src/main/resources/application.properties`](../tour/src/main/resources/application.properties), [`fe-tour/package.json`](../fe-tour/package.json).
 - Bảo mật/phân quyền: [`SecurityConfig.java`](../tour/src/main/java/com/j2ee/tour/security/SecurityConfig.java), [`JwtService.java`](../tour/src/main/java/com/j2ee/tour/security/JwtService.java), [`RateLimitFilter.java`](../tour/src/main/java/com/j2ee/tour/security/RateLimitFilter.java).
 - Nghiệp vụ: [`BookingService.java`](../tour/src/main/java/com/j2ee/tour/service/BookingService.java), [`TourDepartureService.java`](../tour/src/main/java/com/j2ee/tour/service/TourDepartureService.java), [`PaymentService.java`](../tour/src/main/java/com/j2ee/tour/service/PaymentService.java), [`VnpayPaymentService.java`](../tour/src/main/java/com/j2ee/tour/service/VnpayPaymentService.java).
-- Schema: [`db/migration/`](../tour/src/main/resources/db/migration), đặc biệt `V2`, `V4`, `V5`, `V6`, `V12`, `V16`, `V23`, `V25`.
+- Schema: [`db/migration/`](../tour/src/main/resources/db/migration), đặc biệt `V2`, `V4`, `V5`, `V6`, `V12`, `V16`, `V23`, `V25`, `V26`, `V28`, `V29`.
 - Giao diện: [`fe-tour/app/`](../fe-tour/app), [`fe-tour/lib/`](../fe-tour/lib), [`fe-tour/components/`](../fe-tour/components).
 - Kiểm thử/CI: [`tour/src/test/`](../tour/src/test), [`fe-tour` test files](../fe-tour), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 - Bằng chứng vận hành: [`docs/security/production-verification-2026-12-02.md`](security/production-verification-2026-12-02.md), [`docs/feature-audit-2026-12-02.md`](feature-audit-2026-12-02.md), [`docs/realtime-seat-availability.md`](realtime-seat-availability.md).

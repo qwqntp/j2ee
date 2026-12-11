@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 @Service
 public class TouristDestinationService {
@@ -62,6 +63,7 @@ public class TouristDestinationService {
 
     @Transactional
     public TouristDestinationResponse create(TouristDestinationRequest request) {
+        assertNameAvailable(request.name(), null);
         TouristDestination destination = new TouristDestination();
         apply(destination, request);
         TouristDestination saved = destinationRepository.save(destination);
@@ -74,6 +76,7 @@ public class TouristDestinationService {
     @Transactional
     public TouristDestinationResponse update(Long id, TouristDestinationRequest request) {
         TouristDestination destination = find(id);
+        assertNameAvailable(request.name(), id);
         apply(destination, request);
         TouristDestination saved = destinationRepository.save(destination);
         audit("DESTINATION_UPDATED", saved.getDestinationId(), saved.getDestinationName());
@@ -89,6 +92,22 @@ public class TouristDestinationService {
         destinationRepository.delete(destination);
         audit("DESTINATION_DELETED", id, name);
         cacheInvalidator.invalidateAfterCommit();
+    }
+
+    // Service-level check only: a DB unique index would fail startup on databases that
+    // already contain duplicate names, and reads must keep working for those rows.
+    private void assertNameAvailable(String name, Long excludeId) {
+        if (name == null) {
+            return;
+        }
+        String candidate = name.trim();
+        boolean duplicate = destinationRepository.findAll().stream()
+                .filter(existing -> !Objects.equals(existing.getDestinationId(), excludeId))
+                .anyMatch(existing -> existing.getDestinationName() != null
+                        && existing.getDestinationName().trim().equalsIgnoreCase(candidate));
+        if (duplicate) {
+            throw new IllegalStateException("A tourist destination with this name already exists");
+        }
     }
 
     private void apply(TouristDestination destination, TouristDestinationRequest request) {

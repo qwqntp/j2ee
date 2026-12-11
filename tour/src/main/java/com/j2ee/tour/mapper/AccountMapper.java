@@ -9,12 +9,6 @@ public final class AccountMapper {
     }
 
     public static AccountResponse toResponse(Account account) {
-        return new AccountResponse(
-                account.getAccountId(),
-                account.getUsername(),
-                account.getAccountEmail(),
-                account.getStatus() == null ? null : account.getStatus().intValue(),
-                account.getRole().getRoleName()
-        );
+        return AccountResponse.from(account);
     }
 }

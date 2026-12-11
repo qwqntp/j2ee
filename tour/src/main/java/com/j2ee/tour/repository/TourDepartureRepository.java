@@ -27,10 +27,13 @@ public interface TourDepartureRepository extends JpaRepository<TourDeparture, Lo
     Page<TourDeparture> findByDepartureStatusAndDepartureStartDateBefore(
             String status, LocalDateTime now, Pageable pageable);
 
+    // priceFrom/nextDepartureDate/seatsAvailable aggregate OPEN rows only, so a FULL
+    // (sold-out) departure never advertises an unbookable price or date. departureCount
+    // counts upcoming OPEN+FULL rows, matching the dates listed on the tour detail page.
     @Query("""
             select d.tour.tourId as tourId,
-                   min(d.departurePrice) as priceFrom,
-                   min(d.departureStartDate) as nextDepartureDate,
+                   min(case when d.departureStatus = 'OPEN' then d.departurePrice end) as priceFrom,
+                   min(case when d.departureStatus = 'OPEN' then d.departureStartDate end) as nextDepartureDate,
                    sum(case when d.departureStatus = 'OPEN'
                             then d.departureCapacity - d.departureBookedSlots
                             else 0 end) as seatsAvailable,

@@ -12,14 +12,29 @@ import {
   AdminPagination,
 } from "@/components/admin/admin-ui";
 import { adminRatingsPageAfterDelete } from "@/lib/admin-ratings";
+import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { ApiError, deleteRating, listAdminRatings } from "@/lib/api";
 import type { AdminTourRating } from "@/lib/types";
+
+export function adminRatingDeleteConfirmation(
+  rating: Pick<AdminTourRating, "tourId" | "accountUsername" | "comment">,
+): { title: string; target: string; consequence: string; confirmLabel: string } {
+  const comment = rating.comment?.trim() ?? "";
+  const shown = comment.length > 160 ? `${comment.slice(0, 160)}…` : comment;
+  return {
+    title: "Delete rating?",
+    target: `${rating.accountUsername} — tour ${rating.tourId}${shown ? `: ${shown}` : ""}`,
+    consequence: "This permanently deletes the rating. It cannot be restored.",
+    confirmLabel: "Delete rating",
+  };
+}
 
 export function AdminRatings() {
   const { getSession } = useAdminAccess();
   const [ratings, setRatings] = useState<AdminTourRating[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [ratingToDelete, setRatingToDelete] = useState<AdminTourRating | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [page, setPage] = useState(0);
@@ -150,7 +165,7 @@ export function AdminRatings() {
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={busyId !== null}
-                          onClick={() => void remove(rating.id)}
+                          onClick={() => setRatingToDelete(rating)}
                           className="btn-secondary min-h-0 px-3 py-1 text-xs text-terracotta">Delete</button>
                       </div>
                     </td>
@@ -163,6 +178,13 @@ export function AdminRatings() {
       </AdminListPanel>
       <AdminPagination page={page} totalPages={totalPages} totalElements={totalElements}
         hasNext={hasNext} loading={loading} onPageChange={setPage} />
+      {ratingToDelete ? (
+        <AdminConfirmDialog
+          {...adminRatingDeleteConfirmation(ratingToDelete)}
+          onDismiss={() => setRatingToDelete(null)}
+          onConfirm={() => { if (ratingToDelete) void remove(ratingToDelete.id); }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -19,7 +19,7 @@ import { updateAdminQuery } from "@/lib/admin-query-state";
 import { formatDate, formatPrice } from "@/lib/format";
 import type { AdminInvoiceListItem, AdminListSort } from "@/lib/types";
 
-const STATUSES: InvoiceStatusFilter[] = ["All", "PAID", "UNPAID"];
+const STATUSES: InvoiceStatusFilter[] = ["All", "PAID", "UNPAID", "VOID"];
 const DEFAULT_SIZE = 10;
 const PAGE_SIZES = [10, 20, 50];
 const SORTS: Array<{ value: AdminListSort; label: string }> = [
@@ -30,7 +30,7 @@ const SORTS: Array<{ value: AdminListSort; label: string }> = [
 ];
 const QUERY_SCHEMA = {
   page: { kind: "page" }, size: { kind: "number", allowed: [10, 20, 50], defaultValue: 10 },
-  status: { kind: "enum", allowed: ["PAID", "UNPAID"] },
+  status: { kind: "enum", allowed: ["PAID", "UNPAID", "VOID"] },
   sort: { kind: "enum", allowed: ["createdAt", "totalAmount"], defaultValue: "createdAt" },
   direction: { kind: "enum", allowed: ["asc", "desc"], defaultValue: "desc" },
   q: { kind: "enum", allowed: [] },
@@ -45,7 +45,7 @@ type FilterForm = {
 type CommittedQuery = {
   page: number;
   size: number;
-  status: "PAID" | "UNPAID" | undefined;
+  status: "PAID" | "UNPAID" | "VOID" | undefined;
   q: string | undefined;
   sort: AdminListSort;
 };

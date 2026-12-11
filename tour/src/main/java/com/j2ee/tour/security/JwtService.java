@@ -46,6 +46,7 @@ public class JwtService {
                 .claim("username", username)
                 .claim("role", role)
                 .claim("tokenVersion", tokenVersion == null ? 0 : tokenVersion)
+                .claim("purpose", "access")
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(key)
@@ -67,24 +68,57 @@ public class JwtService {
     }
 
 
+    /** Purpose-scoped parsing for the frontend revalidate route ONLY: the token must carry
+     *  purpose=revalidate. This never authenticates normal backend APIs (see {@link #parse}). */
+    public AuthPrincipal parseRevalidateToken(String token) {
+        try {
+            Claims claims = verifiedClaims(token);
+            if (!"revalidate".equals(claims.get("purpose", String.class))) {
+                throw new IllegalArgumentException("Wrong token purpose");
+            }
+            return principalFrom(claims);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+        }
+    }
+
     public AuthPrincipal parse(String token) {
         try {
-            Claims claims = Jwts.parser()
+            Claims claims = verifiedClaims(token);
+            String purpose = claims.get("purpose", String.class);
+            // parse() is access-token parsing: a token minted for another purpose (e.g. the
+            // 5-minute revalidate token for the frontend revalidate route) must never
+            // authenticate backend APIs. Legacy access tokens carry no purpose claim.
+            if (purpose != null && !"access".equals(purpose)) {
+                throw new IllegalArgumentException("Wrong token purpose");
+            }
+            return principalFrom(claims);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+        }
+    }
+
+    private Claims verifiedClaims(String token) {
+        try {
+            return Jwts.parser()
                     .verifyWith(key)
                     .clock(() -> Date.from(clock.instant()))
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-            String role = claims.get("role", String.class);
-            String username = claims.get("username", String.class);
-            Integer tokenVersion = claims.get("tokenVersion", Integer.class);
-            if (role == null || username == null) {
-                throw new IllegalArgumentException("Missing token claims");
-            }
-            return new AuthPrincipal(Long.valueOf(claims.getSubject()), username, role,
-                    1, 1, tokenVersion == null ? 0 : tokenVersion);
         } catch (JwtException | IllegalArgumentException exception) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
         }
+    }
+
+    private AuthPrincipal principalFrom(Claims claims) {
+        String role = claims.get("role", String.class);
+        String username = claims.get("username", String.class);
+        Integer tokenVersion = claims.get("tokenVersion", Integer.class);
+        if (role == null || username == null) {
+            throw new IllegalArgumentException("Missing token claims");
+        }
+        return new AuthPrincipal(Long.valueOf(claims.getSubject()), username, role,
+                1, 1, tokenVersion == null ? 0 : tokenVersion);
     }
 }

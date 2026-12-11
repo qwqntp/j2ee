@@ -24,8 +24,9 @@ public class AdminCustomerQueryService {
     }
     @Transactional(readOnly = true)
     public PageResponse<CustomerResponse> list(Pageable page, String q) {
-        q = q == null ? "" : q.trim().replace("%", "").replace("_", "");
+        q = q == null ? "" : q.trim();
         if (q.length() > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "Search is too long");
+        q = escapeLike(q);
         return PageResponse.from(repository.search(q, limit(page)));
     }
 
@@ -36,4 +37,9 @@ public class AdminCustomerQueryService {
     }
 
     private Pageable limit(Pageable page) { return PageRequest.of(page.getPageNumber(), Math.min(page.getPageSize(), 50)); }
+
+    // Match BookingSpecifications escaping: backslash escapes wildcards so %/_ stay literal.
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
 }

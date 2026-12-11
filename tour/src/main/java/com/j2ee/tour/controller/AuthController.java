@@ -1,5 +1,6 @@
 package com.j2ee.tour.controller;
 
+import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.common.ApiResponse;
 import com.j2ee.tour.common.OpenApiConfig;
 import com.j2ee.tour.dto.request.ChangePasswordRequest;
@@ -30,12 +31,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -133,8 +134,8 @@ public class AuthController {
     @PostMapping("/change-password")
     @Operation(summary = "Change the current account password",
             description = "Requires a Bearer access token. Revokes every refresh token, sets a new "
-                    + "refresh cookie, and returns a new access token. Already-issued access tokens stay "
-                    + "valid until their 15-minute expiry. Rate limit: 10 requests per minute per IP.")
+                    + "refresh cookie, and returns a new access token. Already-issued access tokens are "
+                    + "rejected immediately. Rate limit: 10 requests per minute per IP.")
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     public ResponseEntity<ApiResponse<AuthResponse>> changePassword(
             @AuthenticationPrincipal AuthPrincipal principal,
@@ -169,9 +170,30 @@ public class AuthController {
     public ApiResponse<Map<String, String>> revalidateToken(
             @AuthenticationPrincipal AuthPrincipal principal) {
         if (principal == null || !"ROLE_ADMIN".equals(principal.role())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin only");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Admin only");
         }
         return ApiResponse.success(Map.of("token", jwtService.issueRevalidateToken(principal)));
+    }
+
+    @GetMapping("/revalidate-identity")
+    @Operation(summary = "Purpose-scoped identity check for the frontend revalidate route",
+            description = "Requires a Bearer revalidate token (purpose=revalidate, ROLE_ADMIN). "
+                    + "Returns only the role name, never an account profile. Access tokens are rejected; "
+                    + "this endpoint is permitAll at the filter-chain level and the controller is the gate.")
+    public ApiResponse<Map<String, String>> revalidateIdentity(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+        }
+        String token = authorization.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+        }
+        AuthPrincipal principal = jwtService.parseRevalidateToken(token);
+        if (!"ROLE_ADMIN".equals(principal.role())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Admin only");
+        }
+        return ApiResponse.success(Map.of("roleName", principal.role()));
     }
 
     @GetMapping("/me")

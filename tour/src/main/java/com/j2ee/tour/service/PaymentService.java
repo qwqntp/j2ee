@@ -223,6 +223,14 @@ public class PaymentService {
         Booking booking = lockPaymentBooking(id);
         Payment payment = lockPayment(id);
         rejectManagedReference(payment.getPaymentProviderTxnId());
+        boolean leavingSuccessful = "SUCCESS".equals(payment.getPaymentStatus())
+                && request.status() != null && !"SUCCESS".equals(request.status());
+        if (leavingSuccessful
+                && ("CONFIRMED".equals(booking.getBookingStatus())
+                || "COMPLETED".equals(booking.getBookingStatus()))) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Cannot change the status of a successful payment for a confirmed or completed booking");
+        }
         boolean becomingSuccessful = !"SUCCESS".equals(payment.getPaymentStatus())
                 && "SUCCESS".equals(request.status());
         rejectCancelledSuccess(booking, becomingSuccessful);
@@ -263,6 +271,12 @@ public class PaymentService {
         Payment payment = lockPayment(id);
         rejectManagedReference(payment.getPaymentProviderTxnId());
         protectManagedAttempts(booking, false);
+        if ("SUCCESS".equals(payment.getPaymentStatus())
+                && ("CONFIRMED".equals(booking.getBookingStatus())
+                || "COMPLETED".equals(booking.getBookingStatus()))) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Cannot delete a successful payment for a confirmed or completed booking");
+        }
         paymentRepository.delete(payment);
         recomputeBookingStatus(booking);
     }
@@ -311,7 +325,11 @@ public class PaymentService {
                     invoiceService.createForPaidBooking(booking, settlementMethod);
                 }
                 outbox.enqueue(booking, "PAYMENT_SUCCEEDED");
+            } else {
+                invoiceService.markUnpaidForBooking(booking.getBookingId());
             }
+        } else if ("PENDING".equals(newStatus)) {
+            invoiceService.markUnpaidForBooking(booking.getBookingId());
         }
     }
 

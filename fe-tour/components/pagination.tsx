@@ -17,17 +17,21 @@ const disabledClass =
 export function Pagination({ page, totalPages, hasPrevious, hasNext, hrefFor }: Props) {
   if (totalPages <= 1) return null;
 
+  // An out-of-range request (e.g. ?page=999) must never label itself past the
+  // last page or link Previous back into the void; clamp to the last page.
+  const currentPage = Math.min(Math.max(page, 0), totalPages - 1);
+
   return (
     <nav
       aria-label="Pagination"
       className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6"
     >
       <p className="text-sm text-muted">
-        Page {page + 1} of {totalPages}
+        Page {currentPage + 1} of {totalPages}
       </p>
       <div className="flex items-center gap-2">
         {hasPrevious ? (
-          <Link href={hrefFor(page - 1)} className={linkClass} rel="prev">
+          <Link href={hrefFor(currentPage - 1)} className={linkClass} rel="prev">
             <IconChevronLeft className="h-4 w-4" />
             Previous
           </Link>
@@ -38,7 +42,7 @@ export function Pagination({ page, totalPages, hasPrevious, hasNext, hrefFor }: 
           </span>
         )}
         {hasNext ? (
-          <Link href={hrefFor(page + 1)} className={linkClass} rel="next">
+          <Link href={hrefFor(currentPage + 1)} className={linkClass} rel="next">
             Next
             <IconChevronRight className="h-4 w-4" />
           </Link>

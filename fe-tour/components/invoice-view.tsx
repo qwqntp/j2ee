@@ -177,7 +177,7 @@ export function InvoiceView({ bookingId, mode = "mine", backHref }: Props) {
 
   const tour = booking.tour;
   const paymentStatus = invoice?.status ?? booking.status;
-  const paymentMethod = invoice?.paymentMethod ?? "CARD";
+  const paymentMethod = invoice?.paymentMethod || "Unknown";
   const paid = invoice?.status === "PAID";
 
   return (

@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconBell, IconCheck } from "@/components/icons";
-import { useSession } from "@/lib/auth";
+import { ApiError } from "@/lib/api";
+import { clearSession, ensureSession, useSession } from "@/lib/auth";
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -16,6 +18,13 @@ import { NotificationItem } from "./notification-item";
 
 const PAGE_SIZE = 12;
 const EMPTY_PAGE = { totalPages: 0, totalElements: 0, hasNext: false };
+
+export const CUSTOMER_NOTIFICATIONS_SIGN_IN_HREF = `/login?next=${encodeURIComponent("/account/notifications")}`;
+
+/** True when the session is gone (refresh already failed inside the API client). */
+export function isNotificationUnauthorizedError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
 
 function messageOf(error: unknown): string {
   return error instanceof Error && error.message
@@ -86,6 +95,7 @@ function NotificationHistoryContent({ variant, scopeId }: {
   variant: NotificationVariant;
   scopeId: number;
 }) {
+  const router = useRouter();
   const { unreadCount, decrementUnread, resetUnread, refreshUnread } = useNotifications({
     accountId: scopeId,
     loadRecent: false,
@@ -115,6 +125,16 @@ function NotificationHistoryContent({ variant, scopeId }: {
     void (async () => {
       setLoading(true);
       try {
+        // Align with the other account pages: a guest goes to sign-in instead
+        // of a dead-end "Authentication required" retry.
+        if (variant === "customer") {
+          const current = await ensureSession();
+          if (!active || controller.signal.aborted) return;
+          if (!current) {
+            router.replace(CUSTOMER_NOTIFICATIONS_SIGN_IN_HREF);
+            return;
+          }
+        }
         const data = await listNotifications(page, PAGE_SIZE, controller.signal);
         if (!active) return;
         setItems(data.content);
@@ -125,7 +145,13 @@ function NotificationHistoryContent({ variant, scopeId }: {
         });
         setError(null);
       } catch (err) {
-        if (active && !controller.signal.aborted) setError(messageOf(err));
+        if (!active || controller.signal.aborted) return;
+        if (variant === "customer" && isNotificationUnauthorizedError(err)) {
+          clearSession();
+          router.replace(CUSTOMER_NOTIFICATIONS_SIGN_IN_HREF);
+          return;
+        }
+        setError(messageOf(err));
       } finally {
         if (active) setLoading(false);
       }
@@ -135,7 +161,7 @@ function NotificationHistoryContent({ variant, scopeId }: {
       release();
       controller.abort();
     };
-  }, [page, reloadKey, scopeId]);
+  }, [page, reloadKey, scopeId, variant, router]);
 
   const markOne = useCallback(async (notification: InAppNotification) => {
     if (notification.readAt !== null || pendingReads.current.has(notification.id)) return;

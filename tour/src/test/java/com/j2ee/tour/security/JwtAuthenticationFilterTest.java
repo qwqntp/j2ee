@@ -3,6 +3,8 @@ package com.j2ee.tour.security;
 import com.j2ee.tour.common.ApiException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -225,6 +227,55 @@ class JwtAuthenticationFilterTest {
         assertThat(chainCalled).isTrue();
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
         verify(authCookieService, never()).clearAccess();
+    }
+
+    @Test
+    void getRevalidateIdentityBypassesAccessTokenParsing() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/auth/revalidate-identity");
+        request.addHeader("Authorization", "Bearer rt-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean chainCalled = new AtomicBoolean();
+
+        filter.doFilter(request, response, (servletRequest, servletResponse) -> chainCalled.set(true));
+
+        // Controller is the gate on this exact GET path; access parsing must not run.
+        assertThat(chainCalled).isTrue();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verifyNoInteractions(jwtService, currentAccountService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT", "DELETE"})
+    void nonGetRevalidateIdentityDoesNotBypass(String method) throws Exception {
+        when(jwtService.parse("rt-token"))
+                .thenThrow(new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token"));
+        MockHttpServletRequest request = new MockHttpServletRequest(method, "/api/auth/revalidate-identity");
+        request.addHeader("Authorization", "Bearer rt-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean chainCalled = new AtomicBoolean();
+
+        filter.doFilter(request, response, (servletRequest, servletResponse) -> chainCalled.set(true));
+
+        assertThat(chainCalled).isFalse();
+        assertThat(response.getStatus()).isEqualTo(401);
+        verify(jwtService).parse("rt-token");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/auth/revalidate-identity/", "/api/auth/Revalidate-Identity"})
+    void revalidateIdentityPathVariantsDoNotBypass(String path) throws Exception {
+        when(jwtService.parse("rt-token"))
+                .thenThrow(new ApiException(HttpStatus.UNAUTHORIZED, "Invalid or expired token"));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        request.addHeader("Authorization", "Bearer rt-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean chainCalled = new AtomicBoolean();
+
+        filter.doFilter(request, response, (servletRequest, servletResponse) -> chainCalled.set(true));
+
+        assertThat(chainCalled).isFalse();
+        assertThat(response.getStatus()).isEqualTo(401);
+        verify(jwtService).parse("rt-token");
     }
 
     private ResponseCookie clearAccessCookie() {

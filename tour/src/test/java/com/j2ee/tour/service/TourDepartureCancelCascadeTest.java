@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,6 +34,7 @@ class TourDepartureCancelCascadeTest {
     private TourRepository tourRepository;
     private BookingRepository bookingRepository;
     private InvoiceService invoiceService;
+    private BookingService bookingService;
     private EmailService emailService;
     private AfterCommitMailDispatcher mailDispatcher;
     private com.j2ee.tour.messaging.BusinessEmailOutbox outbox;
@@ -54,6 +56,8 @@ class TourDepartureCancelCascadeTest {
                 bookingRepository, outbox,
                 new GuideOverlapValidator(departureRepository, mock(TourGuideRepository.class)),
                 invoiceService);
+        bookingService = mock(BookingService.class);
+        departureService.setBookingService(bookingService);
 
         tour = new Tour();
         tour.setTourId(1L);
@@ -130,6 +134,44 @@ class TourDepartureCancelCascadeTest {
     }
 
     @Test
+    void cancellationReleasesPromotionUsageForLiveBookingOnly() {
+        Booking paid = new Booking();
+        paid.setBookingId(1L);
+        paid.setBookingStatus("PAID");
+        Booking alreadyCancelled = new Booking();
+        alreadyCancelled.setBookingId(2L);
+        alreadyCancelled.setBookingStatus("CANCELLED");
+        when(bookingRepository.findBookingIdsByDepartureId(5L)).thenReturn(List.of(1L, 2L));
+        when(bookingRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(paid));
+        when(bookingRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(alreadyCancelled));
+
+        departureService.update(5L, cancelledRequest());
+
+        verify(bookingService, times(1)).releasePromotionUsage(paid);
+        verify(bookingService, never()).releasePromotionUsage(alreadyCancelled);
+    }
+
+    @Test
+    void repeatedCancellationDoesNotDoubleReleasePromotionUsage() {
+        Booking paid = new Booking();
+        paid.setBookingId(1L);
+        paid.setBookingStatus("PAID");
+        Booking confirmed = new Booking();
+        confirmed.setBookingId(2L);
+        confirmed.setBookingStatus("CONFIRMED");
+        when(bookingRepository.findBookingIdsByDepartureId(5L)).thenReturn(List.of(1L, 2L));
+        when(bookingRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(paid));
+        when(bookingRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(confirmed));
+
+        departureService.update(5L, cancelledRequest());
+        departureService.update(5L, cancelledRequest());
+
+        verify(bookingService, times(1)).releasePromotionUsage(paid);
+        verify(bookingService, times(1)).releasePromotionUsage(confirmed);
+        verify(bookingService, times(2)).releasePromotionUsage(any());
+    }
+
+    @Test
     void cascadeEnqueuesCancellationWithinTransactionWithoutLegacySend() {
         Account account = new Account();
         account.setAccountEmail("buyer@example.com");
@@ -166,7 +208,8 @@ class TourDepartureCancelCascadeTest {
         departureService.update(5L, closed);
 
         assertEquals("CLOSED", departure.getDepartureStatus());
-        verify(bookingRepository, never()).findBookingIdsByDepartureId(5L);
+        verify(outbox, never()).enqueueRescheduled(any());
+        verify(invoiceService, never()).voidForBooking(anyLong());
     }
 
     @Test
@@ -174,12 +217,16 @@ class TourDepartureCancelCascadeTest {
         Booking active = new Booking();
         active.setBookingId(1L);
         active.setBookingStatus("CONFIRMED");
+        active.setBookingGuestCount(2);
         Booking cancelled = new Booking();
         cancelled.setBookingId(2L);
         cancelled.setBookingStatus("CANCELLED");
+        cancelled.setBookingGuestCount(5);
         when(bookingRepository.findBookingIdsByDepartureId(5L)).thenReturn(List.of(1L, 2L));
         when(bookingRepository.findById(1L)).thenReturn(Optional.of(active));
         when(bookingRepository.findById(2L)).thenReturn(Optional.of(cancelled));
+        when(bookingRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(active));
+        when(bookingRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(cancelled));
         TourDepartureRequest request = new TourDepartureRequest(1L,
                 departure.getDepartureStartDate().plusDays(1), departure.getDepartureEndDate().plusDays(1),
                 departure.getDepartureCapacity(), departure.getDepartureBookedSlots(),

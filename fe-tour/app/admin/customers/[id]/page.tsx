@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
+
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AdminCustomerDetail } from "@/components/admin-customer-detail";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 
+
+export const metadata: Metadata = {
+  title: "Admin customer",
+  description: "Customer bookings and account information.",
+};
 
 export const instant = false;
 export default function CustomerPage({ params }: { params: Promise<{ id: string }> }) {

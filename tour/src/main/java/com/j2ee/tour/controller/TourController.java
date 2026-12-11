@@ -39,7 +39,8 @@ public class TourController {
     @GetMapping
     @Operation(summary = "List open tours",
             description = "Public. Returns OPEN tours only. page is 0-based; size is 1-50; keyword is at most "
-                    + "100 characters. Card stats include upcoming OPEN and FULL departures. Optional filters: "
+                    + "100 characters. Card priceFrom/nextDepartureDate/seatsAvailable aggregate upcoming OPEN "
+                    + "departures only; departureCount counts upcoming OPEN and FULL departures. Optional filters: "
                     + "destinationId, minPrice/maxPrice and startFrom/startTo (one upcoming departure must match all "
                     + "supplied price/date filters), minDays/maxDays. sort is one of newest, priceAsc, priceDesc, "
                     + "dateAsc; default is tourId ascending.")

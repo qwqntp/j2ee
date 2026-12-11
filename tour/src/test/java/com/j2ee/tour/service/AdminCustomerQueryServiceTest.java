@@ -12,12 +12,12 @@ import static org.mockito.Mockito.*;
 
 class AdminCustomerQueryServiceTest {
     @Test
-    void stripsWildcardsAndCapsPageSize() {
+    void escapesWildcardsAndCapsPageSize() {
         var repository = mock(AdminCustomerRepository.class);
         when(repository.search(anyString(), any())).thenReturn(Page.empty());
         var service = new AdminCustomerQueryService(repository, mock(CustomerRepository.class));
         service.list(PageRequest.of(0, 100), "  a%b_  ");
-        verify(repository).search(eq("ab"), argThat(page -> page.getPageSize() == 50));
+        verify(repository).search(eq("a\\%b\\_"), argThat(page -> page.getPageSize() == 50));
     }
 
     @Test

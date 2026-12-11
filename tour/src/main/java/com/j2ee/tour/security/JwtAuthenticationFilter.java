@@ -26,6 +26,10 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    // Purpose-scoped identity check: permitAll in SecurityConfig, gated by AuthController
+    // via JwtService.parseRevalidateToken. The access-token filter must not reject its
+    // Bearer revalidate token (parse() correctly refuses that purpose) before it runs.
+    private static final String REVALIDATE_IDENTITY_PATH = "/api/auth/revalidate-identity";
     private static final List<String> VERIFICATION_EXEMPT_PATHS = List.of(
             "/api/auth/me", "/api/profile", "/api/auth/logout",
             "/api/auth/verify-email", "/api/auth/resend-verification");
@@ -53,6 +57,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        String requestPath = request.getServletPath();
+        if (requestPath == null || requestPath.isEmpty()) requestPath = request.getRequestURI();
+        if ("GET".equals(request.getMethod()) && REVALIDATE_IDENTITY_PATH.equals(requestPath)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         String token = accessToken(request);
         if (token == null) {
             filterChain.doFilter(request, response);

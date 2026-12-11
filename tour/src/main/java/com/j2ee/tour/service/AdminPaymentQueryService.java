@@ -28,14 +28,19 @@ public class AdminPaymentQueryService {
         status = normalize(status, Set.of("PENDING", "SUCCESS", "FAILED"));
         method = normalize(method, Set.of("CASH", "VNPAY", "MOMO", "CARD"));
         if (q != null) {
-            q = q.trim().replace("%", "").replace("_", "");
+            q = q.trim();
             if (q.length() > 100) throw new ApiException(HttpStatus.BAD_REQUEST, "Search is too long");
-            if (q.isEmpty()) q = null;
+            if (q.isEmpty()) q = null; else q = escapeLike(q);
         }
         Pageable effective = PageRequest.of(page.getPageNumber(), Math.min(page.getPageSize(), 50),
                 Sort.by(Sort.Order.desc("paymentCreatedAt"), Sort.Order.desc("paymentId")));
         return PageResponse.from(repository.search(status, method, from == null ? null : from.atStartOfDay(),
                 to == null ? null : to.plusDays(1).atStartOfDay(), q, effective));
+    }
+
+    // Match BookingSpecifications escaping: backslash escapes wildcards so %/_ stay literal.
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private String normalize(String value, Set<String> allowed) {

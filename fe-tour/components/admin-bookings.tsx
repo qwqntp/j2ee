@@ -19,6 +19,7 @@ import { useAdminAccess } from "@/components/admin-gate";
 import { buildAdminBookingInput, canCreateBooking, changeOperationalBookingStatus } from "@/lib/admin-booking-actions";
 import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
+import { AdminConfirmDialog } from "@/components/admin/admin-confirm-dialog";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
 import { AdminIcon } from "@/components/admin/admin-icons";
 import { adminActionStyles } from "@/components/admin/admin-action-styles";
@@ -75,6 +76,25 @@ type CommittedQuery = {
 
 const EMPTY_FORM: FilterForm = { status: "", from: "", to: "", q: "", sort: "createdAt,desc" };
 
+export type AdminBookingActionKind = "CASH" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
+
+export function adminBookingActionConfirmation(
+  booking: Pick<AdminBookingListItem, "bookingCode" | "totalAmount">,
+  kind: AdminBookingActionKind,
+): { title: string; consequence: string; confirmLabel: string } {
+  switch (kind) {
+    // createPayment accepts no amount or reference; the server records the booking total.
+    case "CASH":
+      return { title: "Record cash payment?", consequence: `Record a cash payment of ${formatPrice(booking.totalAmount)} for booking ${booking.bookingCode}. This marks the booking as paid.`, confirmLabel: "Record cash" };
+    case "CONFIRMED":
+      return { title: "Confirm booking?", consequence: `Booking ${booking.bookingCode} will be confirmed.`, confirmLabel: "Confirm booking" };
+    case "COMPLETED":
+      return { title: "Complete booking?", consequence: `Booking ${booking.bookingCode} will be marked as completed.`, confirmLabel: "Complete booking" };
+    case "CANCELLED":
+      return { title: "Cancel booking?", consequence: `Booking ${booking.bookingCode} will be cancelled. This cannot be undone.`, confirmLabel: "Cancel booking" };
+  }
+}
+
 function toFilters(form: FilterForm): BookingListFilters {
   return {
     status: form.status || undefined,
@@ -127,6 +147,7 @@ export function AdminBookings() {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ booking: AdminBookingListItem; kind: AdminBookingActionKind } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [creating, setCreating] = useState(false);
@@ -417,9 +438,26 @@ export function AdminBookings() {
     }
   }
 
+  function runConfirmedAction(pending: { booking: AdminBookingListItem; kind: AdminBookingActionKind }) {
+    const { booking, kind } = pending;
+    if (kind === "CASH") {
+      return run(booking,
+        (token) => createPayment(token, { bookingId: booking.id, paymentMethod: "CASH", status: "SUCCESS" }),
+        `Cash payment recorded for ${booking.bookingCode}.`);
+    }
+    const outcome = kind === "CONFIRMED" ? "confirmed" : kind === "COMPLETED" ? "completed" : "cancelled";
+    return run(booking,
+      (token) => changeOperationalBookingStatus(token, booking.id, kind, account.roleName),
+      `${booking.bookingCode} ${outcome}.`);
+  }
+
   if (!loaded) {
     return <AdminTableSkeleton label="Loading bookings…" filters={5} pagination />;
   }
+
+  const pendingConfirmation = pendingAction
+    ? adminBookingActionConfirmation(pendingAction.booking, pendingAction.kind)
+    : null;
 
   return (
     <div>
@@ -700,18 +738,7 @@ export function AdminBookings() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                run(
-                                  booking,
-                                  (token) =>
-                                    createPayment(token, {
-                                      bookingId: booking.id,
-                                      paymentMethod: "CASH",
-                                      status: "SUCCESS",
-                                    }),
-                                  `Cash payment recorded for ${booking.bookingCode}.`,
-                                )
-                              }
+                              onClick={() => setPendingAction({ booking, kind: "CASH" })}
                               className="admin-row-action"
                             >
                               Record cash
@@ -721,14 +748,7 @@ export function AdminBookings() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                run(
-                                  booking,
-                                  (token) =>
-                                    changeOperationalBookingStatus(token, booking.id, "CONFIRMED", account.roleName),
-                                  `${booking.bookingCode} confirmed.`,
-                                )
-                              }
+                              onClick={() => setPendingAction({ booking, kind: "CONFIRMED" })}
                               className="admin-row-action"
                             >
                               Confirm
@@ -738,14 +758,7 @@ export function AdminBookings() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                run(
-                                  booking,
-                                  (token) =>
-                                    changeOperationalBookingStatus(token, booking.id, "COMPLETED", account.roleName),
-                                  `${booking.bookingCode} completed.`,
-                                )
-                              }
+                              onClick={() => setPendingAction({ booking, kind: "COMPLETED" })}
                               className="admin-row-action"
                             >
                               Complete
@@ -755,14 +768,7 @@ export function AdminBookings() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                run(
-                                  booking,
-                                  (token) =>
-                                    changeOperationalBookingStatus(token, booking.id, "CANCELLED", account.roleName),
-                                  `${booking.bookingCode} cancelled.`,
-                                )
-                              }
+                              onClick={() => setPendingAction({ booking, kind: "CANCELLED" })}
                               className="admin-danger-action"
                             >
                               Cancel
@@ -932,6 +938,16 @@ export function AdminBookings() {
         </button>
       </div>
       </AdminListPanel>
+      {pendingAction && pendingConfirmation ? (
+        <AdminConfirmDialog
+          title={pendingConfirmation.title}
+          target={pendingAction.booking.bookingCode}
+          consequence={pendingConfirmation.consequence}
+          confirmLabel={pendingConfirmation.confirmLabel}
+          onDismiss={() => setPendingAction(null)}
+          onConfirm={() => { if (pendingAction) void runConfirmedAction(pendingAction); }}
+        />
+      ) : null}
     </div>
   );
 }

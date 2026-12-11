@@ -37,13 +37,14 @@ class JwtServiceTest {
     }
 
     @Test
-    void revalidateTokenParsesLikeAccessTokenAndExpiresInFiveMinutes() {
+    void revalidateTokenIsNotAnAccessToken() {
         JwtService jwtService = serviceAt(NOW);
         String token = jwtService.issueRevalidateToken(new AuthPrincipal(7L, "admin", "ROLE_ADMIN", 1, 1, 3));
 
-        AuthPrincipal principal = jwtService.parse(token);
-        assertThat(principal.id()).isEqualTo(7L);
-        assertThat(principal.tokenVersion()).isEqualTo(3);
+        assertThatThrownBy(() -> jwtService.parse(token))
+                .isInstanceOf(ApiException.class)
+                .satisfies(exception -> assertThat(((ApiException) exception).getStatus())
+                        .isEqualTo(HttpStatus.UNAUTHORIZED));
         assertThatThrownBy(() -> serviceAt(NOW.plus(Duration.ofMinutes(6))).parse(token))
                 .isInstanceOf(ApiException.class);
     }

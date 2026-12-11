@@ -36,7 +36,7 @@ class StaffRouteSecurityTest {
         return Stream.of(
                 shared("GET", "/api/admin/bookings"),
                 shared("GET", "/api/admin/payments"),
-                shared("POST", "/api/admin/payments/1/reconcile"),
+                // Reconcile is admin-only (controller contract), unlike shared payment writes.
                 shared("GET", "/api/admin/customers"),
                 shared("GET", "/api/admin/customers/1/bookings"),
                 shared("GET", "/api/customers/1"),
@@ -79,6 +79,7 @@ class StaffRouteSecurityTest {
                 admin("GET", "/api/admin/departures/internal/passengers"),
                 admin("GET", "/api/admin/customers/export/bookings"),
                 admin("POST", "/api/admin/payments/bulk/reconcile"),
+                admin("POST", "/api/admin/payments/1/reconcile"),
                 admin("GET", "/api/admin/future-feature"))
                 .flatMap(route -> Stream.of("anonymous", "ROLE_USER", "ROLE_STAFF", "ROLE_ADMIN")
                         .map(role -> new Case(route, role)));

@@ -34,12 +34,15 @@ describe("admin revalidate route handler", () => {
   });
 
   it("revalidates the catalogue and tour tags for an admin", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(envelope({
+    const fetchMock = vi.fn().mockResolvedValue(envelope({
       id: 2, username: "admin", roleName: "ROLE_ADMIN",
-    })));
+    }));
+    vi.stubGlobal("fetch", fetchMock);
 
     const response = await POST(request({ tourId: 7 }));
 
+    // No Authorization header: cookie identity via /api/auth/me.
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/auth\/me$/);
     expect(response.status).toBe(200);
     expect(revalidateTag).toHaveBeenCalledWith("tours", { expire: 0 });
     expect(revalidateTag).toHaveBeenCalledWith("tour-7", { expire: 0 });
@@ -54,12 +57,13 @@ describe("admin revalidate route handler", () => {
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
-  it("accepts a bearer revalidate token when no cookie identity is present", async () => {
-    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+  it("accepts a bearer revalidate token via the purpose-scoped identity endpoint", async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       const headers = new Headers(init?.headers);
-      const isAdmin = headers.get("authorization") === "Bearer rt-token";
+      const isAdmin = url.endsWith("/api/auth/revalidate-identity")
+        && headers.get("authorization") === "Bearer rt-token";
       return Promise.resolve(envelope(
-        isAdmin ? { id: 2, username: "admin", roleName: "ROLE_ADMIN" } : null,
+        isAdmin ? { roleName: "ROLE_ADMIN" } : null,
         isAdmin ? 200 : 401));
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -70,7 +74,36 @@ describe("admin revalidate route handler", () => {
       body: JSON.stringify({}),
     }));
 
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/auth\/revalidate-identity$/);
     expect(response.status).toBe(200);
     expect(revalidateTag).toHaveBeenCalledWith("tours", { expire: 0 });
+  });
+
+  it("does not revalidate when the bearer identity lookup fails", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(envelope(null, 401));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(new Request("http://localhost/api/admin/revalidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer rt-token" },
+      body: JSON.stringify({ tourId: 7 }),
+    }));
+
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/auth\/revalidate-identity$/);
+    expect(response.status).toBe(401);
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("maps a backend 403 identity response to 403 without revalidating", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(envelope(null, 403)));
+
+    const response = await POST(new Request("http://localhost/api/admin/revalidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer rt-token" },
+      body: JSON.stringify({ tourId: 7 }),
+    }));
+
+    expect(response.status).toBe(403);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 });

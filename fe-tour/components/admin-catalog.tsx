@@ -16,6 +16,7 @@ import {
   deleteGuide,
   deleteImage,
   deleteVehicle,
+  formatApiError,
   revalidateAdminCache,
   listAccommodation,
   listAdminTours,
@@ -103,7 +104,7 @@ function displayError(error: unknown, fallback: string, deletion = false): strin
   if (error instanceof ApiError) {
     return error.status === 409 && deletion
       ? `${error.message} ${CONFLICT_MESSAGE}`
-      : error.message;
+      : formatApiError(error, fallback);
   }
   return fallback;
 }

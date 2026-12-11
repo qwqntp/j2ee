@@ -12,10 +12,11 @@ import java.util.List;
 
 public class TourSearchRepositoryImpl implements TourSearchRepository {
 
+    // Sort aggregates must match the OPEN-only priceFrom/nextDepartureDate on the card.
     private static final String UPCOMING_JOIN = """
             left join TourDeparture sortDeparture
               on sortDeparture.tour = t
-             and sortDeparture.departureStatus in ('OPEN', 'FULL')
+             and sortDeparture.departureStatus = 'OPEN'
              and sortDeparture.departureStartDate > :now
             """;
 
@@ -63,7 +64,9 @@ public class TourSearchRepositoryImpl implements TourSearchRepository {
         StringBuilder where = new StringBuilder(" where t.tourStatus = :status");
 
         if (criteria.keyword() != null) {
-            where.append(" and lower(t.tourName) like lower(concat('%', :keyword, '%'))");
+            // unaccent (V29) on both sides: "Ha Long" finds "Hạ Long" and vice versa.
+            where.append(" and lower(function('unaccent', t.tourName))")
+                    .append(" like lower(concat('%', function('unaccent', :keyword), '%'))");
         }
         if (criteria.destinationId() != null) {
             where.append(" and exists (select dest.destinationId from t.destinations dest")
@@ -78,7 +81,7 @@ public class TourSearchRepositoryImpl implements TourSearchRepository {
         if (criteria.hasDepartureFilter()) {
             where.append(" and exists (select dep.departureId from TourDeparture dep")
                     .append(" where dep.tour = t")
-                    .append(" and dep.departureStatus in ('OPEN', 'FULL')")
+                    .append(" and dep.departureStatus = 'OPEN'")
                     .append(" and dep.departureStartDate > :now");
             if (criteria.minPrice() != null) {
                 where.append(" and dep.departurePrice >= :minPrice");

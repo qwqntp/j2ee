@@ -10,10 +10,9 @@ import { ItineraryTimeline } from "@/components/itinerary-timeline";
 import { TourGallery } from "@/components/tour-gallery";
 import { TourImage } from "@/components/tour-image";
 import { TourRatings } from "@/components/tour-ratings";
-import { ApiError } from "@/lib/api";
 import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
 import { formatDate, formatDateRange, formatDuration, formatPrice } from "@/lib/format";
-import { departureAvailability, tourDuration } from "@/lib/tour-detail";
+import { departureAvailability, isTourNotFoundError, tourDuration } from "@/lib/tour-detail";
 import { tourFallbackImage } from "@/lib/tour-images";
 import { loadTour } from "@/lib/tours";
 import type { TourDetail } from "@/lib/types";
@@ -47,7 +46,7 @@ async function TourDetailContent({ params }: Props) {
   try {
     tour = await loadTour(id);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound();
+    if (isTourNotFoundError(error)) notFound();
     throw error;
   }
 

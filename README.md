@@ -26,6 +26,9 @@ The repository contains two independent applications:
 - Booking list and detail (`/account/bookings`, aliases under `/my-trips`), cancel, confirm,
   complete, and a printable invoice.
 - Profile editing and password change.
+- In-app notifications (list, unread count, mark read/read-all) under `/account/notifications`.
+- Support chat widget for signed-in customers: answers grounded in tour/policy data via
+  Spring AI + pgvector RAG (V26) when configured.
 
 ### Administrator
 
@@ -37,6 +40,9 @@ The repository contains two independent applications:
 - Tour and departure management (including the guide-overlap guard and departure-cancellation
   cascade), plus printable/CSV passenger manifests per departure.
 - Invoice list and printable detail.
+- Audit log of administrative changes (`/admin/audit`) and operator notification history
+  (`/admin/notifications`; no send endpoint — the only writes are mark-read PATCHes).
+- Image upload to Cloudinary for catalogue and tour images.
 - Catalogue management for accommodations, guides, vehicles, destinations and tour images.
 
 ### Role model
@@ -51,14 +57,15 @@ The repository contains two independent applications:
 | View/filter operational bookings | Own only | Yes | Yes |
 | Confirm / complete bookings | Own only | Yes | Yes |
 | Cancel unpaid PENDING bookings | Own only | Yes | Yes |
-| Record CASH payment, view payments, reconcile pending VNPay | Own VNPay flow only | Yes | Yes |
+| Record CASH payment, view payments | Own VNPay flow only | Yes | Yes |
+| Reconcile pending VNPay (admin console) | Own VNPay flow only | No | Yes |
 | Read customers and booking history | Own profile only | Yes | Yes |
 | View/print invoices | Own only | Yes | Yes |
 | Read departures and passenger manifests | Public departure reads only | Yes | Yes |
 | Dashboard, statistics and reports | No | No | Yes |
 | Tour/departure/catalog CRUD and departure cancellation | No | No | Yes |
 | Promotions, accounts and roles; customer edit/delete | No | No | Yes |
-| Refunds and PAID-booking cancellation | No | No | Admin-only where implemented |
+| Refunds (removed in V16) | No | No | No — no refund endpoints exist; PAID/CONFIRMED bookings cannot be cancelled |
 | Any unlisted `/api/admin/**` operation, including future endpoints | No | No | Yes |
 
 Backend security uses an explicit method/path staff allow-list before the admin-only fallback.
@@ -73,12 +80,15 @@ active admin, and renaming/deleting the admin role are protected.
 | Layer | Technology |
 |---|---|
 | Backend | Spring Boot 4.1.1, Java 21, Spring Web MVC, Spring Data JPA/Hibernate, Spring Security + JJWT |
-| Database | PostgreSQL, Flyway migrations (`V1`–`V10`), Hibernate `ddl-auto=validate` |
+| Database | PostgreSQL, Flyway migrations (`V1`–`V29`), Hibernate `ddl-auto=validate` |
 | Cache | Spring Cache + Redis (optional; can be disabled) |
-| Auth | Email/password + Google ID-token sign-in; JWT access token + rotating refresh cookie |
+| Auth | Email/password + Google ID-token sign-in; JWT access token + rotating refresh cookie; header-based CSRF token for cookie-authenticated requests |
 | Payments | VNPay Sandbox PAY 2.1.0 (HMAC-SHA512, return/IPN/QueryDr); gated demo card endpoint |
-| Email | Spring Mail / SMTP, asynchronous after-commit delivery |
-| API docs | springdoc-openapi (Swagger UI) |
+| Email | Spring Mail / SMTP via transactional DB outbox (business/security/in-app notification); optional RabbitMQ relay |
+| API docs | springdoc-openapi (Swagger UI) — disabled by default (`SWAGGER_ENABLED=false`); `/v3/api-docs` is not public (401 unauthenticated) |
+| Realtime | Supabase Realtime Broadcast channel for seat-availability display (frontend-only; the API remains the source of truth) |
+| Support chat | Spring AI (Gemini) + pgvector RAG over policy/tour data (V26); `ROLE_USER` only |
+| Security hardening | CSRF header token; RLS enabled on application tables (V12, V28) with no permissive Data API policies |
 | Frontend | Next.js 16 App Router, React 19, TypeScript 5, Tailwind CSS 4, Vitest |
 | CI | GitHub Actions (backend unit/web tests, frontend lint/test/build) |
 
@@ -116,10 +126,11 @@ cp .env.example .env           # Windows: copy .env.example .env
 ```
 
 Flyway runs automatically at startup: `db/callback/beforeMigrate.sql` creates the two bootstrap
-tables, then `db/migration/V1`–`V10` create the schema and seed roles. The API starts on
+tables, then `db/migration/V1`–`V29` create the schema and seed roles (`V17`/`V19` were never
+used). The API starts on
 <http://localhost:8080>.
 
-Flyway V10 idempotently seeds all three roles. The optional dev seed is **development-only**:
+Flyway V11 idempotently seeds all three roles. The optional dev seed is **development-only**:
 
 ```bash
 cd tour
@@ -155,6 +166,9 @@ Open <http://localhost:3000>. The browser calls the backend directly (default
 | Swagger UI | <http://localhost:8080/swagger-ui/index.html> |
 | OpenAPI JSON | <http://localhost:8080/v3/api-docs> |
 | Health | <http://localhost:8080/actuator/health> |
+
+Swagger UI and OpenAPI JSON are not served publicly by default: they require
+`SWAGGER_ENABLED=true`, and unauthenticated access returns `401`.
 
 ## Tests
 
@@ -195,7 +209,8 @@ npx tsc --noEmit      # optional standalone type check; run after build/dev
 - [Feature inventory](docs/feature-list.md) — what exists on the API and in the UI.
 - [Admin gap checklist](docs/admin-gap-checklist.md) — remaining admin work.
 - [Archive](docs/archive/README.md) — historical reports, kept for traceability.
-- Swagger UI (running backend): <http://localhost:8080/swagger-ui/index.html>.
+- Swagger UI (local backend only, when `SWAGGER_ENABLED=true`; not public by default):
+  <http://localhost:8080/swagger-ui/index.html>.
 
 Backend-specific configuration (environment variables, profiles, VNPay/Google/SMTP) is documented
 in [`tour/README.md`](tour/README.md). Frontend routes and design notes are in

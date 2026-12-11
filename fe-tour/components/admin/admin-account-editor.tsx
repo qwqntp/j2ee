@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
 import { accountStatusLabel } from "@/lib/admin-accounts";
-import { ApiError, createAdminAccount, updateAdminAccount } from "@/lib/api";
+import { createAdminAccount, formatApiError, updateAdminAccount } from "@/lib/api";
 import type { AccountRoleResponse, AdminAccount } from "@/lib/types";
 import { AdminFormDialog } from "./admin-form-dialog";
 import { AdminFormActions, AdminFormSection } from "./admin-ui";
@@ -25,7 +25,8 @@ export function AdminAccountEditor({ account, roles, protectedAdmin, onDismiss, 
     ? (account.roleId ?? roles.find((role) => role.roleName === account.roleName)?.id ?? "")
     : (roles.find((role) => role.roleName === "ROLE_USER")?.id ?? "")));
   const [status, setStatus] = useState(String(account ? (account.status ?? 0) : 1));
-  const [emailVerified, setEmailVerified] = useState(String(account?.emailVerified ?? 0));
+  // Admin-created accounts start verified so they are not blocked from signing in.
+  const [emailVerified, setEmailVerified] = useState(String(account ? (account.emailVerified ?? 0) : 1));
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +71,7 @@ export function AdminAccountEditor({ account, roles, protectedAdmin, onDismiss, 
       }
       onDismiss();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save the account.");
+      setError(formatApiError(err, "Could not save the account."));
     } finally {
       setBusy(false);
     }
@@ -98,7 +99,7 @@ export function AdminAccountEditor({ account, roles, protectedAdmin, onDismiss, 
       setCopyError(false);
       onSaved(`Temporary password set for "${account.username}".`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not set a temporary password.");
+      setError(formatApiError(err, "Could not set a temporary password."));
     } finally {
       setBusy(false);
     }

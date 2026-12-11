@@ -37,6 +37,13 @@ public class TourDepartureService {
         this.auditLogService = auditLogService;
     }
 
+    private BookingService bookingService;
+
+    @Autowired(required = false)
+    public void setBookingService(BookingService bookingService) {
+        this.bookingService = bookingService;
+    }
+
     private void audit(String type, Long id, String action, Long actor, String details) {
         if (auditLogService != null) auditLogService.record(type, id, action, actor, details);
     }
@@ -71,7 +78,7 @@ public class TourDepartureService {
     public TourDepartureResponse create(TourDepartureRequest request) {
         TourDeparture departure = new TourDeparture();
         departure.setDepartureCreatedAt(LocalDateTime.now());
-        apply(departure, request, 0);
+        apply(departure, request, 0, null, null);
         return TourDepartureResponse.from(departureRepository.save(departure));
     }
 
@@ -82,7 +89,7 @@ public class TourDepartureService {
         String previousStatus = departure.getDepartureStatus();
         LocalDateTime previousStart = departure.getDepartureStartDate();
         LocalDateTime previousEnd = departure.getDepartureEndDate();
-        apply(departure, request, departure.getDepartureBookedSlots());
+        apply(departure, request, departure.getDepartureBookedSlots(), previousStart, previousEnd);
         TourDeparture saved = departureRepository.save(departure);
         if (!"CANCELLED".equals(previousStatus) && "CANCELLED".equals(saved.getDepartureStatus())) {
             cascadeCancel(saved);
@@ -116,6 +123,7 @@ public class TourDepartureService {
             // not keep showing PAID after the booking was cancelled. No-op when
             // the booking never had an invoice.
             invoiceService.voidForBooking(booking.getBookingId());
+            if (bookingService != null) bookingService.releasePromotionUsage(booking);
             outbox.enqueue(booking, "BOOKING_CANCELLED");
         }
         departure.setDepartureBookedSlots(0);
@@ -132,18 +140,21 @@ public class TourDepartureService {
         departureRepository.delete(departure);
     }
 
-    private void apply(TourDeparture departure, TourDepartureRequest request, int currentBookedSlots) {
+    private void apply(TourDeparture departure, TourDepartureRequest request, int currentBookedSlots,
+                       LocalDateTime previousStart, LocalDateTime previousEnd) {
         if (!request.endDate().isAfter(request.startDate())) {
             throw new IllegalStateException("Departure end date must be after start date");
         }
-        int bookedSlots = request.bookedSlots() == null ? currentBookedSlots : request.bookedSlots();
+        assertDepartureDatesNotInPast(request, previousStart, previousEnd);
+        String status = request.status() == null ? "OPEN" : request.status();
+        // bookedSlots is server-owned: derived from live bookings, never trusted from the client.
+        int bookedSlots = resolveBookedSlots(departure, request, currentBookedSlots, status);
         if (bookedSlots > request.capacity()) {
             throw new IllegalStateException("Booked slots cannot exceed capacity");
         }
 
         Tour tour = tourRepository.findById(request.tourId())
                 .orElseThrow(() -> new NoSuchElementException("Tour not found"));
-        String status = request.status() == null ? "OPEN" : request.status();
         if (bookedSlots == request.capacity() && "OPEN".equals(status)) {
             status = "FULL";
         }
@@ -165,6 +176,56 @@ public class TourDepartureService {
         departure.setDeparturePrice(request.price());
         departure.setDepartureMeetingPoint(request.meetingPoint());
         departure.setDepartureStatus(status);
+    }
+
+    private void assertDepartureDatesNotInPast(TourDepartureRequest request,
+                                               LocalDateTime previousStart, LocalDateTime previousEnd) {
+        boolean datesUnchanged = previousStart != null && previousEnd != null
+                && request.startDate().equals(previousStart) && request.endDate().equals(previousEnd);
+        if (datesUnchanged) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (!request.startDate().isAfter(now) || !request.endDate().isAfter(now)) {
+            throw new IllegalStateException("Departure start and end dates must be in the future");
+        }
+    }
+
+    private int resolveBookedSlots(TourDeparture departure, TourDepartureRequest request,
+                                   int currentBookedSlots, String targetStatus) {
+        if (departure.getDepartureId() == null) {
+            if (request.bookedSlots() != null && request.bookedSlots() != 0) {
+                throw new IllegalStateException(
+                        "Booked slots are derived from bookings and cannot be set for a new departure");
+            }
+            return 0;
+        }
+        if ("CANCELLED".equals(targetStatus)) {
+            return 0;
+        }
+        int liveBookedSlots = liveBookedSlots(departure.getDepartureId());
+        Integer requested = request.bookedSlots();
+        if (requested != null && requested != liveBookedSlots) {
+            // An echoed stored value below live is repaired upward; any other mismatch is rejected.
+            boolean echoedBelowLive = requested == currentBookedSlots && requested < liveBookedSlots;
+            if (!echoedBelowLive) {
+                throw new IllegalStateException("Booked slots must match active bookings ("
+                        + liveBookedSlots + "), not " + requested);
+            }
+        }
+        return liveBookedSlots;
+    }
+
+    private int liveBookedSlots(Long departureId) {
+        int live = 0;
+        for (Long bookingId : bookingRepository.findBookingIdsByDepartureId(departureId)) {
+            Booking booking = bookingRepository.findByIdForUpdate(bookingId).orElse(null);
+            if (booking != null && !"CANCELLED".equals(booking.getBookingStatus())
+                    && booking.getBookingGuestCount() != null) {
+                live += booking.getBookingGuestCount();
+            }
+        }
+        return live;
     }
 
     private TourDeparture find(Long id) {

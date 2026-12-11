@@ -140,9 +140,9 @@
 |---|---|---|---|---|
 | 1 | Đánh giá tour | Khách đã có booking `PAID`/`COMPLETED` tạo một đánh giá 1–5 sao kèm bình luận | `POST /api/tours/{tourId}/ratings` | 🟡 |
 | 2 | Đánh giá tour | Danh sách đánh giá công khai, phân trang, điểm trung bình 2 chữ số | `GET /api/tours/{tourId}/ratings` | 🟡 |
-| 3 | Hoàn tiền | Tạo yêu cầu hoàn tiền cho payment, chặn hoàn vượt số đã thu | `POST /api/payments/{paymentId}/refunds` | 🟡 |
-| 4 | Hoàn tiền | Danh sách, xem, cập nhật trạng thái, xóa yêu cầu hoàn tiền | `/api/refunds` | 🟡 |
-| 5 | Hoàn tiền | Khóa payment khi hoàn tiền; cascade departure hủy tự tạo yêu cầu hoàn phần còn lại | `RefundService` | 🟡 |
+| 3 | Hoàn tiền | Đã gỡ ở V16: không còn endpoint hoàn tiền; hủy booking `PAID`/`CONFIRMED` trả 409 | — | ❌ |
+| 4 | Hoàn tiền | Đã gỡ ở V16: không còn `/api/refunds` | — | ❌ |
+| 5 | Hoàn tiền | Đã gỡ ở V16: không còn `RefundService`; hủy departure VOID hóa đơn và không hoàn tiền | — | ❌ |
 | 6 | Tài khoản | CRUD tài khoản và vai trò | `/api/accounts`, `/api/account-roles` | 🔐 |
 | 7 | Danh mục tour | CRUD khách hàng, hành khách, hướng dẫn viên, ảnh, lưu trú, phương tiện, điểm đến | `/api/customers`, `/api/travelers`, `/api/tour-guides`, `/api/tour-images`, `/api/accommodations`, `/api/travel-vehicles`, `/api/tourist-destinations` | 🔐 |
 | 8 | Bán hàng | CRUD payment, hóa đơn, promotion, departure | `/api/payments`, `/api/invoices`, `/api/promotions`, `/api/tour-departures` | 🔐 |
@@ -157,19 +157,19 @@
 
 | # | Chức năng | Mô tả |
 |---|---|---|
-| 1 | Cơ sở dữ liệu | PostgreSQL (Supabase), Flyway quản lý migration `V1`–`V9`, Hibernate `ddl-auto=validate` |
+| 1 | Cơ sở dữ liệu | PostgreSQL (Supabase), Flyway quản lý migration `V1`–`V29`, Hibernate `ddl-auto=validate` |
 | 2 | Xác thực | Access JWT HS256 15 phút; refresh token opaque, chỉ lưu hash SHA-256; rotation và reuse detection |
-| 3 | Phân quyền | Ba nhóm ROLE_USER / ROLE_STAFF / ROLE_ADMIN; staff allow-list theo method/path, route admin chưa mở vẫn admin-only; V10 seed vai trò idempotent |
+| 3 | Phân quyền | Ba nhóm ROLE_USER / ROLE_STAFF / ROLE_ADMIN; staff allow-list theo method/path, route admin chưa mở vẫn admin-only; V11 seed vai trò idempotent |
 | 4 | Bảo vệ dữ liệu | Kiểm tra chủ sở hữu booking/payment; admin bypass có chủ đích; không lộ stack trace |
 | 5 | Validation | Jakarta Validation cho request; lỗi trả envelope JSON thống nhất |
 | 6 | Phân trang | `PageResponse` thống nhất cho các API danh sách |
 | 7 | Rate limit | Fixed window theo IP; giới hạn riêng cho nhóm đăng nhập, refresh, quên mật khẩu |
 | 8 | CORS | Cấu hình origin qua `APP_CORS_ALLOWED_ORIGINS`, cho phép credentials |
 | 9 | Cache | Redis cho đọc catalogue; TTL 10 phút; có thể tắt bằng `SPRING_CACHE_TYPE=none` |
-| 10 | Email | Gửi bất đồng bộ sau commit; mail xác thực, quên mật khẩu, xác nhận và hủy booking; lỗi SMTP không phá nghiệp vụ |
+| 10 | Email | Gửi qua outbox trong DB sau commit (nghiệp vụ/bảo mật/thông báo trong ứng dụng), relay RabbitMQ tùy chọn; mail xác thực, quên mật khẩu, xác nhận và hủy booking; lỗi SMTP không phá nghiệp vụ |
 | 11 | VNPay | Sandbox PAY 2.1.0; ký và xác minh chữ ký, đối chiếu số tiền, IPN, đối soát |
 | 12 | Google | Xác minh Google ID token bằng Nimbus; migration `V9` bổ sung dữ liệu đăng nhập Google |
-| 13 | OpenAPI | Swagger UI và `/v3/api-docs`; mô tả bearer auth, phân trang và lỗi |
+| 13 | OpenAPI | Swagger UI và `/v3/api-docs` (tắt theo mặc định, `SWAGGER_ENABLED=false`; chỉ `permitAll` khi bật, chưa xác thực nhận `401`); mô tả bearer auth, phân trang và lỗi |
 | 14 | Hình ảnh | Lưu URL ảnh tour (Cloudinary URL); frontend có ảnh fallback cục bộ |
 | 15 | Giao diện | Next.js App Router, React 19, Tailwind 4; bố cục responsive, skip link, focus, reduced motion |
 | 16 | Kiểm thử | Test backend (unit + integration khi có DB) và test frontend bằng Vitest |
@@ -178,31 +178,13 @@
 
 ---
 
-## 9. Chưa triển khai (tóm tắt) update 24/11/2026 15h39
+## 9. Chưa triển khai (tóm tắt)
 
-Các mục dưới đây **chưa có** trong code hiện tại, chỉ ghi để tránh nhầm với chức năng đã có.
-
-**Đang triển khai**
-
-- Hoàn tiền: giao diện hoàn tiền cho admin và luồng khách yêu cầu hủy/hoàn tiền booking `PAID`, kèm quy tắc hoàn theo thời điểm hủy.
-- Đánh giá tour: giao diện gửi đánh giá, hiển thị điểm trung bình trên trang tour, kiểm duyệt đánh giá.
-- Upload ảnh tour lên Cloudinary / storage; hiện chỉ nhập URL.
-- Thống kê: báo cáo doanh thu, xuất Excel/CSV, bộ lọc ngày cho dashboard.
+Các mục dưới đây **chưa có** trong code hiện tại, chỉ ghi để tránh nhầm với chức năng đã có. (Nhiều mục từng liệt kê ở đây nay đã triển khai: upload Cloudinary, manifest hành khách, quản trị payment/VNPay, audit log, hết hạn booking giữ chỗ, invalid cache tour, RabbitMQ/Redis/Spring AI/CI; hoàn tiền đã bị gỡ ở V16.)
 
 **Cần bổ sung**
 
-- Tự hủy booking `PENDING` quá hạn giữ chỗ bằng job định kỳ, giải phóng chỗ và hoàn lượt promotion.
-- Admin: danh sách hành khách theo từng departure (in / xuất CSV).
-- Admin: quản lý thanh toán (xem, lọc, đối soát VNPay).
-- Admin: quản lý khách hàng (tìm kiếm, xem lịch sử booking).
-- Admin tạo booking hộ khách (đặt qua điện thoại / tại quầy).
-- Revalidate cache `tours` / `tour-{id}` ngay sau khi admin sửa tour hoặc hủy departure.
-
-**Làm thêm nếu còn thời gian**
-
-- Audit log thao tác admin.
-- Admin gửi lại mail / xem trạng thái gửi mail.
-- Mở rộng công nghệ: RabbitMQ cho mail/audit, Redis cho rate limit và giữ chỗ có TTL, Spring AI chatbot gợi ý tour, CI bằng GitHub Actions.
+- Admin gửi lại mail / xem trạng thái gửi mail của outbox (hiện khách chỉ gửi lại được email xác thực qua `POST /api/auth/resend-verification`).
 
 **Ngoài phạm vi (không làm)**
 

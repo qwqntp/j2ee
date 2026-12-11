@@ -33,15 +33,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @Transactional
 class GuideOverlapIntegrationTests {
 
-    private static final LocalDateTime MAR_10 = LocalDateTime.of(2026, 3, 10, 0, 0);
-    private static final LocalDateTime MAR_11 = LocalDateTime.of(2026, 3, 11, 0, 0);
-    private static final LocalDateTime MAR_12 = LocalDateTime.of(2026, 3, 12, 0, 0);
-    private static final LocalDateTime MAR_13 = LocalDateTime.of(2026, 3, 13, 0, 0);
-    private static final LocalDateTime MAR_14 = LocalDateTime.of(2026, 3, 14, 0, 0);
-    private static final LocalDateTime MAR_20 = LocalDateTime.of(2026, 3, 20, 0, 0);
-    private static final LocalDateTime MAR_21 = LocalDateTime.of(2026, 3, 21, 0, 0);
-    private static final LocalDateTime MAR_22 = LocalDateTime.of(2026, 3, 22, 0, 0);
-    private static final LocalDateTime MAR_23 = LocalDateTime.of(2026, 3, 23, 0, 0);
+    private static final LocalDateTime MAR_10 = LocalDateTime.of(2027, 3, 10, 0, 0);
+    private static final LocalDateTime MAR_11 = LocalDateTime.of(2027, 3, 11, 0, 0);
+    private static final LocalDateTime MAR_12 = LocalDateTime.of(2027, 3, 12, 0, 0);
+    private static final LocalDateTime MAR_13 = LocalDateTime.of(2027, 3, 13, 0, 0);
+    private static final LocalDateTime MAR_14 = LocalDateTime.of(2027, 3, 14, 0, 0);
+    private static final LocalDateTime MAR_20 = LocalDateTime.of(2027, 3, 20, 0, 0);
+    private static final LocalDateTime MAR_21 = LocalDateTime.of(2027, 3, 21, 0, 0);
+    private static final LocalDateTime MAR_22 = LocalDateTime.of(2027, 3, 22, 0, 0);
+    private static final LocalDateTime MAR_23 = LocalDateTime.of(2027, 3, 23, 0, 0);
 
     @Autowired private TourService tourService;
     @Autowired private TourDepartureService tourDepartureService;

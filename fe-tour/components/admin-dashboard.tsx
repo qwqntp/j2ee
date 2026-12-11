@@ -33,13 +33,19 @@ export function AdminDashboard() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [exporting, setExporting] = useState(false);
+  const rangeError = Boolean(from) !== Boolean(to)
+    ? "Choose both a from date and a to date to filter stats."
+    : from && to && from > to
+      ? "From date must be on or before the to date."
+      : null;
+  const rangeInvalid = rangeError !== null;
 
   useEffect(() => {
     let active = true;
 
     async function load() {
-      if (Boolean(from) !== Boolean(to)) {
-        setError("Choose both a from date and a to date to filter stats.");
+      if (rangeError) {
+        setError(rangeError);
         setLoading(false);
         return;
       }
@@ -65,11 +71,11 @@ export function AdminDashboard() {
     return () => {
       active = false;
     };
-  }, [reloadKey, from, to, getSession]);
+  }, [reloadKey, from, to, getSession, rangeError]);
 
   async function exportCsv() {
-    if (!from || !to) {
-      setError("Choose both a from date and a to date.");
+    if (rangeError || !from || !to) {
+      setError(rangeError ?? "Choose both a from date and a to date.");
       return;
     }
     setExporting(true);
@@ -87,8 +93,8 @@ export function AdminDashboard() {
   }
 
   async function exportByTourCsv() {
-    if (!from || !to) {
-      setError("Choose both a from date and a to date.");
+    if (rangeError || !from || !to) {
+      setError(rangeError ?? "Choose both a from date and a to date.");
       return;
     }
     setExporting(true);
@@ -185,14 +191,18 @@ export function AdminDashboard() {
             >
               By tour CSV
             </button>
-            <p className="admin-page-meta">Data as of {formatDate(stats.generatedAt)}</p>
+            {!rangeInvalid && <p className="admin-page-meta">Data as of {formatDate(stats.generatedAt)}</p>}
           </div>
         }
       />
 
       {errorPanel}
       {loading && <p role="status" className="admin-refresh">Updating dashboard…</p>}
+      {rangeInvalid && (
+        <p role="status" className="admin-refresh">Stats are hidden until a valid date range is selected.</p>
+      )}
 
+      {!rangeInvalid && (<>
       <dl className="admin-kpi-grid mt-5">
         {primary.map((card) => <AdminStatCard key={card.label} card={card} />)}
       </dl>
@@ -339,6 +349,7 @@ export function AdminDashboard() {
           )}
         </section>
       </div>
+      </>)}
     </div>
   );
 }
