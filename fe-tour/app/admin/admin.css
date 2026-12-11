@@ -320,6 +320,10 @@
   @apply bg-red-100 text-red-800;
 }
 
+.admin-dialog-icon.is-neutral {
+  @apply bg-forest/10 text-forest-deep;
+}
+
 .admin-form-dialog {
   width: calc(100% - 2rem);
   max-height: calc(100dvh - 2rem);

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AdminGateContent, ADMIN_ACCESS_CHECK_TIMEOUT_MS, adminRootRedirect, isAdminGateChecking } from "../components/admin-gate";
 import { adminBookingActionConfirmation } from "../components/admin-bookings";
+import { AdminConfirmDialog } from "../components/admin/admin-confirm-dialog";
 import { adminRatingDeleteConfirmation } from "../components/admin-ratings";
 import { formatPrice } from "./format";
 import type { AuthSession } from "./types";
@@ -37,6 +38,31 @@ describe("admin booking action confirmations", () => {
 
   it("warns that cancelling cannot be undone", () => {
     expect(adminBookingActionConfirmation(booking, "CANCELLED").consequence).toContain("cannot be undone");
+  });
+
+  it("marks only cancel as destructive", () => {
+    expect(adminBookingActionConfirmation(booking, "CANCELLED").destructive).toBe(true);
+    expect(adminBookingActionConfirmation(booking, "CONFIRMED").destructive).toBe(false);
+    expect(adminBookingActionConfirmation(booking, "COMPLETED").destructive).toBe(false);
+    expect(adminBookingActionConfirmation(booking, "CASH").destructive).toBe(false);
+  });
+});
+
+describe("admin confirm dialog tones", () => {
+  const base = { title: "Confirm booking?", target: "BK-42", consequence: "Booking BK-42 will be confirmed.", confirmLabel: "Confirm booking", onDismiss: () => {}, onConfirm: () => {} };
+
+  it("uses a check icon and primary button for non-destructive actions", () => {
+    const html = renderToStaticMarkup(<AdminConfirmDialog {...base} destructive={false} />);
+    expect(html).toContain("M4 12.5 9.5 18 20 6.5");
+    expect(html).toContain("is-neutral");
+    expect(html).toContain("btn-primary");
+    expect(html).not.toContain("admin-destructive");
+  });
+
+  it("defaults to the delete icon and destructive button", () => {
+    const html = renderToStaticMarkup(<AdminConfirmDialog {...base} />);
+    expect(html).toContain("M4 7h16");
+    expect(html).toContain("admin-destructive");
   });
 });
 

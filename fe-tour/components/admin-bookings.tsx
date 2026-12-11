@@ -81,17 +81,17 @@ export type AdminBookingActionKind = "CASH" | "CONFIRMED" | "COMPLETED" | "CANCE
 export function adminBookingActionConfirmation(
   booking: Pick<AdminBookingListItem, "bookingCode" | "totalAmount">,
   kind: AdminBookingActionKind,
-): { title: string; consequence: string; confirmLabel: string } {
+): { title: string; consequence: string; confirmLabel: string; destructive: boolean } {
   switch (kind) {
     // createPayment accepts no amount or reference; the server records the booking total.
     case "CASH":
-      return { title: "Record cash payment?", consequence: `Record a cash payment of ${formatPrice(booking.totalAmount)} for booking ${booking.bookingCode}. This marks the booking as paid.`, confirmLabel: "Record cash" };
+      return { title: "Record cash payment?", consequence: `Record a cash payment of ${formatPrice(booking.totalAmount)} for booking ${booking.bookingCode}. This marks the booking as paid.`, confirmLabel: "Record cash", destructive: false };
     case "CONFIRMED":
-      return { title: "Confirm booking?", consequence: `Booking ${booking.bookingCode} will be confirmed.`, confirmLabel: "Confirm booking" };
+      return { title: "Confirm booking?", consequence: `Booking ${booking.bookingCode} will be confirmed.`, confirmLabel: "Confirm booking", destructive: false };
     case "COMPLETED":
-      return { title: "Complete booking?", consequence: `Booking ${booking.bookingCode} will be marked as completed.`, confirmLabel: "Complete booking" };
+      return { title: "Complete booking?", consequence: `Booking ${booking.bookingCode} will be marked as completed.`, confirmLabel: "Complete booking", destructive: false };
     case "CANCELLED":
-      return { title: "Cancel booking?", consequence: `Booking ${booking.bookingCode} will be cancelled. This cannot be undone.`, confirmLabel: "Cancel booking" };
+      return { title: "Cancel booking?", consequence: `Booking ${booking.bookingCode} will be cancelled. This cannot be undone.`, confirmLabel: "Cancel booking", destructive: true };
   }
 }
 
@@ -944,6 +944,7 @@ export function AdminBookings() {
           target={pendingAction.booking.bookingCode}
           consequence={pendingConfirmation.consequence}
           confirmLabel={pendingConfirmation.confirmLabel}
+          destructive={pendingConfirmation.destructive}
           onDismiss={() => setPendingAction(null)}
           onConfirm={() => { if (pendingAction) void runConfirmedAction(pendingAction); }}
         />
