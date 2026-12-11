@@ -52,6 +52,7 @@ public class HeaderCsrfTokenRepository implements CsrfTokenRepository {
                 .httpOnly(false)
                 .secure(secure)
                 .sameSite(sameSite)
+                .partitioned("None".equalsIgnoreCase(sameSite))
                 .path(COOKIE_PATH)
                 .maxAge(token == null ? Duration.ZERO : ttl);
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.build().toString());

@@ -64,6 +64,23 @@ class AuthCookieServiceTest {
         assertThat(service.createAccess("token").isSecure()).isTrue();
     }
 
+    @Test
+    void sameSiteNoneCookiesArePartitionedForCrossSiteContexts() {
+        AuthCookieService service = new AuthCookieService(true, "None", Duration.ofDays(7),
+                Duration.ofMinutes(15), environment("prod"));
+
+        assertThat(service.create("refresh").isPartitioned()).isTrue();
+        assertThat(service.createAccess("token").isPartitioned()).isTrue();
+    }
+
+    @Test
+    void laxCookiesAreNotPartitioned() {
+        AuthCookieService service = new AuthCookieService(true, "Lax", Duration.ofDays(7),
+                Duration.ofMinutes(15), environment("prod"));
+
+        assertThat(service.create("refresh").isPartitioned()).isFalse();
+    }
+
     private MockEnvironment environment(String... profiles) {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles(profiles);

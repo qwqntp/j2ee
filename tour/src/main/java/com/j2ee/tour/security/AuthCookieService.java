@@ -61,6 +61,9 @@ public class AuthCookieService {
                 .httpOnly(true)
                 .secure(secure)
                 .sameSite(sameSite)
+                // Cross-site contexts (e.g. Vercel frontend -> Heroku API) reject
+                // SameSite=None cookies unless they are also Partitioned.
+                .partitioned("None".equalsIgnoreCase(sameSite))
                 .path(path);
     }
 }
