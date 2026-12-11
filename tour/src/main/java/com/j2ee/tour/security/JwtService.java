@@ -52,6 +52,21 @@ public class JwtService {
                 .compact();
     }
 
+    public String issueRevalidateToken(AuthPrincipal principal) {
+        Instant now = clock.instant();
+        return Jwts.builder()
+                .subject(principal.id().toString())
+                .claim("username", principal.username())
+                .claim("role", principal.role())
+                .claim("tokenVersion", principal.tokenVersion())
+                .claim("purpose", "revalidate")
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(Duration.ofMinutes(5))))
+                .signWith(key)
+                .compact();
+    }
+
+
     public AuthPrincipal parse(String token) {
         try {
             Claims claims = Jwts.parser()

@@ -8,6 +8,7 @@ import {
   markNotificationRead,
   type InAppNotification,
 } from "./notifications";
+import { ApiError } from "./api";
 import { registerPerUserCleanup, registerUserRequest } from "./user-state";
 
 const POLL_INTERVAL_MS = 30_000;
@@ -43,6 +44,7 @@ export function useNotifications({ accountId, recentSize = 6, loadRecent = true,
   const recentPending = useRef(false);
   const pendingIds = useRef<Set<number>>(new Set());
   const markingAllRef = useRef(false);
+  const authDeadRef = useRef(false);
 
   const track = useCallback((controller: AbortController) => {
     controllers.current.add(controller);
@@ -63,15 +65,18 @@ export function useNotifications({ accountId, recentSize = 6, loadRecent = true,
   }, []);
 
   const refreshUnread = useCallback(async () => {
-    if (countPending.current) return;
+    if (authDeadRef.current || countPending.current) return;
     countPending.current = true;
     const controller = new AbortController();
     const release = track(controller);
     try {
       const count = await getUnreadCount(controller.signal);
       if (!controller.signal.aborted) setUnreadCount(count);
-    } catch {
+    } catch (error) {
       // A failed poll keeps the last known count; it never signs the user out.
+      // A 401 means the session is gone (refresh already failed in apiRequest):
+      // stop polling instead of spamming 401s every interval.
+      if (error instanceof ApiError && error.status === 401) authDeadRef.current = true;
     } finally {
       countPending.current = false;
       release();
@@ -100,6 +105,7 @@ export function useNotifications({ accountId, recentSize = 6, loadRecent = true,
   }, [loadRecent, recentSize, track]);
 
   const reset = useCallback(() => {
+    authDeadRef.current = false;
     setUnreadCount(0);
     setRecent([]);
     setRecentLoading(loadRecent);

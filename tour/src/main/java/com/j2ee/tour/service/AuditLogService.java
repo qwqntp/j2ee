@@ -4,6 +4,9 @@ import com.j2ee.tour.common.PageResponse;
 import com.j2ee.tour.dto.response.AuditLogResponse;
 import com.j2ee.tour.model.AuditLog;
 import com.j2ee.tour.repository.AuditLogRepository;
+import com.j2ee.tour.security.AuthPrincipal;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,10 +30,18 @@ public class AuditLogService {
         entry.setEntityType(entityType);
         entry.setEntityId(entityId);
         entry.setAction(action);
-        entry.setActorAccountId(actorAccountId);
+        entry.setActorAccountId(actorAccountId != null ? actorAccountId : currentActorId());
         entry.setDetails(details);
         entry.setCreatedAt(LocalDateTime.now(clock));
         return AuditLogResponse.from(auditLogRepository.save(entry));
+    }
+
+    private static Long currentActorId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AuthPrincipal principal) {
+            return principal.id();
+        }
+        return null;
     }
 
     @Transactional(readOnly = true)

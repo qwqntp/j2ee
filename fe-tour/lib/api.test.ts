@@ -13,6 +13,7 @@ afterEach(() => {
 
 function installCsrf(token: string | null) {
   vi.stubGlobal("window", {
+    addEventListener: vi.fn(),
     localStorage: {
       getItem: (key: string) => (key === "tour_csrf_token" && token !== null ? token : null),
       setItem: vi.fn(),
@@ -107,6 +108,63 @@ describe("apiRequest", () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.headers).toEqual({ Accept: "application/json" });
+  });
+
+  it("refreshes the session once on a 401 and retries the request", async () => {
+    installCsrf("csrf-1");
+    const account = { id: 1, username: "lan", email: "lan@example.com", emailVerified: 1, status: 1, roleId: 2, roleName: "ROLE_USER", createdAt: null, updatedAt: null };
+    let bookingCalls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/auth/refresh")) return Promise.resolve(jsonResponse({ accessToken: "raw", account, csrfToken: "csrf-2" }));
+      bookingCalls += 1;
+      return Promise.resolve(bookingCalls === 1
+        ? new Response(JSON.stringify({ success: false, message: "Authentication required", data: null, timestamp: "t" }), { status: 401, headers: { "Content-Type": "application/json" } })
+        : jsonResponse({ id: 42 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getBooking("t", 42)).resolves.toEqual({ id: 42 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("/api/auth/refresh");
+  });
+
+  it("does not retry when the refresh itself is rejected", async () => {
+    installCsrf("csrf-1");
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(
+      JSON.stringify({ success: false, message: "Authentication required", data: null, timestamp: "t" }),
+      { status: 401, headers: { "Content-Type": "application/json" } })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getBooking("t", 42)).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not attempt refresh for login failures", async () => {
+    installCsrf("csrf-1");
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(
+      JSON.stringify({ success: false, message: "Invalid username or password", data: null, timestamp: "t" }),
+      { status: 401, headers: { "Content-Type": "application/json" } })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(apiRequest("/api/auth/login", { method: "POST", body: { username: "x", password: "y" } }))
+      .rejects.toMatchObject({ status: 401, message: "Invalid username or password" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one refresh across concurrent 401 responses", async () => {
+    installCsrf("csrf-1");
+    const account = { id: 1, username: "lan", email: "lan@example.com", emailVerified: 1, status: 1, roleId: 2, roleName: "ROLE_USER", createdAt: null, updatedAt: null };
+    const seen = new Set<string>();
+    let refreshCalls = 0;
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("/api/auth/refresh")) { refreshCalls += 1; return Promise.resolve(jsonResponse({ accessToken: "raw", account, csrfToken: "csrf-2" })); }
+      if (!seen.has(url)) { seen.add(url); return Promise.resolve(new Response(JSON.stringify({ success: false, message: "Authentication required", data: null, timestamp: "t" }), { status: 401, headers: { "Content-Type": "application/json" } })); }
+      return Promise.resolve(jsonResponse({ id: 1 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await Promise.all([getBooking("t", 42), getBooking("t", 43)]);
+    expect(refreshCalls).toBe(1);
   });
 });
 

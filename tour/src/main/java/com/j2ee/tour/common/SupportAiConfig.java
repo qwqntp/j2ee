@@ -1,6 +1,7 @@
 package com.j2ee.tour.common;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -65,6 +66,7 @@ public class SupportAiConfig {
             double threshold) {
         return builder
                 .defaultSystem(renderSystemPrompt(systemPrompt, storeName, contactEmail))
+                .defaultOptions(GoogleGenAiChatOptions.builder().maxOutputTokens(2048))
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
                         QuestionAnswerAdvisor.builder(vectorStore)

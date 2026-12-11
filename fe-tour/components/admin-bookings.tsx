@@ -16,7 +16,7 @@ import {
   type TravelerInput,
 } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin-gate";
-import { buildAdminBookingInput, changeOperationalBookingStatus } from "@/lib/admin-booking-actions";
+import { buildAdminBookingInput, canCreateBooking, changeOperationalBookingStatus } from "@/lib/admin-booking-actions";
 import { AdminEmptyState, AdminFormActions, AdminFormSection, AdminListPanel, AdminPageHeading, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
 import { AdminFormDialog } from "@/components/admin/admin-form-dialog";
 import { AdminTableSkeleton } from "@/components/admin/admin-skeletons";
@@ -425,7 +425,7 @@ export function AdminBookings() {
     <div>
       <AdminPageHeading title="Bookings & payments"
         description="Monitor reservations, review payment history, and manage booking status."
-        action={<button type="button" onClick={() => void openCreate()} className="btn-primary min-h-0 px-4 py-2 text-xs">New booking</button>} />
+        action={canCreateBooking(account.roleName) ? <button type="button" onClick={() => void openCreate()} className="btn-primary min-h-0 px-4 py-2 text-xs">New booking</button> : undefined} />
 
       <AdminFormDialog open={creating} title="Create booking for a customer" busy={createBusy}
         onDismiss={() => { setCreating(false); setError(null); }}>

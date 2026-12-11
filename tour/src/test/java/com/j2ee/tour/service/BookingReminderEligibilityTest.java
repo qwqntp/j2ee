@@ -30,7 +30,7 @@ class BookingReminderEligibilityTest {
         Booking booking = booking(1L, "PENDING", NOW.minusMinutes(15));
         when(bookings.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(payments.sumSuccessfulPayments(1L)).thenReturn(BigDecimal.ZERO);
-        when(payments.existsUnresolvedVnpayAttempt(1L)).thenReturn(false);
+        when(payments.existsUnresolvedVnpayAttempt(eq(1L), any())).thenReturn(false);
 
         assertTrue(eligibility.findEligiblePaymentBooking(1L).isPresent());
     }
@@ -48,7 +48,7 @@ class BookingReminderEligibilityTest {
         Booking unresolved = booking(3L, "PENDING", NOW.minusMinutes(15));
         when(bookings.findByIdForUpdate(3L)).thenReturn(Optional.of(unresolved));
         when(payments.sumSuccessfulPayments(3L)).thenReturn(BigDecimal.ZERO);
-        when(payments.existsUnresolvedVnpayAttempt(3L)).thenReturn(true);
+        when(payments.existsUnresolvedVnpayAttempt(eq(3L), any())).thenReturn(true);
         assertTrue(eligibility.findEligiblePaymentBooking(3L).isEmpty());
     }
 
@@ -57,7 +57,7 @@ class BookingReminderEligibilityTest {
         Booking booking = booking(1L, "PENDING", NOW.minusMinutes(15));
         when(bookings.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(payments.sumSuccessfulPayments(1L)).thenReturn(new BigDecimal("25.00"));
-        when(payments.existsUnresolvedVnpayAttempt(1L)).thenReturn(false);
+        when(payments.existsUnresolvedVnpayAttempt(eq(1L), any())).thenReturn(false);
 
         assertTrue(eligibility.findEligiblePaymentBooking(1L).isPresent());
 

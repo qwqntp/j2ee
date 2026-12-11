@@ -123,7 +123,7 @@ export function AdminPromotions() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const filter = useMemo<PromotionFilter>(() => ({ lifecycle, query: search }), [lifecycle, search]);
+  const filter = useMemo<PromotionFilter>(() => ({ lifecycle, query: "" }), [lifecycle]);
   const [form, setForm] = useState<PromotionForm | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -139,7 +139,7 @@ export function AdminPromotions() {
       try {
         const session = await getSession();
         if (!active || !session) return;
-        const result = await listPromotions(session.accessToken, page, 10);
+        const result = await listPromotions(session.accessToken, page, 10, search || undefined);
         if (!active) return;
         const validPage = lastAvailablePage(page, result.totalPages);
         if (page !== validPage) { updateRef.current({ page: String(validPage + 1) }, "replace"); return; }
@@ -161,7 +161,7 @@ export function AdminPromotions() {
     return () => {
       active = false;
     };
-  }, [page, reloadKey, getSession]);
+  }, [page, reloadKey, getSession, search]);
 
   const visiblePromotions = useMemo(
     () => filterPromotions(promotions, filter),
@@ -248,7 +248,7 @@ export function AdminPromotions() {
   return (
     <div>
       <AdminPageHeading title="Promotions"
-        description="Manage discounts and availability. Search and filters apply to the current page."
+        description="Manage discounts and availability. Search matches every promotion; the lifecycle filter applies to the current page."
         action={<button type="button" onClick={startCreate} className="btn-primary"><AdminIcon name="plus" className="size-4" /> New promotion</button>}
       />
 

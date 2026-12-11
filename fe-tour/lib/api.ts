@@ -41,6 +41,7 @@ import type {
   VnpayStatus,
 } from "./types";
 import { getCsrfToken } from "./csrf-token";
+import { saveSession } from "./session";
 import { buildBookingListQuery, type BookingListFilters } from "./booking-list";
 import { buildInvoiceListQuery, type InvoiceListFilters } from "./admin-invoices";
 import { buildTourApiQuery, type TourFilters } from "./tour-filters";
@@ -88,7 +89,48 @@ type RequestOptions = {
 // Server renders fill a `use cache` entry and can wait on a cold database pool.
 const TIMEOUT_MS = 30_000;
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+function shouldRefreshSession(path: string): boolean {
+  return !path.startsWith("/api/auth/login")
+    && !path.startsWith("/api/auth/register")
+    && !path.startsWith("/api/auth/refresh")
+    && !path.startsWith("/api/auth/google")
+    && !path.startsWith("/api/auth/logout");
+}
+
+async function refreshSessionOnce(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const csrfToken = getCsrfToken();
+      const response = await fetch(`${BASE_URL}/api/auth/refresh`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          ...(csrfToken !== null ? { "X-XSRF-TOKEN": csrfToken } : {}),
+        },
+        credentials: "include",
+      });
+      if (!response.ok) return false;
+      const envelope = (await response.json().catch(() => null)) as Envelope<AuthSession> | null;
+      if (!envelope?.success || !envelope.data?.account) return false;
+      saveSession({ accessToken: "", account: envelope.data.account, csrfToken: envelope.data.csrfToken });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return requestOnce<T>(path, options, false);
+}
+
+async function requestOnce<T>(path: string, options: RequestOptions, isRetry: boolean): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const method = options.method ?? "GET";
@@ -113,6 +155,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       : null;
 
     if (!response.ok) {
+      if (response.status === 401 && !isRetry && shouldRefreshSession(path) && (await refreshSessionOnce())) {
+        return requestOnce<T>(path, options, true);
+      }
       const retryAfter = response.headers.get("Retry-After");
       throw new ApiError(
         response.status,
@@ -146,9 +191,21 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 /** Invalidates same-origin cached tour reads after a successful admin mutation. */
 export async function revalidateAdminCache(tourId?: number): Promise<void> {
+  // The same-origin route cannot read the cross-site auth cookies, so mint a
+  // short-lived admin token from the backend and present it as a Bearer token.
+  let authorization: string | undefined;
+  try {
+    const minted = await apiRequest<{ token: string }>("/api/auth/revalidate-token", { method: "POST", body: {} });
+    if (minted?.token) authorization = `Bearer ${minted.token}`;
+  } catch {
+    // Fall back to cookie forwarding in the route handler.
+  }
   const response = await fetch("/api/admin/revalidate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(authorization ? { Authorization: authorization } : {}),
+    },
     credentials: "include",
     body: JSON.stringify(tourId === undefined ? {} : { tourId }),
   });
@@ -657,8 +714,10 @@ export function listPromotions(
   token: string,
   page = 0,
   size = 100,
+  search?: string,
 ): Promise<PageData<Promotion>> {
-  return apiRequest<PageData<Promotion>>(`/api/promotions?page=${page}&size=${size}`, { token });
+  const suffix = search ? `&search=${encodeURIComponent(search)}` : "";
+  return apiRequest<PageData<Promotion>>(`/api/promotions?page=${page}&size=${size}${suffix}`, { token });
 }
 
 export function createPromotion(token: string, input: PromotionInput): Promise<Promotion> {
@@ -704,8 +763,9 @@ export function createPayment(
   return apiRequest<Payment>("/api/payments", { method: "POST", token, body: input });
 }
 
-export function listDestination(token: string, page = 0, size = 100): Promise<PageData<DestinationRow>> {
-  return apiRequest<PageData<DestinationRow>>(`/api/tourist-destinations?page=${page}&size=${size}`, { token });
+export function listDestination(token: string, page = 0, size = 100, search?: string): Promise<PageData<DestinationRow>> {
+  const suffix = search ? `&search=${encodeURIComponent(search)}` : "";
+  return apiRequest<PageData<DestinationRow>>(`/api/tourist-destinations?page=${page}&size=${size}${suffix}`, { token });
 }
 
 export function createDestination(token: string, input: DestinationInput): Promise<DestinationRow> {

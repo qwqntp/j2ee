@@ -5,7 +5,9 @@ import com.j2ee.tour.dto.request.TouristDestinationRequest;
 import com.j2ee.tour.dto.response.TouristDestinationResponse;
 import com.j2ee.tour.model.TouristDestination;
 import com.j2ee.tour.repository.TouristDestinationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,20 @@ public class TouristDestinationService {
     private final TouristDestinationRepository destinationRepository;
     private final TourCacheInvalidator cacheInvalidator;
 
+    // Optional setter keeps legacy constructors and their unit tests intact.
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setAuditLogService(AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
+    }
+
+    private void audit(String action, Long id, String details) {
+        if (auditLogService != null) {
+            auditLogService.record("DESTINATION", id, action, null, details);
+        }
+    }
+
     public TouristDestinationService(TouristDestinationRepository destinationRepository,
                                      TourCacheInvalidator cacheInvalidator) {
         this.destinationRepository = destinationRepository;
@@ -24,7 +40,19 @@ public class TouristDestinationService {
 
     @Transactional(readOnly = true)
     public PageResponse<TouristDestinationResponse> list(Pageable pageable) {
-        return PageResponse.from(destinationRepository.findAll(pageable), TouristDestinationResponse::from);
+        return list(pageable, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TouristDestinationResponse> list(Pageable pageable, String search) {
+        if (search == null || search.isBlank()) {
+            return PageResponse.from(destinationRepository.findAll(pageable), TouristDestinationResponse::from);
+        }
+        String term = search.trim();
+        return PageResponse.from(
+                destinationRepository.findByDestinationNameContainingIgnoreCaseOrLocationContainingIgnoreCase(
+                        term, term, pageable),
+                TouristDestinationResponse::from);
     }
 
     @Transactional(readOnly = true)
@@ -36,8 +64,9 @@ public class TouristDestinationService {
     public TouristDestinationResponse create(TouristDestinationRequest request) {
         TouristDestination destination = new TouristDestination();
         apply(destination, request);
-        TouristDestinationResponse response =
-                TouristDestinationResponse.from(destinationRepository.save(destination));
+        TouristDestination saved = destinationRepository.save(destination);
+        audit("DESTINATION_CREATED", saved.getDestinationId(), saved.getDestinationName());
+        TouristDestinationResponse response = TouristDestinationResponse.from(saved);
         cacheInvalidator.invalidateAfterCommit();
         return response;
     }
@@ -46,15 +75,19 @@ public class TouristDestinationService {
     public TouristDestinationResponse update(Long id, TouristDestinationRequest request) {
         TouristDestination destination = find(id);
         apply(destination, request);
-        TouristDestinationResponse response =
-                TouristDestinationResponse.from(destinationRepository.save(destination));
+        TouristDestination saved = destinationRepository.save(destination);
+        audit("DESTINATION_UPDATED", saved.getDestinationId(), saved.getDestinationName());
+        TouristDestinationResponse response = TouristDestinationResponse.from(saved);
         cacheInvalidator.invalidateAfterCommit();
         return response;
     }
 
     @Transactional
     public void delete(Long id) {
-        destinationRepository.delete(find(id));
+        TouristDestination destination = find(id);
+        String name = destination.getDestinationName();
+        destinationRepository.delete(destination);
+        audit("DESTINATION_DELETED", id, name);
         cacheInvalidator.invalidateAfterCommit();
     }
 

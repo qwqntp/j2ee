@@ -37,6 +37,19 @@ class JwtServiceTest {
     }
 
     @Test
+    void revalidateTokenParsesLikeAccessTokenAndExpiresInFiveMinutes() {
+        JwtService jwtService = serviceAt(NOW);
+        String token = jwtService.issueRevalidateToken(new AuthPrincipal(7L, "admin", "ROLE_ADMIN", 1, 1, 3));
+
+        AuthPrincipal principal = jwtService.parse(token);
+        assertThat(principal.id()).isEqualTo(7L);
+        assertThat(principal.tokenVersion()).isEqualTo(3);
+        assertThatThrownBy(() -> serviceAt(NOW.plus(Duration.ofMinutes(6))).parse(token))
+                .isInstanceOf(ApiException.class);
+    }
+
+
+    @Test
     void rejectsExpiredToken() {
         String token = serviceAt(NOW).issue(7L, "user01", "ROLE_USER");
         JwtService later = serviceAt(NOW.plus(Duration.ofMinutes(16)));

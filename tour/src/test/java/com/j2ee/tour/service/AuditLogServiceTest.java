@@ -3,6 +3,8 @@ package com.j2ee.tour.service;
 import com.j2ee.tour.dto.response.AuditLogResponse;
 import com.j2ee.tour.model.AuditLog;
 import com.j2ee.tour.repository.AuditLogRepository;
+import com.j2ee.tour.security.AuthPrincipal;
+import com.j2ee.tour.security.AuthPrincipal;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -31,6 +33,21 @@ class AuditLogServiceTest {
         assertThat(page.content()).isEmpty();
         verify(repository).findAllByOrderByCreatedAtDescAuditIdDesc(pageable);
     }
+
+    @Test
+    void recordFallsBackToSecurityContextActor() {
+        when(repository.save(any(AuditLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                new AuthPrincipal(42L, "admin", "ROLE_ADMIN"), null, java.util.List.of());
+        try {
+            org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(authentication);
+            var response = service.record("TOUR", 7L, "TOUR_UPDATE", null, "details");
+            assertThat(response.actorAccountId()).isEqualTo(42L);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
 
     @Test
     void recordAppendsAllFields() {

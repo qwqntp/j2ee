@@ -1,6 +1,11 @@
 import { cancelBooking, completeBooking, confirmBooking, updateBookingStatus, type TravelerInput } from "./api";
 import type { Booking } from "./types";
 
+/** Only admins may create bookings; staff creation is rejected by the API. */
+export function canCreateBooking(role: string | null): boolean {
+  return role === "ROLE_ADMIN";
+}
+
 /** Admin-created bookings always carry an Account ID, never a Customer ID. */
 export function buildAdminBookingInput(
   departureId: number,
