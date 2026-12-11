@@ -2,6 +2,7 @@ package com.j2ee.tour.service;
 
 import com.j2ee.tour.model.Booking;
 import com.j2ee.tour.repository.BookingRepository;
+import com.j2ee.tour.integration.VnpayGateway;
 import com.j2ee.tour.repository.PaymentRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -93,7 +94,7 @@ public class BookingReminderEligibility {
         }
         BigDecimal paid = payments.sumSuccessfulPayments(booking.getBookingId());
         return paid != null && paid.compareTo(booking.getBookingTotalAmount()) < 0
-                && !payments.existsUnresolvedVnpayAttempt(booking.getBookingId());
+                && !payments.existsUnresolvedVnpayAttempt(booking.getBookingId(), now.minus(VnpayGateway.PAYMENT_WINDOW));
     }
 
     private boolean departureEligible(Booking booking, LocalDateTime referenceAt, LocalDateTime now) {

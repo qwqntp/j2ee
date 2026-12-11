@@ -15,6 +15,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @Slf4j
@@ -70,6 +72,12 @@ public class SupportChatService {
     }
 
     private SupportAnswer parse(String content) {
+        return parseAnswer(content, objectMapper);
+    }
+
+    private static final Pattern ANSWER_FIELD = Pattern.compile("\"answer\"\\s*:\\s*\"([^\"]*)\"?");
+
+    static SupportAnswer parseAnswer(String content, ObjectMapper objectMapper) {
         if (content == null || content.isBlank()) {
             return null;
         }
@@ -84,8 +92,48 @@ public class SupportChatService {
         }
         try {
             return objectMapper.readValue(json, SupportAnswer.class);
-        } catch (JacksonException ex) {
-            return new SupportAnswer(content.strip(), "OTHER", false);
+        } catch (JacksonException ignored) {
+            // Lenient extraction below handles missing fields and truncated JSON.
         }
+        try {
+            var root = objectMapper.readTree(json);
+            var answerNode = root == null ? null : root.get("answer");
+            if (answerNode != null && answerNode.isTextual() && !answerNode.asText().isBlank()) {
+                String category = root.path("category").asText("OTHER");
+                boolean escalate = root.path("escalateToHuman").asBoolean(false);
+                return new SupportAnswer(answerNode.asText(), category, escalate);
+            }
+        } catch (JacksonException ignored) {
+            // Salvage below handles truncated JSON.
+        }
+        String salvaged = salvageAnswer(json);
+        return salvaged != null
+                ? new SupportAnswer(salvaged, "OTHER", true)
+                : new SupportAnswer(content.strip(), "OTHER", false);
+    }
+
+    private static String salvageAnswer(String json) {
+        Matcher matcher = ANSWER_FIELD.matcher(json);
+        if (!matcher.find()) {
+            return null;
+        }
+        String raw = matcher.group(1);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' && i + 1 < raw.length()) {
+                char next = raw.charAt(++i);
+                switch (next) {
+                    case 'n' -> text.append('\n');
+                    case 't' -> text.append('\t');
+                    case 'r' -> text.append('\r');
+                    default -> text.append(next);
+                }
+            } else {
+                text.append(c);
+            }
+        }
+        String salvaged = text.toString().strip();
+        return salvaged.isBlank() ? null : salvaged;
     }
 }

@@ -18,7 +18,7 @@ class VnpayHttpConfig {
     RestClient vnpayRestClient() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
-        factory.setReadTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(10));
         return RestClient.builder().requestFactory(factory).build();
     }
 }

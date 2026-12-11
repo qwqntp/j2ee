@@ -53,4 +53,24 @@ describe("admin revalidate route handler", () => {
     expect(response.status).toBe(401);
     expect(revalidateTag).not.toHaveBeenCalled();
   });
+
+  it("accepts a bearer revalidate token when no cookie identity is present", async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      const isAdmin = headers.get("authorization") === "Bearer rt-token";
+      return Promise.resolve(envelope(
+        isAdmin ? { id: 2, username: "admin", roleName: "ROLE_ADMIN" } : null,
+        isAdmin ? 200 : 401));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(new Request("http://localhost/api/admin/revalidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer rt-token" },
+      body: JSON.stringify({}),
+    }));
+
+    expect(response.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith("tours", { expire: 0 });
+  });
 });

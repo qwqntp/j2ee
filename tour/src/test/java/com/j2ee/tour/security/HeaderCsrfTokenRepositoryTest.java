@@ -24,6 +24,17 @@ class HeaderCsrfTokenRepositoryTest {
     }
 
     @Test
+    void csrfCookieIsPartitionedWhenSameSiteIsNone() {
+        var repository = new HeaderCsrfTokenRepository(true, "None");
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+        repository.saveToken(repository.generateToken(request), request, response);
+
+        assertThat(response.getHeader(HttpHeaders.SET_COOKIE))
+                .contains("SameSite=None", "Partitioned");
+    }
+
+    @Test
     void csrfCookieUsesConfiguredRefreshLifetime() {
         var repository = new HeaderCsrfTokenRepository(true, "Strict", Duration.ofHours(2));
         var request = new MockHttpServletRequest();

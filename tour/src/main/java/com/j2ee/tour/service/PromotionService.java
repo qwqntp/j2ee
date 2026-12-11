@@ -5,7 +5,9 @@ import com.j2ee.tour.dto.request.PromotionRequest;
 import com.j2ee.tour.dto.response.PromotionResponse;
 import com.j2ee.tour.model.Promotion;
 import com.j2ee.tour.repository.PromotionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,13 +18,39 @@ import java.util.NoSuchElementException;
 public class PromotionService {
     private final PromotionRepository promotionRepository;
 
+    // Optional setter keeps the single-arg constructor used by existing tests intact.
+    private AuditLogService auditLogService;
+
+    @Autowired(required = false)
+    public void setAuditLogService(AuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
+    }
+
+    private void audit(String action, Long id, String details) {
+        if (auditLogService != null) {
+            auditLogService.record("PROMOTION", id, action, null, details);
+        }
+    }
+
     public PromotionService(PromotionRepository promotionRepository) {
         this.promotionRepository = promotionRepository;
     }
 
     @Transactional(readOnly = true)
     public PageResponse<PromotionResponse> list(Pageable pageable) {
-        return PageResponse.from(promotionRepository.findAll(pageable), PromotionResponse::from);
+        return list(pageable, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PromotionResponse> list(Pageable pageable, String search) {
+        if (search == null || search.isBlank()) {
+            return PageResponse.from(promotionRepository.findAll(pageable), PromotionResponse::from);
+        }
+        String term = search.trim();
+        return PageResponse.from(
+                promotionRepository.findByPromotionNameContainingIgnoreCaseOrPromotionCodeContainingIgnoreCase(
+                        term, term, pageable),
+                PromotionResponse::from);
     }
 
     @Transactional(readOnly = true)
@@ -34,19 +62,26 @@ public class PromotionService {
     public PromotionResponse create(PromotionRequest request) {
         Promotion promotion = new Promotion();
         apply(promotion, request);
-        return PromotionResponse.from(promotionRepository.save(promotion));
+        Promotion saved = promotionRepository.save(promotion);
+        audit("PROMOTION_CREATED", saved.getPromotionId(), saved.getPromotionCode());
+        return PromotionResponse.from(saved);
     }
 
     @Transactional
     public PromotionResponse update(Long id, PromotionRequest request) {
         Promotion promotion = find(id);
         apply(promotion, request);
-        return PromotionResponse.from(promotionRepository.save(promotion));
+        Promotion saved = promotionRepository.save(promotion);
+        audit("PROMOTION_UPDATED", saved.getPromotionId(), saved.getPromotionCode());
+        return PromotionResponse.from(saved);
     }
 
     @Transactional
     public void delete(Long id) {
-        promotionRepository.delete(find(id));
+        Promotion promotion = find(id);
+        String code = promotion.getPromotionCode();
+        promotionRepository.delete(promotion);
+        audit("PROMOTION_DELETED", id, code);
     }
 
     private void apply(Promotion promotion, PromotionRequest request) {

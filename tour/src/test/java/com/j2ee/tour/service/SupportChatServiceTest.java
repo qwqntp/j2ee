@@ -180,6 +180,29 @@ class SupportChatServiceTest {
     }
 
     @Test
+    void jsonMissingEscalateFieldStillExtractsAnswer() {
+        ChatModel fake = prompt -> jsonResponse("{\"answer\":\"Gia tu 3.990.000 VND\",\"category\":\"TOUR\"}");
+        SupportChatService service = service(ChatClient.builder(fake).build());
+
+        SupportChatResponse response = service.chat("tour nay gia bao nhieu?", PRINCIPAL);
+
+        assertThat(response.answer()).isEqualTo("Gia tu 3.990.000 VND");
+        assertThat(response.category()).isEqualTo("TOUR");
+        assertThat(response.escalateToHuman()).isFalse();
+    }
+
+    @Test
+    void truncatedJsonSalvagesPartialAnswerInsteadOfRawJson() {
+        ChatModel fake = prompt -> jsonResponse("{\"answer\":\"Tour Ha Long co gia tu");
+        SupportChatService service = service(ChatClient.builder(fake).build());
+
+        SupportChatResponse response = service.chat("tour nay gia bao nhieu?", PRINCIPAL);
+
+        assertThat(response.answer()).contains("Tour Ha Long co gia tu");
+        assertThat(response.answer()).doesNotContain("{\"answer\"");
+    }
+
+    @Test
     void unparseableAnswerFallsBackToPlainText() {
         ChatModel fake = prompt -> jsonResponse("plain answer");
         SupportChatService service = service(ChatClient.builder(fake).build());

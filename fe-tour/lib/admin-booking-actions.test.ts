@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { changeOperationalBookingStatus } from "./admin-booking-actions";
+import { canCreateBooking, changeOperationalBookingStatus } from "./admin-booking-actions";
 
 const api = vi.hoisted(() => ({
   confirmBooking: vi.fn(), completeBooking: vi.fn(), cancelBooking: vi.fn(), updateBookingStatus: vi.fn(),
@@ -22,5 +22,11 @@ describe("staff booking actions", () => {
     expect(api.updateBookingStatus).toHaveBeenCalledWith("token", 7, "CONFIRMED");
     expect(() => changeOperationalBookingStatus("token", 7, "PAID", "ROLE_STAFF")).toThrow("not permitted");
     expect(() => changeOperationalBookingStatus("token", 7, "CONFIRMED", "ROLE_USER")).toThrow("not permitted");
+  });
+  it("only admins may create bookings for customers", () => {
+    expect(canCreateBooking("ROLE_ADMIN")).toBe(true);
+    expect(canCreateBooking("ROLE_STAFF")).toBe(false);
+    expect(canCreateBooking("ROLE_USER")).toBe(false);
+    expect(canCreateBooking(null)).toBe(false);
   });
 });

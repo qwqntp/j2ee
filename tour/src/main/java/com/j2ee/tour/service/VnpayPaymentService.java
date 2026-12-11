@@ -202,6 +202,12 @@ public class VnpayPaymentService {
             result = queries.query(attempt.getPaymentProviderTxnId(), attempt.getPaymentAmount(),
                     attempt.getPaymentCreatedAt().atZone(clock.getZone()).toInstant(), clientIp);
         } catch (QueryException exception) {
+            if ((exception.code() == QueryCode.PROVIDER_TIMEOUT
+                    || exception.code() == QueryCode.PROVIDER_UNREACHABLE) && isExpired(attempt)) {
+                settleExpired(attempt);
+                return new Reconciled(findAttempt(attempt.getPaymentProviderTxnId()).orElse(attempt),
+                        exception.code(), exception.providerCode(), exception.providerStatus());
+            }
             return new Reconciled(attempt, exception.code(), exception.providerCode(),
                     exception.providerStatus());
         }
@@ -215,12 +221,29 @@ public class VnpayPaymentService {
                     result.providerCode(), result.providerStatus());
         }
         if (notification.outcome() == Outcome.UNRESOLVED) {
+            if (isExpired(attempt)) {
+                settleExpired(attempt);
+                return new Reconciled(findAttempt(attempt.getPaymentProviderTxnId()).orElse(attempt),
+                        result.code(), result.providerCode(), result.providerStatus());
+            }
             return new Reconciled(attempt, result.code(), result.providerCode(), result.providerStatus());
         }
         transaction.executeWithoutResult(status ->
                 applyVerified(notification.reference(), notification.amountTimes100(), notification.outcome()));
         return new Reconciled(findAttempt(notification.reference()).orElse(attempt), result.code(),
                 result.providerCode(), result.providerStatus());
+    }
+
+    private boolean isExpired(Payment attempt) {
+        return attempt.getPaymentCreatedAt() != null
+                && attempt.getPaymentCreatedAt().plus(VnpayGateway.PAYMENT_WINDOW)
+                        .isBefore(java.time.LocalDateTime.now(clock));
+    }
+
+    private void settleExpired(Payment attempt) {
+        transaction.executeWithoutResult(status ->
+                applyVerified(attempt.getPaymentProviderTxnId(),
+                        VnpayGateway.encodeAmount(attempt.getPaymentAmount()), Outcome.FAILED));
     }
 
     private void reconcilePending(Long bookingId, AuthPrincipal principal, String clientIp) {

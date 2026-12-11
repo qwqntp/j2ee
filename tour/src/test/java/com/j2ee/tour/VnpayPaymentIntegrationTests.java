@@ -221,6 +221,19 @@ class VnpayPaymentIntegrationTests {
         assertUnpaid(ref);
     }
 
+    @Test
+    void agedAttemptSettlesToFailedWhenProviderQueryTimesOut() {
+        String ref = start();
+        ageAttempt(ref);
+        when(queries.query(eq(ref), any(), any(), any()))
+                .thenThrow(new QueryException(QueryCode.PROVIDER_TIMEOUT));
+
+        var checked = vnpay.status(ref, owner, "127.0.0.1");
+
+        assertEquals("FAILED", checked.status());
+        assertNotEquals(ref, start());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"11", "24", "51"})
     void verifiedDefinitiveNonpaymentAllowsNewAttempt(String failure) {

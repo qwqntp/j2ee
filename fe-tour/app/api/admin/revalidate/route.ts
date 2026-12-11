@@ -22,10 +22,13 @@ export async function POST(request: Request) {
 
   let identity: Response;
   try {
+    const authorization = request.headers.get("authorization");
     identity = await fetch(`${BASE_URL}/api/auth/me`, {
       headers: {
         Accept: "application/json",
-        Cookie: request.headers.get("cookie") ?? "",
+        ...(authorization
+          ? { Authorization: authorization }
+          : { Cookie: request.headers.get("cookie") ?? "" }),
       },
       cache: "no-store",
     });

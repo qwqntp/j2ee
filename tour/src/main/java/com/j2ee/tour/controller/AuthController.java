@@ -13,6 +13,7 @@ import com.j2ee.tour.dto.response.AccountResponse;
 import com.j2ee.tour.dto.response.AuthResponse;
 import com.j2ee.tour.security.AuthCookieService;
 import com.j2ee.tour.security.AuthPrincipal;
+import com.j2ee.tour.security.JwtService;
 import com.j2ee.tour.service.AuthService;
 import com.j2ee.tour.service.GoogleAuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,6 +30,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,6 +49,7 @@ public class AuthController {
     private final GoogleAuthService googleAuthService;
     private final AuthCookieService cookieService;
     private final CsrfTokenRepository csrfTokenRepository;
+    private final JwtService jwtService;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new account",
@@ -155,6 +160,18 @@ public class AuthController {
         authService.resendVerification(request.email());
         return ApiResponse.success(
                 "If the email exists, a verification link has been sent", null);
+    }
+
+    @PostMapping("/revalidate-token")
+    @Operation(summary = "Mint a short-lived cache revalidation token",
+            description = "Admins only. The token is presented to the frontend revalidate route, "
+                    + "which cannot read the cross-site auth cookies itself.")
+    public ApiResponse<Map<String, String>> revalidateToken(
+            @AuthenticationPrincipal AuthPrincipal principal) {
+        if (principal == null || !"ROLE_ADMIN".equals(principal.role())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin only");
+        }
+        return ApiResponse.success(Map.of("token", jwtService.issueRevalidateToken(principal)));
     }
 
     @GetMapping("/me")
