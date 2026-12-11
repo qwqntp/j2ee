@@ -32,9 +32,26 @@ public class LockedSecurityEmailDelivery implements SecurityEmailDelivery {
         Pending item;
         String rawToken;
         try {
+            jdbc.queryForObject("""
+                    SELECT a.account_id FROM accounts a JOIN security_email_outbox o
+                    ON o.account_id=a.account_id WHERE o.event_id=? FOR UPDATE OF a
+                    """, Long.class, id);
             String type = jdbc.queryForObject("SELECT event_type FROM security_email_outbox WHERE event_id=?",
                     String.class, id);
-            if ("PASSWORD_CHANGED".equals(type)) {
+            if ("EMAIL_CHANGED".equals(type)) {
+                var recipients = jdbc.query("""
+                        SELECT o.recipient FROM security_email_outbox o
+                        JOIN accounts a ON a.account_id=o.account_id
+                        WHERE o.event_id=? FOR UPDATE OF a
+                        """, (row, n) -> row.getString(1), id);
+                if (recipients.isEmpty()) {
+                    markStale(id, claim);
+                    return;
+                }
+                item = new Pending(type, recipients.getFirst(), null, null);
+                rawToken = null;
+                mail.requireBusinessSender();
+            } else if ("PASSWORD_CHANGED".equals(type)) {
                 var recipients = jdbc.query("""
                         SELECT o.recipient FROM security_email_outbox o
                         JOIN accounts a ON a.account_id=o.account_id
@@ -57,7 +74,8 @@ public class LockedSecurityEmailDelivery implements SecurityEmailDelivery {
                 JOIN auth_tokens t ON t.account_id=o.account_id AND t.token_hash=o.token_hash
                     AND t.token_type=o.event_type
                 WHERE o.event_id=? AND t.used_at IS NULL AND t.expires_at>?
-                    AND lower(a.account_email)=lower(o.recipient)
+                    AND ((o.event_type = 'EMAIL_CHANGE' AND lower(a.pending_email)=lower(o.recipient))
+                      OR (o.event_type <> 'EMAIL_CHANGE' AND lower(a.account_email)=lower(o.recipient)))
                     AND (o.event_type <> 'EMAIL_VERIFICATION' OR a.email_verified=0)
                 FOR UPDATE OF a,t
                 """, (row, n) -> new Pending(row.getString(1), row.getString(2), row.getBytes(3),

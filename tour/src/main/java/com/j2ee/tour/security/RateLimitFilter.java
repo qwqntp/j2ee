@@ -43,7 +43,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (bucket != null) {
             int limit = switch (bucket) {
                 case "refresh" -> 30;
-                case "forgot-password", "resend-verification" -> 5;
+                case "forgot-password", "resend-verification", "email-change-attempt",
+                        "email-change-mail", "email-change-verify" -> 5;
                 case "vnpay-return" -> 30;
                 case "support-chat" -> 20;
                 default -> 10;
@@ -71,6 +72,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             case "/api/auth/forgot-password" -> "forgot-password";
             case "/api/auth/reset-password" -> "reset-password";
             case "/api/auth/resend-verification" -> "resend-verification";
+            case "/api/auth/email-change" -> "email-change-attempt";
+            case "/api/auth/email-change/reauth", "/api/auth/email-change/resend" -> "email-change-mail";
+            case "/api/auth/email-change/verify" -> "email-change-verify";
             case "/api/bookings" -> "bookings";
             case "/api/payments" -> "payments";
             case "/api/payments/vnpay/return" -> "vnpay-return";

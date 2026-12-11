@@ -128,6 +128,7 @@ export type Profile = {
   customerId: number | null;
   username: string;
   email: string | null;
+  pendingEmail?: string | null;
   emailVerified: number | null;
   name: string | null;
   phone: string | null;

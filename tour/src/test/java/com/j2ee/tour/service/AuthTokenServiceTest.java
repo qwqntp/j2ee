@@ -4,6 +4,7 @@ import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.AuthToken;
 import com.j2ee.tour.repository.AuthTokenRepository;
+import com.j2ee.tour.repository.AccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -32,16 +33,47 @@ class AuthTokenServiceTest {
     private AuthTokenRepository repository;
     private AuthTokenService service;
     private Account account;
+    private AccountRepository accounts;
 
     @BeforeEach
     void setUp() {
         repository = mock(AuthTokenRepository.class);
-        service = new AuthTokenService(repository, CLOCK,
+        accounts = mock(AccountRepository.class);
+        service = new AuthTokenService(repository, accounts, CLOCK,
                 Duration.ofMinutes(30), Duration.ofDays(2));
         account = new Account();
         account.setAccountId(1L);
         account.setUsername("user01");
         account.setAccountEmail("user01@example.com");
+        org.mockito.Mockito.lenient().when(accounts.findByIdForUpdate(1L)).thenReturn(Optional.of(account));
+        org.mockito.Mockito.lenient().when(repository.findAccountId(
+                RefreshTokenService.hash("raw-token"), AuthTokenService.PASSWORD_RESET))
+                .thenReturn(Optional.of(1L));
+    }
+
+    @Test
+    void emailChangeTokensAreShortLivedAndStoredHashed() {
+        when(repository.save(any(AuthToken.class))).thenAnswer(call -> call.getArgument(0));
+        String proof = service.issue(account, AuthTokenService.EMAIL_CHANGE_PROOF);
+        String verification = service.issue(account, AuthTokenService.EMAIL_CHANGE);
+        ArgumentCaptor<AuthToken> captor = ArgumentCaptor.forClass(AuthToken.class);
+        verify(repository, org.mockito.Mockito.times(2)).save(captor.capture());
+        assertEquals(NOW.plusMinutes(10), captor.getAllValues().get(0).getExpiresAt());
+        assertEquals(NOW.plusMinutes(30), captor.getAllValues().get(1).getExpiresAt());
+        assertEquals(RefreshTokenService.hash(proof), captor.getAllValues().get(0).getTokenHash());
+        assertEquals(RefreshTokenService.hash(verification), captor.getAllValues().get(1).getTokenHash());
+    }
+
+    @Test
+    void expiredOrUsedEmailChangeProofIsRejected() {
+        String hash = RefreshTokenService.hash("proof");
+        when(repository.findAccountId(hash, AuthTokenService.EMAIL_CHANGE_PROOF)).thenReturn(Optional.of(1L));
+        AuthToken expired = token(NOW.minusSeconds(1), null);
+        AuthToken used = token(NOW.plusMinutes(1), NOW.minusSeconds(1));
+        when(repository.findForUpdate(hash, AuthTokenService.EMAIL_CHANGE_PROOF))
+                .thenReturn(Optional.of(expired), Optional.of(used));
+        assertThrows(ApiException.class, () -> service.consume("proof", AuthTokenService.EMAIL_CHANGE_PROOF));
+        assertThrows(ApiException.class, () -> service.consume("proof", AuthTokenService.EMAIL_CHANGE_PROOF));
     }
 
     @Test
@@ -58,6 +90,19 @@ class AuthTokenServiceTest {
         assertEquals(RefreshTokenService.hash(raw), saved.getTokenHash());
         assertEquals(NOW.plusMinutes(30), saved.getExpiresAt());
         assertEquals("PASSWORD_RESET", saved.getTokenType());
+    }
+
+    @Test
+    void locksAccountBeforeLockingRecoveryToken() {
+        String hash = RefreshTokenService.hash("raw-token");
+        AuthToken token = token(NOW.plusMinutes(10), null);
+        when(repository.findForUpdate(hash, AuthTokenService.PASSWORD_RESET)).thenReturn(Optional.of(token));
+        when(repository.save(token)).thenReturn(token);
+        service.consume("raw-token", AuthTokenService.PASSWORD_RESET);
+        var order = org.mockito.Mockito.inOrder(accounts, repository);
+        order.verify(repository).findAccountId(hash, AuthTokenService.PASSWORD_RESET);
+        order.verify(accounts).findByIdForUpdate(1L);
+        order.verify(repository).findForUpdate(hash, AuthTokenService.PASSWORD_RESET);
     }
 
     @Test

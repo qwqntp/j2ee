@@ -17,6 +17,13 @@ public record ProfileResponse(
         String address,
         LocalDate dateOfBirth,
         boolean passwordSet,
-        boolean googleLinked
+        boolean googleLinked,
+        String pendingEmail
 ) {
+    public ProfileResponse(Long customerId, String username, String email, Integer emailVerified,
+                           String name, String phone, String address, LocalDate dateOfBirth,
+                           boolean passwordSet, boolean googleLinked) {
+        this(customerId, username, email, emailVerified, name, phone, address, dateOfBirth,
+                passwordSet, googleLinked, null);
+    }
 }

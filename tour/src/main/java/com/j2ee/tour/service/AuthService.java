@@ -147,7 +147,7 @@ public class AuthService {
 
     @Transactional
     public void forgotPassword(String email) {
-        accountRepository.findByAccountEmailIgnoreCase(email.trim())
+        accountRepository.findByEmailForUpdate(email.trim())
                 .ifPresent(account -> {
                     String token = authTokenService.issue(account, AuthTokenService.PASSWORD_RESET);
                     securityMail.dispatch(account, AuthTokenService.PASSWORD_RESET, token);
@@ -160,7 +160,7 @@ public class AuthService {
      */
     @Transactional
     public void resendVerification(String email) {
-        accountRepository.findByAccountEmailIgnoreCase(email.trim())
+        accountRepository.findByEmailForUpdate(email.trim())
                 .filter(account -> !isEmailVerified(account))
                 .ifPresent(account -> {
                     String token = authTokenService.issue(

@@ -28,6 +28,16 @@ class CurrentAccountServiceTest {
     private final CurrentAccountService service = new CurrentAccountService(accountRepository);
 
     @Test
+    void immediatelyObservesTokenVersionChanges() {
+        Account first = account(7L, "user07", "ROLE_USER", 1, 1);
+        Account changed = account(7L, "user07", "ROLE_USER", 1, 1);
+        changed.setTokenVersion(1);
+        when(accountRepository.findById(7L)).thenReturn(Optional.of(first), Optional.of(changed));
+        assertThat(service.load(7L).tokenVersion()).isZero();
+        assertThat(service.load(7L).tokenVersion()).isEqualTo(1);
+    }
+
+    @Test
     void loadsCurrentRoleStatusAndEmailVerifiedFromDatabase() {
         when(accountRepository.findById(7L))
                 .thenReturn(Optional.of(account(7L, "user07", "ROLE_STAFF", 1, 0)));
@@ -55,7 +65,7 @@ class CurrentAccountServiceTest {
     }
 
     @Test
-    void cachesPrincipalWithinTtl() {
+    void reloadsPrincipalWithinFormerTtl() {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-10T00:00:00Z"));
         CurrentAccountService caching = new CurrentAccountService(accountRepository, clock);
         when(accountRepository.findById(7L))
@@ -65,7 +75,7 @@ class CurrentAccountServiceTest {
         AuthPrincipal second = caching.load(7L);
 
         assertThat(second).isEqualTo(first);
-        verify(accountRepository, times(1)).findById(7L);
+        verify(accountRepository, times(2)).findById(7L);
     }
 
     @Test
@@ -83,7 +93,7 @@ class CurrentAccountServiceTest {
     }
 
     @Test
-    void cachesPrincipalsPerAccountId() {
+    void reloadsPrincipalsPerAccountId() {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-10T00:00:00Z"));
         CurrentAccountService caching = new CurrentAccountService(accountRepository, clock);
         when(accountRepository.findById(7L))
@@ -96,8 +106,8 @@ class CurrentAccountServiceTest {
         caching.load(7L);
         caching.load(8L);
 
-        verify(accountRepository, times(1)).findById(7L);
-        verify(accountRepository, times(1)).findById(8L);
+        verify(accountRepository, times(2)).findById(7L);
+        verify(accountRepository, times(2)).findById(8L);
     }
 
     @Test

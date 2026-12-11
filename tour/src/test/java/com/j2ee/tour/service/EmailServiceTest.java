@@ -65,6 +65,45 @@ class EmailServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void emailChangeMessagesUseBrandedMultipartAndEscapeProof() throws Exception {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        CapturingMailSender sender = new CapturingMailSender();
+        when(provider.getIfAvailable()).thenReturn(sender);
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com",
+                "https://example.com");
+        service.sendSecurityEmailNow("EMAIL_CHANGE_PROOF", "old@example.com", "test<proof>&");
+        Multipart parts = (Multipart) ((Multipart) sender.captured.getContent()).getBodyPart(0).getContent();
+        assertThat((String) parts.getBodyPart(0).getContent()).contains("test<proof>&", "10 minutes");
+        assertThat((String) parts.getBodyPart(1).getContent())
+                .contains("Hành Trình", "test&lt;proof&gt;&amp;", "10 minutes")
+                .doesNotContain("test<proof>&");
+        service.sendSecurityEmailNow("EMAIL_CHANGE", "new@example.com", "test-token");
+        parts = (Multipart) ((Multipart) sender.captured.getContent()).getBodyPart(0).getContent();
+        assertThat((String) parts.getBodyPart(0).getContent()).contains("/verify-email-change?token=test-token");
+        assertThat((String) parts.getBodyPart(1).getContent()).contains("Hành Trình", "/verify-email-change?token=test-token");
+        service.sendSecurityEmailNow("EMAIL_CHANGED", "old@example.com", null);
+        parts = (Multipart) ((Multipart) sender.captured.getContent()).getBodyPart(0).getContent();
+        assertThat((String) parts.getBodyPart(1).getContent()).contains("Hành Trình", "account/profile");
+        assertThat(logs()).doesNotContain("test<proof>&", "test-token");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void emailChangeMailFailureDoesNotExposeProofInErrorOrLogs() {
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(provider.getIfAvailable()).thenReturn(sender);
+        when(sender.createMimeMessage()).thenAnswer(call -> new JavaMailSenderImpl().createMimeMessage());
+        doThrow(new MailSendException("provider leak secret-proof")).when(sender).send(any(MimeMessage.class));
+        EmailService service = new EmailService(provider, "smtp.example.com", "from@example.com", "https://example.com");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                service.sendSecurityEmailNow("EMAIL_CHANGE_PROOF", "old@example.com", "secret-proof"))
+                .hasMessage("Security email delivery failed").hasNoCause();
+        assertThat(logs()).doesNotContain("secret-proof");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void verificationEmailIncludesBrandedHtmlAndPlainTextWithTheSameLink() throws Exception {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         CapturingMailSender sender = new CapturingMailSender();

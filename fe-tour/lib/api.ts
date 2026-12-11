@@ -96,7 +96,8 @@ function shouldRefreshSession(path: string): boolean {
     && !path.startsWith("/api/auth/register")
     && !path.startsWith("/api/auth/refresh")
     && !path.startsWith("/api/auth/google")
-    && !path.startsWith("/api/auth/logout");
+    && !path.startsWith("/api/auth/logout")
+    && !path.startsWith("/api/auth/email-change/verify");
 }
 
 async function refreshSessionOnce(): Promise<boolean> {
@@ -543,7 +544,6 @@ export function getInvoiceByBooking(
 
 export type ProfileInput = {
   name: string;
-  email?: string;
   phone?: string;
   address?: string;
   dateOfBirth?: string;
@@ -574,6 +574,30 @@ export function verifyEmail(token: string): Promise<void> {
     body: { token },
     allowEmpty: true,
   });
+}
+
+export type EmailChangeInput =
+  | { newEmail: string; currentPassword: string; emailProof?: never }
+  | { newEmail: string; emailProof: string; currentPassword?: never };
+
+export function requestEmailChangeProof(): Promise<void> {
+  return apiRequest<void>("/api/auth/email-change/reauth", { method: "POST", allowEmpty: true });
+}
+
+export function requestEmailChange(input: EmailChangeInput): Promise<void> {
+  return apiRequest<void>("/api/auth/email-change", { method: "POST", body: input, allowEmpty: true });
+}
+
+export function resendEmailChange(): Promise<void> {
+  return apiRequest<void>("/api/auth/email-change/resend", { method: "POST", allowEmpty: true });
+}
+
+export function cancelEmailChange(): Promise<void> {
+  return apiRequest<void>("/api/auth/email-change/cancel", { method: "POST", allowEmpty: true });
+}
+
+export function verifyEmailChange(token: string): Promise<void> {
+  return apiRequest<void>("/api/auth/email-change/verify", { method: "POST", body: { token }, allowEmpty: true });
 }
 
 export async function resendVerification(email: string): Promise<void> {

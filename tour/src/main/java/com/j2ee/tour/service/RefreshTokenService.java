@@ -4,6 +4,7 @@ import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.RefreshToken;
 import com.j2ee.tour.repository.RefreshTokenRepository;
+import com.j2ee.tour.repository.AccountRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -27,18 +28,23 @@ public class RefreshTokenService {
     private static final int ACTIVE = 1;
 
     private final RefreshTokenRepository repository;
+    private final AccountRepository accounts;
     private final Clock clock;
     private final Duration ttl;
 
     public RefreshTokenService(RefreshTokenRepository repository,
+                               AccountRepository accounts,
                                Clock clock,
                                @Value("${app.auth.refresh-token-ttl:P7D}") Duration ttl) {
         this.repository = repository;
+        this.accounts = accounts;
         this.clock = clock;
         this.ttl = ttl;
     }
 
+    @Transactional
     public String issue(Account account) {
+        accounts.findByIdForUpdate(account.getAccountId()).orElseThrow(this::unauthorized);
         String rawToken = randomToken();
         LocalDateTime now = LocalDateTime.now(clock);
         RefreshToken token = new RefreshToken();
@@ -56,7 +62,10 @@ public class RefreshTokenService {
         if (rawToken == null || rawToken.isBlank()) {
             throw unauthorized();
         }
-        RefreshToken current = repository.findByTokenHashForUpdate(hash(rawToken))
+        String hash = hash(rawToken);
+        Long accountId = repository.findAccountId(hash).orElseThrow(this::unauthorized);
+        accounts.findByIdForUpdate(accountId).orElseThrow(this::unauthorized);
+        RefreshToken current = repository.findByTokenHashForUpdate(hash)
                 .orElseThrow(this::unauthorized);
 
         if (current.getExpiresAt().isBefore(LocalDateTime.now(clock))) {
@@ -80,7 +89,10 @@ public class RefreshTokenService {
         if (rawToken == null || rawToken.isBlank()) {
             return;
         }
-        repository.findByTokenHashForUpdate(hash(rawToken))
+        String hash = hash(rawToken);
+        Long accountId = repository.findAccountId(hash).orElse(null);
+        if (accountId == null || accounts.findByIdForUpdate(accountId).isEmpty()) return;
+        repository.findByTokenHashForUpdate(hash)
                 .ifPresent(token -> token.setRevoked(true));
     }
 

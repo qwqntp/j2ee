@@ -18,6 +18,26 @@ class RateLimitFilterTest {
             Clock.fixed(Instant.parse("2026-10-26T00:00:30Z"), ZoneOffset.UTC);
 
     @Test
+    void proposedEmailChangeEndpointsAreRateLimitedWithoutAffectingLogin() throws Exception {
+        for (String path : new String[] {"email-change", "email-change/reauth",
+                "email-change/resend", "email-change/verify"}) {
+            RateLimitFilter filter = new RateLimitFilter(
+                    new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);
+            for (int i = 0; i < 5; i++) {
+                MockHttpServletResponse response = new MockHttpServletResponse();
+                filter.doFilter(authRequest(path), response, (request, result) -> { });
+                assertThat(response.getStatus()).as(path).isEqualTo(200);
+            }
+            MockHttpServletResponse blocked = new MockHttpServletResponse();
+            filter.doFilter(authRequest(path), blocked, (request, result) -> { });
+            assertThat(blocked.getStatus()).as(path).isEqualTo(429);
+            MockHttpServletResponse login = new MockHttpServletResponse();
+            filter.doFilter(loginRequest("1.2.3.4"), login, (request, result) -> { });
+            assertThat(login.getStatus()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void returns429WithRetryAfterOnceTheLimitIsExceeded() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(
                 new FixedWindowRateLimiter(CLOCK), new ObjectMapper(), false);

@@ -15,6 +15,9 @@ const values: ProfileFormValues = {
 };
 
 describe("profilePayload", () => {
+  it("never submits the email through the general profile endpoint", () => {
+    expect(profilePayload(values)).not.toHaveProperty("email");
+  });
   it("trims values and omits blank optional fields", () => {
     expect(
       profilePayload({
@@ -26,7 +29,6 @@ describe("profilePayload", () => {
       }),
     ).toEqual({
       name: "Lan Nguyen",
-      email: undefined,
       phone: undefined,
       address: "Hoi An",
       dateOfBirth: undefined,

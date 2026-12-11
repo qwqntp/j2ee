@@ -9,6 +9,30 @@ import static org.mockito.Mockito.*;
 
 class SecurityMailDispatcherTest {
     @Test
+    void disabledRecoveryMailsCheckFreshnessAfterCommit() {
+        var mail = mock(EmailService.class);
+        var fresh = mock(FreshEmailChangeDelivery.class);
+        var account = new Account();
+        account.setAccountId(7L);
+        account.setAccountEmail("old@example.invalid");
+        var dispatcher = new SecurityMailDispatcher(null, mail, new AfterCommitMailDispatcher(),
+                mock(com.j2ee.tour.messaging.InAppEventOutbox.class));
+        dispatcher.setFreshEmailChangeDelivery(fresh);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            dispatcher.dispatch(account, "PASSWORD_RESET", "reset");
+            dispatcher.dispatch(account, "EMAIL_VERIFICATION", "verify");
+            verifyNoInteractions(mail, fresh);
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(fresh).send(7L, "old@example.invalid", "PASSWORD_RESET", "reset");
+            verify(fresh).send(7L, "old@example.invalid", "EMAIL_VERIFICATION", "verify");
+            verifyNoInteractions(mail);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
     void passwordChangeQueuesTokenFreeNotificationOnlyWhenEnabled() {
         var outbox = mock(SecurityEmailOutbox.class);
         var mail = mock(EmailService.class);
@@ -39,16 +63,19 @@ class SecurityMailDispatcherTest {
     @Test
     void disabledDefersLegacyMailUntilCommit() {
         var mail = mock(EmailService.class);
+        var fresh = mock(FreshEmailChangeDelivery.class);
         var account = new Account();
+        account.setAccountId(7L);
         account.setAccountEmail("test@example.invalid");
         var dispatcher = new SecurityMailDispatcher(null, mail, new AfterCommitMailDispatcher(),
                 mock(com.j2ee.tour.messaging.InAppEventOutbox.class));
+        dispatcher.setFreshEmailChangeDelivery(fresh);
         TransactionSynchronizationManager.initSynchronization();
         try {
             dispatcher.dispatch(account, "EMAIL_VERIFICATION", "synthetic-token");
             verifyNoInteractions(mail);
             TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
-            verify(mail).sendEmailVerification("test@example.invalid", "synthetic-token");
+            verify(fresh).send(7L, "test@example.invalid", "EMAIL_VERIFICATION", "synthetic-token");
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
