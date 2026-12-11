@@ -95,22 +95,17 @@ describe("account profile interactions", () => {
     expect(button("Save changes").disabled).toBe(false);
   });
 
-  it("validates and saves changed profile values, showing pending and success states", async () => {
+  it("saves profile details without changing the current email", async () => {
     let finish!: (value: Profile) => void;
     mocks.updateProfile.mockReturnValue(new Promise<Profile>((resolve) => { finish = resolve; }));
-    await change("profile-email", "invalid");
-    await act(async () => input("profile-email").dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-    expect(container.textContent).toContain("Email must be valid.");
-    await submit("profile-name");
-    expect(mocks.updateProfile).not.toHaveBeenCalled();
-    await change("profile-email", "new@example.com");
+    expect(input("profile-email").readOnly).toBe(true);
+    await change("profile-name", "Lan Le");
     await submit("profile-name");
     expect(button("Saving…").disabled).toBe(true);
-    expect(mocks.updateProfile).toHaveBeenCalledWith("", expect.objectContaining({ email: "new@example.com" }));
-    await act(async () => finish({ ...profile, email: "new@example.com", emailVerified: 0 }));
-    expect(container.textContent).toContain("verification link to the new email address");
+    expect(mocks.updateProfile).toHaveBeenCalledWith("", expect.not.objectContaining({ email: expect.anything() }));
+    await act(async () => finish({ ...profile, name: "Lan Le" }));
     expect(button("Save changes").disabled).toBe(true);
-    expect(container.textContent).toContain("Email not verified");
+    expect(input("profile-email").value).toBe("lan@example.com");
   });
 
   it("validates password confirmation, toggles visibility and saves the replacement session", async () => {

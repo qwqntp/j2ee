@@ -34,11 +34,7 @@ public class ProfileService {
         return toResponse(account, customer);
     }
 
-    /**
-     * Upserts the customer row and mirrors the authoritative account email into it. Changing the
-     * email resets verification and reuses the Batch 3 token + email flow; refresh tokens are
-     * revoked on a change so the existing session does not survive the re-verification requirement.
-     */
+    /** Upserts customer details without changing the authoritative login email. */
     @Transactional
     public ProfileResponse updateProfile(Long accountId, ProfileRequest request) {
         Account account = account(accountId);
@@ -57,19 +53,7 @@ public class ProfileService {
                 && (account.getAccountEmail() == null
                 || !email.equalsIgnoreCase(account.getAccountEmail()));
         if (emailChanged) {
-            if (accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(email, accountId)) {
-                throw new ApiException(HttpStatus.CONFLICT, "Email already exists");
-            }
-            account.setAccountEmail(email);
-            account.setEmailVerified(0);
-            // Invalidate outstanding access JWTs: the filter rejects tokens whose tokenVersion
-            // claim no longer matches the DB-backed principal (same pattern as AccountService).
-            account.setTokenVersion((account.getTokenVersion() == null ? 0 : account.getTokenVersion()) + 1);
-            account.setAccountUpdatedAt(LocalDateTime.now(clock));
-            accountRepository.save(account);
-            // The email change resets verification, so any existing session must not survive it:
-            // revoke refresh tokens and force the owner through the re-verification flow.
-            refreshTokenService.revokeAllForAccount(accountId);
+            throw new ApiException(HttpStatus.CONFLICT, "Email must be changed through the secure email change flow");
         }
 
         customer.setCustomerName(name);
@@ -78,11 +62,6 @@ public class ProfileService {
         customer.setCustomerAddress(trim(request.address()));
         customer.setCustomerDateOfBirth(request.dateOfBirth());
         customerRepository.save(customer);
-
-        if (emailChanged) {
-            String token = authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION);
-            securityMail.dispatch(account, AuthTokenService.EMAIL_VERIFICATION, token);
-        }
 
         return toResponse(account, customer);
     }
@@ -114,7 +93,8 @@ public class ProfileService {
                 customer == null ? null : customer.getCustomerAddress(),
                 customer == null ? null : customer.getCustomerDateOfBirth(),
                 account.getPasswordSet() == null || account.getPasswordSet(),
-                account.getGoogleSub() != null && !account.getGoogleSub().isBlank());
+                account.getGoogleSub() != null && !account.getGoogleSub().isBlank(),
+                account.getPendingEmail());
     }
 
     private String trim(String value) {

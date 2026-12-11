@@ -67,6 +67,41 @@ public class EmailService {
 
     /** Synchronous security delivery; callers record uncertain SMTP outcomes without logging secrets. */
     public void sendSecurityEmailNow(String type, String to, String token) {
+        if ("EMAIL_CHANGE_PROOF".equals(type) || "EMAIL_CHANGE".equals(type) || "EMAIL_CHANGED".equals(type)) {
+            boolean proof = "EMAIL_CHANGE_PROOF".equals(type);
+            boolean changed = "EMAIL_CHANGED".equals(type);
+            String link = changed ? buildLink(frontendUrl, "/account/profile")
+                    : proof ? null : buildLink(frontendUrl, "/verify-email-change?token=" + token);
+            String body = changed ? "Your account email was changed. If this was not you, secure your account immediately.\n\n"
+                    + "Review your account: " + link
+                    : proof ? "Your email change confirmation code is:\n\n" + token
+                            + "\n\nIt expires in 10 minutes and can only be used once."
+                    : "Confirm your new email address using this link:\n" + link
+                            + "\n\nIt expires in 30 minutes and can only be used once.";
+            String html = changed
+                    ? securityEmailHtml("Email changed", "Your account email was changed.",
+                            "Review account", link, "If you did not make this change, secure your account immediately.")
+                    : proof
+                    ? securityEmailHtml("Confirm your identity", "Your email change confirmation code is: " + token,
+                            "Review account", buildLink(frontendUrl, "/account/profile"),
+                            "This code expires in 10 minutes and can only be used once.")
+                    : authEmailHtml("Confirm your new email", "Confirm the new email address for your account.",
+                            "Confirm email", link, "This link expires in 30 minutes and can only be used once.");
+            try {
+                JavaMailSender sender = requireBusinessSender();
+                var message = sender.createMimeMessage();
+                var helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED, "UTF-8");
+                helper.setFrom(from);
+                helper.setTo(to);
+                helper.setSubject(changed ? "Your account email was changed"
+                        : proof ? "Your email change confirmation code" : "Confirm your new email");
+                helper.setText(body, html);
+                sender.send(message);
+                return;
+            } catch (Exception ignored) {
+                throw new IllegalStateException("Security email delivery failed");
+            }
+        }
         if ("PASSWORD_CHANGED".equals(type)) {
             String profileLink = buildLink(frontendUrl, "/account/profile");
             try {

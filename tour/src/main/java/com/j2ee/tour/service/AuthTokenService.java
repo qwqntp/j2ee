@@ -4,6 +4,7 @@ import com.j2ee.tour.common.ApiException;
 import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.AuthToken;
 import com.j2ee.tour.repository.AuthTokenRepository;
+import com.j2ee.tour.repository.AccountRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,21 +21,26 @@ public class AuthTokenService {
 
     public static final String PASSWORD_RESET = "PASSWORD_RESET";
     public static final String EMAIL_VERIFICATION = "EMAIL_VERIFICATION";
+    public static final String EMAIL_CHANGE_PROOF = "EMAIL_CHANGE_PROOF";
+    public static final String EMAIL_CHANGE = "EMAIL_CHANGE";
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AuthTokenRepository repository;
+    private final AccountRepository accounts;
     private final Clock clock;
     private final Duration passwordResetTtl;
     private final Duration emailVerificationTtl;
 
     public AuthTokenService(AuthTokenRepository repository,
+                            AccountRepository accounts,
                             Clock clock,
                             @Value("${app.auth.password-reset-token-ttl:PT30M}")
                             Duration passwordResetTtl,
                             @Value("${app.auth.email-verification-token-ttl:P2D}")
                             Duration emailVerificationTtl) {
         this.repository = repository;
+        this.accounts = accounts;
         this.clock = clock;
         this.passwordResetTtl = passwordResetTtl;
         this.emailVerificationTtl = emailVerificationTtl;
@@ -42,6 +48,7 @@ public class AuthTokenService {
 
     @Transactional
     public String issue(Account account, String tokenType) {
+        accounts.findByIdForUpdate(account.getAccountId()).orElseThrow(this::invalidToken);
         String rawToken = randomToken();
         LocalDateTime now = LocalDateTime.now(clock);
         repository.deleteByAccountIdAndType(account.getAccountId(), tokenType);
@@ -61,8 +68,10 @@ public class AuthTokenService {
         if (rawToken == null || rawToken.isBlank()) {
             throw invalidToken();
         }
-        AuthToken token = repository.findForUpdate(
-                        RefreshTokenService.hash(rawToken), tokenType)
+        String hash = RefreshTokenService.hash(rawToken);
+        Long accountId = repository.findAccountId(hash, tokenType).orElseThrow(this::invalidToken);
+        accounts.findByIdForUpdate(accountId).orElseThrow(this::invalidToken);
+        AuthToken token = repository.findForUpdate(hash, tokenType)
                 .orElseThrow(this::invalidToken);
 
         LocalDateTime now = LocalDateTime.now(clock);
@@ -80,6 +89,8 @@ public class AuthTokenService {
         if (EMAIL_VERIFICATION.equals(tokenType)) {
             return emailVerificationTtl;
         }
+        if (EMAIL_CHANGE_PROOF.equals(tokenType)) return Duration.ofMinutes(10);
+        if (EMAIL_CHANGE.equals(tokenType)) return Duration.ofMinutes(30);
         throw new IllegalArgumentException("Unsupported auth token type: " + tokenType);
     }
 

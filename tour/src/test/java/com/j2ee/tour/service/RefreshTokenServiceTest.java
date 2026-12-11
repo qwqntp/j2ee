@@ -5,6 +5,7 @@ import com.j2ee.tour.model.Account;
 import com.j2ee.tour.model.AccountRole;
 import com.j2ee.tour.model.RefreshToken;
 import com.j2ee.tour.repository.RefreshTokenRepository;
+import com.j2ee.tour.repository.AccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,12 +38,19 @@ class RefreshTokenServiceTest {
 
     @Mock
     private RefreshTokenRepository repository;
+    @Mock
+    private AccountRepository accounts;
 
     private RefreshTokenService service;
 
     @BeforeEach
     void setUp() {
-        service = new RefreshTokenService(repository, CLOCK, Duration.ofDays(7));
+        service = new RefreshTokenService(repository, accounts, CLOCK, Duration.ofDays(7));
+        org.mockito.Mockito.lenient().when(accounts.findByIdForUpdate(1L)).thenReturn(Optional.of(account()));
+        for (String value : new String[]{"old", "reused", "disabled", "expired", "current"}) {
+            org.mockito.Mockito.lenient().when(repository.findAccountId(RefreshTokenService.hash(value)))
+                    .thenReturn(Optional.of(1L));
+        }
     }
 
     @Test
@@ -124,9 +132,6 @@ class RefreshTokenServiceTest {
 
     @Test
     void rejectsUnknownToken() {
-        when(repository.findByTokenHashForUpdate(RefreshTokenService.hash("unknown")))
-                .thenReturn(Optional.empty());
-
         assertThatThrownBy(() -> service.rotate("unknown"))
                 .isInstanceOf(ApiException.class);
     }

@@ -25,6 +25,7 @@ import type { Profile } from "@/lib/types";
 import { IconCompass } from "./icons";
 import { ProfileSkeleton } from "./skeleton";
 import { hasProfileChanges, profileInitials } from "./account-profile-helpers";
+import { EmailChange } from "./email-change";
 
 const PROFILE_PATH = "/account/profile";
 const loginHref = `/login?next=${encodeURIComponent(PROFILE_PATH)}`;
@@ -274,16 +275,11 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
         return;
       }
 
-      const previousEmail = profile?.email ?? null;
       const updated = await updateProfile(session.accessToken, profilePayload(values));
-      const emailChanged =
-        updated.email !== null &&
-        updated.email.toLowerCase() !== (previousEmail ?? "").toLowerCase();
 
       setProfile(updated);
       onLoaded(updated);
       setValues(valuesFromProfile(updated));
-      setNotice(emailChanged ? "Profile saved. We sent a verification link to the new email address." : null);
       publishFlash("Your profile has been saved.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -359,9 +355,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
 
       {!verified ? (
         <p className="mt-5 border-l-2 border-terracotta bg-white/40 px-4 py-3 text-sm leading-6 text-muted">
-          Your email is not verified yet. Use the link in the verification email, or change the
-          address below and we will send a fresh link. Changing it resets verification until the
-          new address is confirmed.
+          Your email is not verified yet. Use the link in the verification email to confirm it.
         </p>
       ) : null}
 
@@ -397,16 +391,13 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
               autoComplete="email"
               maxLength={255}
               value={values.email}
-              onChange={(event) => update("email", event.target.value)}
-              onBlur={() => setTouched((current) => ({ ...current, email: true }))}
-              aria-invalid={!!inlineError("email")}
-              aria-describedby={inlineError("email") ? "profile-email-error profile-email-help" : "profile-email-help"}
+              readOnly
+              aria-describedby="profile-email-help"
               className="folio-field mt-2"
               placeholder="you@example.com"
             />
-            {inlineError("email") && <p id="profile-email-error" className="mt-1 text-sm text-red-700">{inlineError("email")}</p>}
             <p id="profile-email-help" className="mt-1.5 text-xs leading-5 text-muted">
-              Changing this address signs you out and requires re-verification.
+              To change your email, use the secure form below.
             </p>
           </div>
 
@@ -491,6 +482,9 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
           </button>
         </div>
       </form>
+      <div className="mt-8">
+        <EmailChange profile={profile} onUpdated={(updated) => { setProfile(updated); onLoaded(updated); }} />
+      </div>
     </section>
   );
 }

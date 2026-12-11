@@ -61,6 +61,8 @@ class AuthServiceTest {
 
     @Mock
     private EmailService emailService;
+    @Mock
+    private FreshEmailChangeDelivery freshDelivery;
 
     private final AfterCommitMailDispatcher mailDispatcher = new AfterCommitMailDispatcher();
     private SecurityMailDispatcher securityMail;
@@ -77,6 +79,7 @@ class AuthServiceTest {
     void setUp() {
         securityMail = org.mockito.Mockito.spy(new SecurityMailDispatcher(null, emailService, mailDispatcher,
                 org.mockito.Mockito.mock(com.j2ee.tour.messaging.InAppEventOutbox.class)));
+        securityMail.setFreshEmailChangeDelivery(freshDelivery);
         authService = newAuthService(true);
     }
 
@@ -154,7 +157,7 @@ class AuthServiceTest {
 
         assertThat(result.accessToken()).isNull();
         assertThat(result.refreshToken()).isNull();
-        verify(emailService).sendEmailVerification("new@example.com", "verify-token");
+        verify(freshDelivery).send(any(), eq("new@example.com"), eq("EMAIL_VERIFICATION"), eq("verify-token"));
         verify(refreshTokenService, never()).issue(any(Account.class));
         verify(jwtService, never()).issue(any(), any(), any());
     }
@@ -170,7 +173,7 @@ class AuthServiceTest {
             verifyNoInteractions(emailService);
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendEmailVerification("new@example.com", "verify-token");
+            verify(freshDelivery).send(any(), eq("new@example.com"), eq("EMAIL_VERIFICATION"), eq("verify-token"));
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -196,7 +199,7 @@ class AuthServiceTest {
     @Test
     void forgotPasswordDefersTheResetEmailUntilCommit() {
         Account account = account();
-        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+        when(accountRepository.findByEmailForUpdate("user01@example.com"))
                 .thenReturn(Optional.of(account));
         when(authTokenService.issue(account, AuthTokenService.PASSWORD_RESET))
                 .thenReturn("reset-token");
@@ -208,7 +211,7 @@ class AuthServiceTest {
             verifyNoInteractions(emailService);
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendPasswordReset("user01@example.com", "reset-token");
+            verify(freshDelivery).send(eq(1L), eq("user01@example.com"), eq("PASSWORD_RESET"), eq("reset-token"));
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -226,7 +229,7 @@ class AuthServiceTest {
 
     @Test
     void forgotPasswordDoesNotRevealUnknownEmail() {
-        when(accountRepository.findByAccountEmailIgnoreCase("missing@example.com"))
+        when(accountRepository.findByEmailForUpdate("missing@example.com"))
                 .thenReturn(Optional.empty());
 
         authService.forgotPassword("missing@example.com");
@@ -237,14 +240,14 @@ class AuthServiceTest {
     @Test
     void forgotPasswordSendsResetTokenForKnownEmail() {
         Account account = account();
-        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+        when(accountRepository.findByEmailForUpdate("user01@example.com"))
                 .thenReturn(Optional.of(account));
         when(authTokenService.issue(account, AuthTokenService.PASSWORD_RESET))
                 .thenReturn("reset-token");
 
         authService.forgotPassword("user01@example.com");
 
-        verify(emailService).sendPasswordReset("user01@example.com", "reset-token");
+        verify(freshDelivery).send(eq(1L), eq("user01@example.com"), eq("PASSWORD_RESET"), eq("reset-token"));
     }
 
     @Test
@@ -361,21 +364,21 @@ class AuthServiceTest {
     void resendVerificationIssuesTokenAndSendsVerificationEmail() {
         Account account = account();
         account.setEmailVerified(0);
-        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+        when(accountRepository.findByEmailForUpdate("user01@example.com"))
                 .thenReturn(Optional.of(account));
         when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
                 .thenReturn("verify-token");
 
         authService.resendVerification(" user01@example.com ");
 
-        verify(emailService).sendEmailVerification("user01@example.com", "verify-token");
+        verify(freshDelivery).send(eq(1L), eq("user01@example.com"), eq("EMAIL_VERIFICATION"), eq("verify-token"));
     }
 
     @Test
     void resendVerificationDefersTheEmailUntilCommit() {
         Account account = account();
         account.setEmailVerified(0);
-        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+        when(accountRepository.findByEmailForUpdate("user01@example.com"))
                 .thenReturn(Optional.of(account));
         when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
                 .thenReturn("verify-token");
@@ -387,7 +390,7 @@ class AuthServiceTest {
             verifyNoInteractions(emailService);
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendEmailVerification("user01@example.com", "verify-token");
+            verify(freshDelivery).send(eq(1L), eq("user01@example.com"), eq("EMAIL_VERIFICATION"), eq("verify-token"));
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -395,7 +398,7 @@ class AuthServiceTest {
 
     @Test
     void resendVerificationDoesNotRevealAnUnknownEmail() {
-        when(accountRepository.findByAccountEmailIgnoreCase("missing@example.com"))
+        when(accountRepository.findByEmailForUpdate("missing@example.com"))
                 .thenReturn(Optional.empty());
 
         authService.resendVerification("missing@example.com");
@@ -405,7 +408,7 @@ class AuthServiceTest {
 
     @Test
     void resendVerificationSendsNothingForAnAlreadyVerifiedAccount() {
-        when(accountRepository.findByAccountEmailIgnoreCase("user01@example.com"))
+        when(accountRepository.findByEmailForUpdate("user01@example.com"))
                 .thenReturn(Optional.of(account()));
 
         authService.resendVerification("user01@example.com");

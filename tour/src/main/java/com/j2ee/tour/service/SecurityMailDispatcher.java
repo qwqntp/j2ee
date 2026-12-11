@@ -12,6 +12,12 @@ public class SecurityMailDispatcher {
     private final EmailService mail;
     private final AfterCommitMailDispatcher legacy;
     private final InAppEventOutbox inapp;
+    private FreshEmailChangeDelivery freshEmailChangeDelivery;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setFreshEmailChangeDelivery(FreshEmailChangeDelivery delivery) {
+        this.freshEmailChangeDelivery = delivery;
+    }
 
     public SecurityMailDispatcher(@Nullable SecurityEmailOutbox outbox, EmailService mail,
                                   AfterCommitMailDispatcher legacy, InAppEventOutbox inapp) {
@@ -25,10 +31,10 @@ public class SecurityMailDispatcher {
         String recipient = account.getAccountEmail();
         if (outbox != null) {
             outbox.enqueue(account.getAccountId(), recipient, type, token);
-        } else if (AuthTokenService.PASSWORD_RESET.equals(type)) {
-            legacy.dispatch(() -> mail.sendPasswordReset(recipient, token));
-        } else if (AuthTokenService.EMAIL_VERIFICATION.equals(type)) {
-            legacy.dispatch(() -> mail.sendEmailVerification(recipient, token));
+        } else if (AuthTokenService.PASSWORD_RESET.equals(type)
+                || AuthTokenService.EMAIL_VERIFICATION.equals(type)) {
+            Long accountId = account.getAccountId();
+            legacy.dispatch(() -> freshEmailChangeDelivery.send(accountId, recipient, type, token));
         } else {
             throw new IllegalArgumentException("Unsupported security email");
         }
@@ -37,5 +43,15 @@ public class SecurityMailDispatcher {
     public void passwordChanged(Account account) {
         inapp.enqueuePasswordChanged(account);
         if (outbox != null) outbox.enqueuePasswordChanged(account.getAccountId(), account.getAccountEmail());
+    }
+
+    public void emailChangeToken(Account account, String recipient, String type, String token) {
+        if (outbox != null) outbox.enqueue(account.getAccountId(), recipient, type, token);
+        else legacy.dispatch(() -> freshEmailChangeDelivery.send(account.getAccountId(), recipient, type, token));
+    }
+
+    public void emailChanged(Long accountId, String oldEmail) {
+        if (outbox != null) outbox.enqueueEmailChanged(accountId, oldEmail);
+        else legacy.dispatch(() -> mail.sendSecurityEmailNow("EMAIL_CHANGED", oldEmail, null));
     }
 }

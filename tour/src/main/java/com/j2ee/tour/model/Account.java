@@ -37,6 +37,9 @@ public class Account {
     @Column(length = 255)
     private String accountEmail;
 
+    @Column(name = "pending_email", length = 255)
+    private String pendingEmail;
+
     @Column(name = "google_sub", length = 64)
     private String googleSub;
 

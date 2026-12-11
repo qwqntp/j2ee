@@ -19,6 +19,9 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, Long> {
     Optional<AuthToken> findForUpdate(@Param("tokenHash") String tokenHash,
                                       @Param("tokenType") String tokenType);
 
+    @Query("select token.account.accountId from AuthToken token where token.tokenHash = :tokenHash and token.tokenType = :tokenType")
+    Optional<Long> findAccountId(@Param("tokenHash") String tokenHash, @Param("tokenType") String tokenType);
+
     @Modifying
     @Query("delete from AuthToken token "
             + "where token.account.accountId = :accountId and token.tokenType = :tokenType")

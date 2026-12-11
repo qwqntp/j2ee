@@ -149,66 +149,59 @@ class ProfileServiceTest {
     }
 
     @Test
-    void updateChangedEmailResetsVerificationAndReusesVerificationFlow() {
+    void profileUpdateCannotChangeTheLoginEmailWithoutReauthentication() {
         Account account = account();
-        account.setEmailVerified(1);
         when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
-        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
-        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
-                "New@Example.com", 1L)).thenReturn(false);
-        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
-                .thenReturn("verify-token");
-
-        ProfileResponse response = profileService.updateProfile(1L, new ProfileRequest(
-                "Nguyen Van A", " New@Example.com ", null, null, null));
-
-        assertThat(account.getAccountEmail()).isEqualTo("New@Example.com");
-        assertThat(account.getEmailVerified()).isZero();
-        assertThat(account.getAccountUpdatedAt()).isEqualTo(NOW);
-        assertThat(response.email()).isEqualTo("New@Example.com");
-        verify(accountRepository).save(account);
-        verify(authTokenService).issue(account, AuthTokenService.EMAIL_VERIFICATION);
-        verify(emailService).sendEmailVerification("New@Example.com", "verify-token");
+        assertThatThrownBy(() -> profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", "new@example.com", null, null, null)))
+                .isInstanceOf(ApiException.class);
+        assertThat(account.getAccountEmail()).isEqualTo("user01@example.com");
+        verify(customerRepository, never()).save(any(Customer.class));
     }
 
     @Test
-    void changingEmailRevokesRefreshTokensSoTheSessionDoesNotSurviveReVerification() {
+    void profileReturnsPendingEmailWithoutChangingCurrentEmail() {
         Account account = account();
-        account.setEmailVerified(1);
+        account.setPendingEmail("new@example.com");
         when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
-        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
-        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
-                "New@Example.com", 1L)).thenReturn(false);
-        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
-                .thenReturn("verify-token");
-
-        ProfileResponse response = profileService.updateProfile(1L, new ProfileRequest(
-                "Nguyen Van A", " New@Example.com ", null, null, null));
-
-        assertThat(account.getEmailVerified()).isZero();
-        assertThat(response.email()).isEqualTo("New@Example.com");
-        verify(refreshTokenService).revokeAllForAccount(1L);
+        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.empty());
+        ProfileResponse profile = profileService.getProfile(1L);
+        assertThat(profile.email()).isEqualTo("user01@example.com");
+        assertThat(profile.pendingEmail()).isEqualTo("new@example.com");
     }
 
     @Test
-    void emailChangeIncrementsTokenVersion() {
+    void profileChangeCannotAlterVerifiedEmail() {
+        Account account = account();
+        account.setEmailVerified(1);
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
+        assertThatThrownBy(() -> profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", " New@Example.com ", null, null, null))).isInstanceOf(ApiException.class);
+        assertThat(account.getAccountEmail()).isEqualTo("user01@example.com");
+        assertThat(account.getEmailVerified()).isEqualTo(1);
+        verifyNoInteractions(authTokenService, emailService);
+    }
+
+    @Test
+    void rejectedProfileEmailChangeDoesNotRevokeSession() {
+        Account account = account();
+        account.setEmailVerified(1);
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
+        assertThatThrownBy(() -> profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", " New@Example.com ", null, null, null))).isInstanceOf(ApiException.class);
+        assertThat(account.getEmailVerified()).isEqualTo(1);
+        verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void rejectedProfileEmailChangeDoesNotChangeTokenVersion() {
         Account account = account();
         account.setEmailVerified(1);
         account.setTokenVersion(3);
         when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
-        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
-        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
-                "New@Example.com", 1L)).thenReturn(false);
-        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
-                .thenReturn("verify-token");
-
-        profileService.updateProfile(1L, new ProfileRequest(
-                "Nguyen Van A", " New@Example.com ", null, null, null));
-
-        ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
-        verify(accountRepository).save(captor.capture());
-        assertThat(captor.getValue()).isSameAs(account);
-        assertThat(captor.getValue().getTokenVersion()).isEqualTo(4);
+        assertThatThrownBy(() -> profileService.updateProfile(1L, new ProfileRequest(
+                "Nguyen Van A", " New@Example.com ", null, null, null))).isInstanceOf(ApiException.class);
+        assertThat(account.getTokenVersion()).isEqualTo(3);
     }
 
     @Test
@@ -227,25 +220,19 @@ class ProfileServiceTest {
     }
 
     @Test
-    void changedEmailDefersTheVerificationEmailUntilCommit() {
+    void rejectedProfileEmailChangeDoesNotSendMailAfterCommit() {
         Account account = account();
         account.setEmailVerified(1);
         when(accountRepository.findById(1L)).thenReturn(Optional.of(account));
-        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
-        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
-                "New@Example.com", 1L)).thenReturn(false);
-        when(authTokenService.issue(account, AuthTokenService.EMAIL_VERIFICATION))
-                .thenReturn("verify-token");
-
         TransactionSynchronizationManager.initSynchronization();
         try {
-            profileService.updateProfile(1L, new ProfileRequest(
-                    "Nguyen Van A", " New@Example.com ", null, null, null));
+            assertThatThrownBy(() -> profileService.updateProfile(1L, new ProfileRequest(
+                    "Nguyen Van A", " New@Example.com ", null, null, null))).isInstanceOf(ApiException.class);
 
             verifyNoInteractions(emailService);
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(TransactionSynchronization::afterCommit);
-            verify(emailService).sendEmailVerification("New@Example.com", "verify-token");
+            verifyNoInteractions(emailService);
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -285,16 +272,12 @@ class ProfileServiceTest {
     }
 
     @Test
-    void updateRejectsEmailOwnedByAnotherAccount() {
+    void profileRejectsChangingEmailRegardlessOfOwnership() {
         when(accountRepository.findById(1L)).thenReturn(Optional.of(account()));
-        when(customerRepository.findByAccountAccountId(1L)).thenReturn(Optional.of(customer()));
-        when(accountRepository.existsByAccountEmailIgnoreCaseAndAccountIdNot(
-                "taken@example.com", 1L)).thenReturn(true);
-
         assertThatThrownBy(() -> profileService.updateProfile(1L, new ProfileRequest(
                 "Nguyen Van A", "taken@example.com", null, null, null)))
                 .isInstanceOf(ApiException.class)
-                .hasMessage("Email already exists")
+                .hasMessage("Email must be changed through the secure email change flow")
                 .satisfies(exception -> assertThat(((ApiException) exception).getStatus())
                         .isEqualTo(HttpStatus.CONFLICT));
 

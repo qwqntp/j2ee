@@ -50,6 +50,7 @@ public class SecurityConfig {
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/forgot-password"),
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/reset-password"),
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/verify-email"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/email-change/verify"),
             PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/resend-verification"));
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -114,6 +115,7 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password",
                                 "/api/auth/verify-email",
+                                "/api/auth/email-change/verify",
                                 "/api/auth/resend-verification")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET,

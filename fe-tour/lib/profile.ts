@@ -10,7 +10,6 @@ export type ProfileFormValues = {
 
 export type ProfilePayload = {
   name: string;
-  email?: string;
   phone?: string;
   address?: string;
   dateOfBirth?: string;
@@ -27,7 +26,6 @@ function optional(value: string): string | undefined {
 export function profilePayload(values: ProfileFormValues): ProfilePayload {
   return {
     name: values.name.trim(),
-    email: optional(values.email),
     phone: optional(values.phone),
     address: optional(values.address),
     dateOfBirth: optional(values.dateOfBirth),

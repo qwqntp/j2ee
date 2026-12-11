@@ -22,6 +22,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByAccountEmailIgnoreCase(String accountEmail);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where lower(a.accountEmail) = lower(:email)")
+    Optional<Account> findByEmailForUpdate(@Param("email") String email);
+
     Optional<Account> findByGoogleSub(String googleSub);
 
     boolean existsByUsername(String username);
@@ -29,6 +33,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     boolean existsByAccountEmailIgnoreCase(String accountEmail);
 
     boolean existsByAccountEmailIgnoreCaseAndAccountIdNot(String accountEmail, Long accountId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.accountId = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a join a.role role where role.roleName = :roleName and a.status = :status")
