@@ -287,12 +287,9 @@ button.brochure-index-btn:hover { color: var(--color-forest); }
 .companion-peek[data-open="true"] { transform: translateY(105%); visibility: hidden; pointer-events: none; --peek-vis-delay: .45s; }
 .companion-peek[data-open="false"] { --peek-delay: .28s; }
 .companion-peek::before { content: ""; position: absolute; top: 0; right: 6px; width: 8px; height: 28px; background: var(--color-terracotta); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); opacity: .92; }
-.companion-peek[data-at-hero="true"] { opacity: 0; }
+.companion-peek[data-at-hero="true"] { opacity: .25; }
 .companion-peek[data-at-hero="true"]:hover,
 .companion-peek[data-at-hero="true"]:focus-visible { opacity: 1; }
-@media (hover: none) {
-  .companion-peek[data-at-hero="true"] { pointer-events: none; }
-}
 .companion-peek[data-open="false"]:hover { transform: translateY(var(--peek-hover)); }
 @media (min-width: 640px) {
   .companion-peek { --peek-offset: 31px; --peek-hover: 21px; }
