@@ -20,7 +20,7 @@ public interface TourRepository extends JpaRepository<Tour, Long>, TourSearchRep
 
     @EntityGraph(attributePaths = {"accommodation", "tourGuide"})
     @Query("select t from Tour t where (:status is null or t.tourStatus = :status) "
-            + "and (:q is null or lower(function('unaccent', t.tourName)) "
+            + "and (:q is null or :q = '' or lower(function('unaccent', t.tourName)) "
             + "like lower(concat('%', function('unaccent', :q), '%')) escape '!')")
     Page<Tour> searchAdmin(@Param("q") String q, @Param("status") String status, Pageable pageable);
 

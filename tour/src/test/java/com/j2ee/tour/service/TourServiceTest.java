@@ -82,7 +82,7 @@ class TourServiceTest {
     @Test
     void adminListKeepsFullDescriptionForEditing() {
         Tour tour = tour();
-        when(tourRepository.searchAdmin(eq(null), eq(null), any(Pageable.class)))
+        when(tourRepository.searchAdmin(eq(""), eq(null), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(tour), PageRequest.of(0, 50), 1));
 
         PageResponse<TourResponse> page = tourService.list(PageRequest.of(0, 50));

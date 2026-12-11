@@ -215,7 +215,7 @@ public class TourService {
         if (normalizedStatus != null && !ADMIN_TOUR_STATUSES.contains(normalizedStatus)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid tour status");
         }
-        String normalizedQ = q == null || q.isBlank() ? null : escapeLike(q.strip());
+        String normalizedQ = q == null || q.isBlank() ? "" : escapeLike(q.strip());
         Pageable effective = pageable;
         if (sort != null && !sort.isBlank()) {
             Sort parsed = switch (sort.strip()) {
