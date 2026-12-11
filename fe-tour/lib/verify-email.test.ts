@@ -6,6 +6,8 @@ import {
   MISSING_TOKEN_FAILURE,
   requestVerificationResend,
   TIMEOUT_FAILURE,
+  createVerificationRequest,
+  VERIFY_TIMEOUT_MS,
 } from "./verify-email";
 
 afterEach(() => {
@@ -21,6 +23,46 @@ describe("isConsumedToken", () => {
     expect(isConsumedToken(new ApiError(500, "Server error"))).toBe(false);
     expect(isConsumedToken(new TypeError("fetch failed"))).toBe(false);
   });
+});
+
+it("keeps a slow verification single-flight and accepts its late success", async () => {
+  vi.useFakeTimers();
+  let resolve!: () => void;
+  const verify = vi.fn(() => new Promise<void>((done) => { resolve = done; }));
+  const timedOut = vi.fn();
+  const success = vi.fn();
+  const request = createVerificationRequest(verify, { timedOut, success, failure: vi.fn() });
+  request();
+  await vi.advanceTimersByTimeAsync(VERIFY_TIMEOUT_MS);
+  expect(timedOut).toHaveBeenCalledOnce();
+  request();
+  expect(verify).toHaveBeenCalledOnce();
+  resolve();
+  await vi.runAllTimersAsync();
+  expect(success).toHaveBeenCalledOnce();
+  request();
+  expect(verify).toHaveBeenCalledOnce();
+  vi.useRealTimers();
+});
+
+it("allows another attempt only after the slow request rejects", async () => {
+  vi.useFakeTimers();
+  let reject!: (reason: Error) => void;
+  const verify = vi.fn()
+    .mockImplementationOnce(() => new Promise<void>((_, fail) => { reject = fail; }))
+    .mockResolvedValueOnce(undefined);
+  const failure = vi.fn();
+  const request = createVerificationRequest(verify, { timedOut: vi.fn(), success: vi.fn(), failure });
+  request();
+  await vi.advanceTimersByTimeAsync(VERIFY_TIMEOUT_MS);
+  expect(request()).toBe(false);
+  reject(new Error("network"));
+  await vi.runAllTimersAsync();
+  expect(failure).toHaveBeenCalledOnce();
+  expect(request()).toBe(true);
+  await vi.runAllTimersAsync();
+  expect(verify).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
 });
 
 describe("requestVerificationResend", () => {

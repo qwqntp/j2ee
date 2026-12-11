@@ -42,7 +42,8 @@ class EmailChangeServiceTest {
     void requestKeepsOldEmailUntilVerification() {
         when(passwords.matches("secret", "hash")).thenReturn(true);
         when(tokens.issue(account, AuthTokenService.EMAIL_CHANGE)).thenReturn("token");
-        service.request(1L, new EmailChangeRequest("new@example.com", "secret", null));
+        assertThat(service.request(1L, new EmailChangeRequest(" new@example.com ", "secret", null)))
+                .isEqualTo("new@example.com");
         assertThat(account.getAccountEmail()).isEqualTo("old@example.com");
         assertThat(account.getPendingEmail()).isEqualTo("new@example.com");
         verify(mail).emailChangeToken(account, "new@example.com", AuthTokenService.EMAIL_CHANGE, "token");
@@ -89,7 +90,7 @@ class EmailChangeServiceTest {
     void resendSupersedesTokenForThePendingEmail() {
         account.setPendingEmail("new@example.com");
         when(tokens.issue(account, AuthTokenService.EMAIL_CHANGE)).thenReturn("replacement");
-        service.resend(1L);
+        assertThat(service.resend(1L)).isEqualTo("new@example.com");
         verify(mail).emailChangeToken(account, "new@example.com", AuthTokenService.EMAIL_CHANGE, "replacement");
     }
 
@@ -146,7 +147,7 @@ class EmailChangeServiceTest {
     @Test
     void cancellationInvalidatesProofAndVerification() {
         account.setPendingEmail("new@example.com");
-        service.cancel(1L);
+        assertThat(service.cancel(1L)).isNull();
         assertThat(account.getPendingEmail()).isNull();
         verify(tokenRepository).deleteByAccountIdAndType(1L, AuthTokenService.EMAIL_CHANGE);
         verify(tokenRepository).deleteByAccountIdAndType(1L, AuthTokenService.EMAIL_CHANGE_PROOF);

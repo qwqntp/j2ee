@@ -59,7 +59,7 @@ public class EmailChangeService {
     }
 
     @Transactional
-    public void request(Long id, EmailChangeRequest request) {
+    public String request(Long id, EmailChangeRequest request) {
         Account account = lock(id);
         if (!Integer.valueOf(1).equals(account.getEmailVerified())
                 || account.getAccountEmail() == null || account.getAccountEmail().isBlank()) {
@@ -92,23 +92,26 @@ public class EmailChangeService {
         accounts.save(account);
         String token = tokens.issue(account, AuthTokenService.EMAIL_CHANGE);
         mail.emailChangeToken(account, email, AuthTokenService.EMAIL_CHANGE, token);
+        return account.getPendingEmail();
     }
 
     @Transactional
-    public void resend(Long id) {
+    public String resend(Long id) {
         Account account = lock(id);
         if (account.getPendingEmail() == null) throw new ApiException(HttpStatus.CONFLICT, "No pending email change");
         String token = tokens.issue(account, AuthTokenService.EMAIL_CHANGE);
         mail.emailChangeToken(account, account.getPendingEmail(), AuthTokenService.EMAIL_CHANGE, token);
+        return account.getPendingEmail();
     }
 
     @Transactional
-    public void cancel(Long id) {
+    public String cancel(Long id) {
         Account account = lock(id);
         account.setPendingEmail(null);
         tokenRepository.deleteByAccountIdAndType(id, AuthTokenService.EMAIL_CHANGE);
         tokenRepository.deleteByAccountIdAndType(id, AuthTokenService.EMAIL_CHANGE_PROOF);
         accounts.save(account);
+        return account.getPendingEmail();
     }
 
     @Transactional

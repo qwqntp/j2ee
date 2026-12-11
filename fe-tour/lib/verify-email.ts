@@ -2,11 +2,33 @@ import { ApiError, resendVerification } from "./api";
 
 /**
  * How long the verification screen waits before it gives up on a hung request.
- * `lib/api.ts` already aborts browser fetches after 10s and turns that into a
+ * `lib/api.ts` already aborts browser fetches after 30s and turns that into a
  * 504 ApiError; this is a last-resort guard so the page can never sit on
  * "Verifying…" forever if that layer changes or a promise never settles.
  */
 export const VERIFY_TIMEOUT_MS = 15_000;
+
+/** A timed-out display does not imply that the single-use request has settled. */
+export function createVerificationRequest(
+  verify: () => Promise<void>,
+  handlers: { timedOut: () => void; success: () => void; failure: (error: unknown) => void },
+): () => boolean {
+  let pending = false;
+  let succeeded = false;
+  return () => {
+    if (pending || succeeded) return false;
+    pending = true;
+    const timer = setTimeout(handlers.timedOut, VERIFY_TIMEOUT_MS);
+    void verify().then(() => {
+      succeeded = true;
+      handlers.success();
+    }, handlers.failure).finally(() => {
+      clearTimeout(timer);
+      pending = false;
+    });
+    return true;
+  };
+}
 
 export type VerifyFailure = {
   message: string;

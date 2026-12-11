@@ -51,7 +51,7 @@ function validIsoDate(value: string): boolean {
 }
 
 /** Mirrors the backend profile constraints; the API remains authoritative. */
-export function validateProfile(values: ProfileFormValues, now: Date = new Date()): string | null {
+export function validateProfile(values: ProfileFormValues, now: Date = new Date(), phoneValid?: boolean): string | null {
   const name = values.name.trim();
   if (!name) return "Name is required.";
   if (name.length > 255) return "Name must be at most 255 characters.";
@@ -63,7 +63,7 @@ export function validateProfile(values: ProfileFormValues, now: Date = new Date(
   }
 
   if (values.phone.trim().length > 20) return "Phone must be at most 20 characters.";
-  if (!isValidOptionalPhone(values.phone)) return `Phone: ${PHONE_ERROR}`;
+  if (!(phoneValid ?? isValidOptionalPhone(values.phone))) return `Phone: ${PHONE_ERROR}`;
   if (values.address.trim().length > 255) return "Address must be at most 255 characters.";
 
   if (values.dateOfBirth) {

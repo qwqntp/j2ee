@@ -4,6 +4,17 @@ import { cancelEmailChange, requestEmailChange, requestEmailChangeProof, resendE
 afterEach(() => vi.unstubAllGlobals());
 
 describe("email change API contract", () => {
+  it("returns authoritative pending state with one request per action", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ success: true, data: { pendingEmail: "new@example.com" } }))
+      .mockResolvedValueOnce(Response.json({ success: true, data: { pendingEmail: "other@example.com" } }))
+      .mockResolvedValueOnce(Response.json({ success: true, data: { pendingEmail: null } }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await requestEmailChange({ newEmail: "new@example.com", currentPassword: "secret" })).toEqual({ pendingEmail: "new@example.com" });
+    expect(await resendEmailChange()).toEqual({ pendingEmail: "other@example.com" });
+    expect(await cancelEmailChange()).toEqual({ pendingEmail: null });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
   it("does not refresh an unrelated session after public verification is rejected", async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({
       success: false, message: "invalid", data: null,
@@ -14,7 +25,7 @@ describe("email change API contract", () => {
   });
 
   it("sends the authenticated actions and public verification with the specified bodies", async () => {
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ success: true, message: "ok", data: null })));
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ success: true, message: "ok", data: { pendingEmail: null } })));
     vi.stubGlobal("fetch", fetchMock);
     await requestEmailChangeProof();
     await requestEmailChange({ newEmail: "new@example.com", currentPassword: "secret" });

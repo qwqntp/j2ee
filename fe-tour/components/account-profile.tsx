@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ApiError,
@@ -202,6 +202,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
   const [pending, setPending] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [touched, setTouched] = useState<Partial<Record<keyof ProfileFormValues, boolean>>>({});
+  const phoneValid = useMemo(() => isValidOptionalPhone(values.phone), [values.phone]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -256,7 +257,7 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
     event.preventDefault();
     if (pending) return;
 
-    const validation = validateProfile(values);
+    const validation = validateProfile(values, new Date(), phoneValid);
     if (validation) {
       setError(validation);
       setTouched({ name: true, email: true, phone: true, address: true, dateOfBirth: true });
@@ -319,10 +320,10 @@ function ProfileForm({ onLoaded }: { onLoaded: (profile: Profile) => void }) {
   }
 
   const verified = profile.emailVerified === 1;
-  const validation = validateProfile(values);
+  const validation = validateProfile(values, new Date(), phoneValid);
   const validationField = validation?.startsWith("Name") ? "name" : validation?.startsWith("Email") ? "email" : validation?.startsWith("Phone") ? "phone" : validation?.startsWith("Address") ? "address" : validation?.startsWith("Date") ? "dateOfBirth" : null;
   const inlineError = (field: keyof ProfileFormValues) => {
-    if (field === "phone" && touched.phone && !isValidOptionalPhone(values.phone)) return `Phone: ${PHONE_ERROR}`;
+    if (field === "phone" && touched.phone && !phoneValid) return `Phone: ${PHONE_ERROR}`;
     return validationField === field && touched[field] ? validation : null;
   };
 

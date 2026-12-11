@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth/email-change")
 public class EmailChangeController {
+    public record PendingEmailState(String pendingEmail) {}
     private final EmailChangeService service;
 
     public EmailChangeController(EmailChangeService service) {
@@ -28,22 +29,19 @@ public class EmailChangeController {
     }
 
     @PostMapping
-    public ApiResponse<Void> request(@AuthenticationPrincipal AuthPrincipal principal,
+    public ApiResponse<PendingEmailState> request(@AuthenticationPrincipal AuthPrincipal principal,
                                      @Valid @RequestBody EmailChangeRequest request) {
-        service.request(principal.id(), request);
-        return ApiResponse.success("Verification requested", null);
+        return ApiResponse.success("Verification requested", new PendingEmailState(service.request(principal.id(), request)));
     }
 
     @PostMapping("/resend")
-    public ApiResponse<Void> resend(@AuthenticationPrincipal AuthPrincipal principal) {
-        service.resend(principal.id());
-        return ApiResponse.success("Verification requested", null);
+    public ApiResponse<PendingEmailState> resend(@AuthenticationPrincipal AuthPrincipal principal) {
+        return ApiResponse.success("Verification requested", new PendingEmailState(service.resend(principal.id())));
     }
 
     @PostMapping("/cancel")
-    public ApiResponse<Void> cancel(@AuthenticationPrincipal AuthPrincipal principal) {
-        service.cancel(principal.id());
-        return ApiResponse.success("Email change cancelled", null);
+    public ApiResponse<PendingEmailState> cancel(@AuthenticationPrincipal AuthPrincipal principal) {
+        return ApiResponse.success("Email change cancelled", new PendingEmailState(service.cancel(principal.id())));
     }
 
     @PostMapping("/verify")

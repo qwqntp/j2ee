@@ -2,16 +2,14 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, verifyEmail } from "@/lib/api";
 import { ensureSession } from "@/lib/auth";
 import {
   describeVerifyError,
-  isConsumedToken,
+  createVerificationRequest,
   MISSING_TOKEN_FAILURE,
   requestVerificationResend,
-  TIMEOUT_FAILURE,
-  VERIFY_TIMEOUT_MS,
   type VerifyFailure,
 } from "@/lib/verify-email";
 import { IconArrowRight, IconCheck, IconMail } from "./icons";
@@ -27,10 +25,6 @@ export function VerifyEmail() {
   const [state, setState] = useState<State>(() =>
     token ? { kind: "verifying" } : { kind: "error", ...MISSING_TOKEN_FAILURE },
   );
-  // Shared across effect invocations so React Strict Mode's second run reuses the
-  // in-flight request instead of starting a second call for a single-use token.
-  const requestRef = useRef<Promise<void> | null>(null);
-  const succeededRef = useRef(false);
   const [resendEmail, setResendEmail] = useState("");
   const [resendState, setResendState] = useState<{
     pending: boolean;
@@ -38,61 +32,30 @@ export function VerifyEmail() {
     error: boolean;
   }>({ pending: false, message: null, error: false });
 
-  const beginRequest = useCallback(() => {
-    if (!token || requestRef.current || succeededRef.current) return;
-
-    const watchdog: { timer?: ReturnType<typeof setTimeout> } = {};
-
-    const request = verifyEmail(token)
-      .then(() => {
-        succeededRef.current = true;
-        setState({ kind: "success" });
-        // The backend has flipped email_verified; refresh the cached account so
-        // the header and profile reflect it without a full page reload.
-        void ensureSession();
-      })
-      .catch((error: unknown) => {
-        // A 400 after this page already succeeded means the first call consumed
-        // the token; keep showing success rather than an alarming error.
-        if (succeededRef.current && isConsumedToken(error)) {
-          setState({ kind: "success" });
-          return;
-        }
-        setState({ kind: "error", ...describeVerifyError(error) });
-      })
-      .finally(() => {
-        if (watchdog.timer !== undefined) clearTimeout(watchdog.timer);
-        if (requestRef.current === request) requestRef.current = null;
-      });
-
-    requestRef.current = request;
-
-    // apiRequest aborts browser fetches after 10s; this fallback makes sure the
-    // page still reaches a terminal state even if a promise never settles.
-    watchdog.timer = setTimeout(() => {
-      if (requestRef.current !== request) return;
-      requestRef.current = null;
-      setState({ kind: "error", ...TIMEOUT_FAILURE });
-    }, VERIFY_TIMEOUT_MS);
-  }, [token]);
+  const beginRequest = useMemo(() => createVerificationRequest(() => verifyEmail(token), {
+    timedOut: () => setState({
+      kind: "error",
+      message: "Verification is taking longer than expected. Keep this page open while the request finishes.",
+      retryable: false,
+      checkProfile: true,
+    }),
+    success: () => {
+      setState({ kind: "success" });
+      void ensureSession();
+    },
+    failure: (error) => setState({ kind: "error", ...describeVerifyError(error) }),
+  }), [token]);
 
   const retry = useCallback(() => {
     if (!token) return;
-    // The token is single-use. Once this page has seen a success, never send it
-    // again; a later 400 would just mean the first call already consumed it.
-    if (succeededRef.current) {
-      setState({ kind: "success" });
-      return;
-    }
-    setState({ kind: "verifying" });
-    beginRequest();
+    if (beginRequest()) setState({ kind: "verifying" });
   }, [beginRequest, token]);
 
   useEffect(() => {
     // No cleanup cancels the request: the result of the only successful call must
     // always reach state, including across Strict Mode's mount/cleanup/mount.
-    beginRequest();
-  }, [beginRequest]);
+    if (token) beginRequest();
+  }, [beginRequest, token]);
 
   async function resend(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

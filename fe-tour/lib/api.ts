@@ -584,16 +584,18 @@ export function requestEmailChangeProof(): Promise<void> {
   return apiRequest<void>("/api/auth/email-change/reauth", { method: "POST", allowEmpty: true });
 }
 
-export function requestEmailChange(input: EmailChangeInput): Promise<void> {
-  return apiRequest<void>("/api/auth/email-change", { method: "POST", body: input, allowEmpty: true });
+export type PendingEmailState = { pendingEmail: string | null };
+
+export function requestEmailChange(input: EmailChangeInput): Promise<PendingEmailState> {
+  return apiRequest<PendingEmailState>("/api/auth/email-change", { method: "POST", body: input });
 }
 
-export function resendEmailChange(): Promise<void> {
-  return apiRequest<void>("/api/auth/email-change/resend", { method: "POST", allowEmpty: true });
+export function resendEmailChange(): Promise<PendingEmailState> {
+  return apiRequest<PendingEmailState>("/api/auth/email-change/resend", { method: "POST" });
 }
 
-export function cancelEmailChange(): Promise<void> {
-  return apiRequest<void>("/api/auth/email-change/cancel", { method: "POST", allowEmpty: true });
+export function cancelEmailChange(): Promise<PendingEmailState> {
+  return apiRequest<PendingEmailState>("/api/auth/email-change/cancel", { method: "POST" });
 }
 
 export function verifyEmailChange(token: string): Promise<void> {

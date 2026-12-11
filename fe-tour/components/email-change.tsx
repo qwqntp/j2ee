@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, cancelEmailChange, getProfile, requestEmailChange, requestEmailChangeProof, resendEmailChange } from "@/lib/api";
+import { ApiError, cancelEmailChange, requestEmailChange, requestEmailChangeProof, resendEmailChange, type PendingEmailState } from "@/lib/api";
 import { clearSession, ensureSession, getStoredSession } from "@/lib/auth";
 import { publishFlash } from "@/lib/flash";
 import type { Profile } from "@/lib/types";
@@ -11,11 +11,13 @@ import { EmailChangeView } from "./email-change-view";
 export function EmailChange({ profile, onUpdated }: { profile: Profile; onUpdated: (profile: Profile) => void }) {
   const router = useRouter();
   const busyRef = useRef(false);
+  const profileRef = useRef(profile);
+  useEffect(() => { profileRef.current = profile; }, [profile]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function run(action: () => Promise<void>, message: string, reload: boolean) {
+  async function run(action: () => Promise<void | PendingEmailState>, message: string) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -30,25 +32,9 @@ export function EmailChange({ profile, onUpdated }: { profile: Profile; onUpdate
       }
       accountId = session.account.id;
       if (getStoredSession()?.account.id !== accountId) return;
-      await action();
+      const updated = await action();
       if (getStoredSession()?.account.id !== accountId) return;
-      if (reload) {
-        try {
-          const updated = await getProfile(session.accessToken);
-          if (getStoredSession()?.account.id !== accountId) return;
-          onUpdated(updated);
-        } catch (err) {
-          if (getStoredSession()?.account.id !== accountId) return;
-          if (err instanceof ApiError && err.status === 401) {
-            clearSession();
-            router.replace("/login?next=%2Faccount%2Fprofile");
-            return;
-          }
-          setNotice(`${message} Refresh the page to see the latest status.`);
-          publishFlash(message);
-          return;
-        }
-      }
+      if (updated) onUpdated({ ...profileRef.current, pendingEmail: updated.pendingEmail });
       setNotice(message);
       publishFlash(message);
     } catch (err) {
@@ -73,14 +59,14 @@ export function EmailChange({ profile, onUpdated }: { profile: Profile; onUpdate
     busy={busy}
     error={error}
     notice={notice}
-    onProof={() => { void run(requestEmailChangeProof, "If your current email is eligible, a verification code has been sent.", false); }}
+    onProof={() => { void run(requestEmailChangeProof, "If your current email is eligible, a verification code has been sent."); }}
     onRequest={(newEmail, credential) => {
       void run(
         () => requestEmailChange(profile.passwordSet ? { newEmail, currentPassword: credential } : { newEmail, emailProof: credential }),
-        "Check your new email for a confirmation link.", true,
+        "Check your new email for a confirmation link.",
       );
     }}
-    onResend={() => { void run(resendEmailChange, "A new confirmation link has been requested.", true); }}
-    onCancel={() => { void run(cancelEmailChange, "Your email change has been cancelled.", true); }}
+    onResend={() => { void run(resendEmailChange, "A new confirmation link has been requested."); }}
+    onCancel={() => { void run(cancelEmailChange, "Your email change has been cancelled."); }}
   />;
 }
