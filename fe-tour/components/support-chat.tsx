@@ -201,7 +201,7 @@ export function SupportChat() {
         aria-controls={PANEL_ID}
         aria-label={open ? "Close travel companion chat" : "Open travel companion chat"}
         onClick={() => setOpen((value) => !value)}
-        className="companion-peek group fixed bottom-0 right-3 z-50 h-[88px] w-[196px] print:hidden rounded-t-xl bg-forest px-4 pt-3.5 text-white shadow-[0_-8px_20px_rgba(6,24,19,0.35)] ring-1 ring-white/15 hover:bg-forest-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta sm:right-5 sm:h-[96px] sm:w-[224px] sm:px-5"
+        className="companion-peek group fixed bottom-0 right-3 z-50 flex h-[88px] w-[196px] items-start print:hidden rounded-t-xl bg-forest px-4 pt-5 text-white shadow-[0_-8px_20px_rgba(6,24,19,0.35)] ring-1 ring-white/15 hover:bg-forest-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta sm:right-5 sm:h-[96px] sm:w-[224px] sm:px-5"
       >
         <span aria-hidden="true" className="pointer-events-none absolute inset-x-[6px] top-[6px] bottom-0 rounded-t-[7px] border border-b-0 border-dashed border-white/30" />
         <span className="relative z-10 flex w-full items-center gap-3">
