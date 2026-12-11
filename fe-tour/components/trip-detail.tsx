@@ -259,6 +259,12 @@ export function TripDetail({
       setBooking(updated);
       setConfirming(false);
       publishFlash("Booking cancelled. Your seats have been released.");
+      try {
+        // Re-read so the ticket header and the manage section render the same status.
+        setBooking(await getBooking(current.accessToken, booking.id));
+      } catch {
+        // The cancel response already carries the new status; a later refresh can catch up.
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearSession();

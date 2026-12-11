@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAdminAccess } from "@/components/admin-gate";
 import { AdminEmptyState, AdminListPanel, AdminPageHeading, AdminPagination, AdminStatusBadge, AdminTableRegion } from "@/components/admin/admin-ui";
-import { ApiError, listAuditLogs } from "@/lib/api";
+import { ApiError, listAdminAccounts, listAuditLogs } from "@/lib/api";
 import type { AuditLog } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/format";
 export default function AdminAuditView() {
   const { getSession } = useAdminAccess();
   const [entries, setEntries] = useState<AuditLog[]>([]);
+  const [actorNames, setActorNames] = useState<Record<number, string>>({});
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
@@ -32,6 +33,13 @@ export default function AdminAuditView() {
         setTotalElements(result.totalElements);
         setHasNext(result.hasNext);
         setError(null);
+        try {
+          const accounts = await listAdminAccounts(session.accessToken, 0, 100);
+          if (!active) return;
+          setActorNames(Object.fromEntries(accounts.content.map((account) => [account.id, account.username])));
+        } catch {
+          // Actor names are cosmetic; entries still show the stored account ID.
+        }
       } catch (err) {
         if (active) setError(err instanceof ApiError ? err.message : "Could not load the audit log.");
       } finally {
@@ -67,7 +75,11 @@ export default function AdminAuditView() {
                     <td className="whitespace-nowrap px-3 py-4 text-muted">{formatDate(entry.createdAt)}</td>
                     <td className="px-3 py-4 font-medium">{entry.entityType} #{entry.entityId ?? "—"}</td>
                     <td className="px-3 py-4"><AdminStatusBadge>{entry.action}</AdminStatusBadge></td>
-                    <td className="px-3 py-4 text-muted">{entry.actorAccountId ?? "unknown"}</td>
+                    <td className="px-3 py-4 text-muted">
+                      {entry.actorAccountId == null
+                        ? "System"
+                        : actorNames[entry.actorAccountId] ?? `Account #${entry.actorAccountId}`}
+                    </td>
                     <td className="max-w-md break-words px-3 py-4 leading-6 text-muted">{entry.details ?? "—"}</td>
                   </tr>
                 ))}
