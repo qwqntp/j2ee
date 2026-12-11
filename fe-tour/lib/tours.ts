@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { getFeaturedTours, getTour, getTourDestinations, getTours } from "./api";
+import { isTourNotFoundError } from "./tour-detail";
 import {
   EMPTY_TOUR_FILTERS,
   hasActiveTourFilters,
@@ -41,9 +42,14 @@ export async function loadFeaturedTours(): Promise<TourSummary[]> {
   return page.content;
 }
 
-export async function loadTour(id: number): Promise<TourDetail> {
+export async function loadTour(id: number): Promise<TourDetail | null> {
   "use cache";
   cacheLife("minutes");
   cacheTag("tours", `tour-${id}`);
-  return getTour(id);
+  try {
+    return await getTour(id);
+  } catch (error) {
+    if (isTourNotFoundError(error)) return null;
+    throw error;
+  }
 }

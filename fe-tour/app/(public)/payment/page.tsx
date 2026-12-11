@@ -6,11 +6,9 @@ import { EmptyState } from "@/components/empty-state";
 import { CheckoutAccess } from "@/components/checkout-access";
 import { PaymentForm } from "@/components/payment-form";
 import { CheckoutSkeleton } from "@/components/skeleton";
-import { ApiError } from "@/lib/api";
 import { isSoldOut } from "@/lib/format";
 import { tourFallbackImage } from "@/lib/tour-images";
 import { loadTour } from "@/lib/tours";
-import type { TourDetail } from "@/lib/types";
 import { checkoutRecoveryHref } from "@/lib/vnpay";
 
 export const metadata: Metadata = {
@@ -85,21 +83,16 @@ async function PaymentContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  let tour: TourDetail;
+  const tour = await loadTour(tourId);
 
-  try {
-    tour = await loadTour(tourId);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return (
-        <EmptyState
-          title="This journey is no longer available."
-          description="It may have been unpublished since the link was shared. The rest of the collection is still here."
-          action={{ href: "/tours", label: "Browse journeys" }}
-        />
-      );
-    }
-    throw error;
+  if (!tour) {
+    return (
+      <EmptyState
+        title="This journey is no longer available."
+        description="It may have been unpublished since the link was shared. The rest of the collection is still here."
+        action={{ href: "/tours", label: "Browse journeys" }}
+      />
+    );
   }
 
   const departure = departureId

@@ -12,10 +12,10 @@ import { TourImage } from "@/components/tour-image";
 import { TourRatings } from "@/components/tour-ratings";
 import { CHECKOUT_PAYMENT_NOTICE } from "@/lib/checkout-copy";
 import { formatDate, formatDateRange, formatDuration, formatPrice } from "@/lib/format";
-import { departureAvailability, isTourNotFoundError, tourDuration } from "@/lib/tour-detail";
+import { departureAvailability, tourDuration } from "@/lib/tour-detail";
 import { tourFallbackImage } from "@/lib/tour-images";
 import { loadTour } from "@/lib/tours";
-import type { TourDetail } from "@/lib/types";
+import PublicNotFound from "../../not-found";
 import "./tour-detail.module.css";
 
 const styles = new Proxy({} as Record<string, string>, { get: (_, key) => String(key) });
@@ -42,13 +42,10 @@ async function TourDetailContent({ params }: Props) {
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   await connection();
-  let tour: TourDetail;
-  try {
-    tour = await loadTour(id);
-  } catch (error) {
-    if (isTourNotFoundError(error)) notFound();
-    throw error;
-  }
+  // Missing tours render the not-found UI inline: notFound() thrown after
+  // streaming has started cannot swap the boundary and becomes an RSC error.
+  const tour = await loadTour(id);
+  if (!tour) return <PublicNotFound />;
 
   const next = tour.departures[0] ?? null;
   const available = tour.departures.filter((d) => departureAvailability(d.status, d.seatsAvailable) === "available");
