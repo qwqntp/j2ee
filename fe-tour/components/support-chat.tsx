@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconAlert, IconChevronLeft, IconCompass, IconCreditCard, IconSearch, IconSend, IconTicket, IconUser, IconX } from "@/components/icons";
@@ -67,6 +68,9 @@ export function SupportChat() {
   const accountIdRef = useRef<number | null>(accountId);
   accountIdRef.current = accountId;
 
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const [atHero, setAtHero] = useState(isHome);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -77,6 +81,31 @@ export function SupportChat() {
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
+
+  // The homepage hero owns the first screen; keep the launcher out of the
+  // photograph until the hero has scrolled away. Hover or focus still peeks it.
+  useEffect(() => {
+    if (!isHome) {
+      setAtHero(false);
+      return;
+    }
+    const hero = document.querySelector(".home-hero");
+    if (!hero) {
+      setAtHero(false);
+      return;
+    }
+    const update = () => {
+      const rect = hero.getBoundingClientRect();
+      setAtHero(rect.bottom > 0 && rect.top < window.innerHeight);
+    };
+    update();
+    const observer = new IntersectionObserver(
+      ([entry]) => setAtHero(entry.isIntersecting),
+      { threshold: 0 },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [isHome]);
 
   useEffect(() => {
     setMessages([]);
@@ -197,6 +226,7 @@ export function SupportChat() {
         ref={launcherRef}
         type="button"
         data-open={open}
+        data-at-hero={atHero ? "true" : undefined}
         aria-expanded={open}
         aria-controls={PANEL_ID}
         aria-label={open ? "Close travel companion chat" : "Open travel companion chat"}
